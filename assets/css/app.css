@@ -1,0 +1,8 @@
+@import "tailwindcss/base";
+@import "tailwindcss/components";
+@import "tailwindcss/utilities";
+
+/* Import Gantt chart styles */
+@import "./style.css";
+
+/* This file is for your main application CSS */

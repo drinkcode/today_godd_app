@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="renderer" content="webkit" />
+    <meta name="format-detection" content="telephone=no" />
+    <meta name="csrf-token" content={get_csrf_token()} />
+    <.live_title>
+      <%= assigns[:page_title] || "Gantt Chart" %>
+    </.live_title>
+    <link phx-track-static rel="stylesheet" href={~p"/assets/app.css"} />
+    <!-- Marked.js for Markdown parsing -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  </head>
+  <body>
+    <%= @inner_content %>
+    <!-- Compiled TypeScript JS 파일 불러오기 -->
+    <script src={~p"/assets/js/types.js"}></script>
+    <script src={~p"/assets/js/config.js"}></script>
+    <script src={~p"/assets/js/utils.js"}></script>
+    <script src={~p"/assets/js/data.js"}></script>
+    <script src={~p"/assets/js/tasks.js"}></script>
+    <script src={~p"/assets/js/colorManager.js"}></script>
+    <script src={~p"/assets/js/imageUpload.js"}></script>
+    <script src={~p"/assets/js/modal.js"}></script>
+    <script src={~p"/assets/js/render.js"}></script>
+    <script src={~p"/assets/js/dragdrop.js"}></script>
+    <script src={~p"/assets/js/eventHandlers.js"}></script>
+    <script src={~p"/assets/js/postgresApi.js"}></script>
+    <script src={~p"/assets/js/projectManager.js"}></script>
+    <script src={~p"/assets/js/canvasStorage.js"}></script>
+    <script src={~p"/assets/js/canvas.js"}></script>
+    <script src={~p"/assets/js/syncManager.js"}></script>
+    <script src={~p"/assets/js/main.js"}></script>
+  </body>
+</html>

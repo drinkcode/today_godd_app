@@ -1,0 +1,823 @@
+/**
+ * 프로젝트 관리 UI 컴포넌트
+ * 프로젝트 생성, 선택, 인증 등의 기능을 제공합니다.
+ */
+
+interface Project {
+    id: string;
+    name: string;
+    description?: string;
+    is_public: boolean;
+    created_at: string;
+}
+
+class ProjectManager {
+    private modalElement: HTMLElement | null = null;
+    private passwordModalElement: HTMLElement | null = null;
+    private currentProjects: Project[] = [];
+    
+    constructor() {
+        this.init();
+    }
+    
+    /**
+     * 초기화
+     */
+    private init(): void {
+        // URL 파라미터에서 프로젝트 ID 확인
+        const urlParams = new URLSearchParams(window.location.search);
+        const projectIdFromUrl = urlParams.get('project');
+        
+        if (projectIdFromUrl) {
+            // URL에 프로젝트 ID가 있으면 해당 프로젝트로 접속 시도
+            this.selectProjectFromUrl(projectIdFromUrl);
+        } else {
+            // URL에 프로젝트 ID가 없으면 항상 프로젝트 선택 모달 표시
+            this.showProjectModal();
+        }
+        
+        // 프로젝트 전환 버튼 추가
+        this.addProjectSwitchButton();
+        
+        // 브라우저 뒤로가기/앞으로가기 처리
+        window.addEventListener('popstate', () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const projectId = urlParams.get('project');
+            if (projectId) {
+                this.selectProjectFromUrl(projectId);
+            } else {
+                this.showProjectModal();
+            }
+        });
+    }
+    
+    /**
+     * URL에서 프로젝트 ID로 접속 시도
+     */
+    private async selectProjectFromUrl(projectId: string): Promise<void> {
+        try {
+            // 프로젝트 인증 시도 (URL 업데이트 스킵)
+            await this.selectProject(projectId, true);
+        } catch (error) {
+            console.error('URL 프로젝트 접속 실패:', error);
+            // 실패하면 프로젝트 선택 모달 표시
+            await this.showProjectModal();
+        }
+    }
+    
+    /**
+     * 프로젝트 선택 확인 및 모달 표시
+     * @deprecated URL 기반 라우팅으로 대체됨
+     */
+    private async checkAndShowProjectSelection(): Promise<void> {
+        // 이 메서드는 더 이상 사용되지 않음
+        // URL 파라미터 기반으로 작동
+        await this.showProjectModal();
+    }
+    
+    /**
+     * 프로젝트 전환 버튼 추가
+     */
+    private addProjectSwitchButton(): void {
+        const header = document.querySelector('#ganttControlsPanel .controls-panel-left');
+        if (!header) return;
+        
+        const projectButton = document.createElement('button');
+        projectButton.id = 'project-switch-btn';
+        projectButton.className = 'btn btn-secondary';
+        projectButton.innerHTML = '🗂️ 프로젝트';
+        projectButton.style.cssText = 'margin-left: 10px;';
+        projectButton.onclick = () => this.showProjectModal();
+        
+        header.appendChild(projectButton);
+        
+        // 현재 프로젝트 표시
+        const projectDisplay = document.createElement('span');
+        projectDisplay.id = 'current-project-display';
+        projectDisplay.style.cssText = 'margin-left: 10px; font-weight: bold;';
+        header.appendChild(projectDisplay);
+        
+        this.updateProjectDisplay();
+    }
+    
+    /**
+     * 현재 프로젝트 표시 업데이트
+     */
+    private updateProjectDisplay(): void {
+        const display = document.getElementById('current-project-display');
+        if (!display) return;
+        
+        const currentProjectId = (window as any).postgresApi.getCurrentProject();
+        if (currentProjectId) {
+            const project = this.currentProjects.find(p => p.id === currentProjectId);
+            display.textContent = project ? `프로젝트: ${project.name}` : `프로젝트 ID: ${currentProjectId}`;
+        } else {
+            display.textContent = '프로젝트 미선택';
+        }
+    }
+    
+    /**
+     * 프로젝트 선택/생성 모달 표시
+     */
+    async showProjectModal(): Promise<void> {
+        // 기존 모달이 있으면 제거
+        if (this.modalElement) {
+            this.modalElement.remove();
+        }
+        
+        // 모달 생성
+        this.modalElement = document.createElement('div');
+        this.modalElement.className = 'modal project-modal';
+        this.modalElement.style.cssText = `
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 10000;
+        `;
+        
+        const modalContent = document.createElement('div');
+        modalContent.style.cssText = `
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            width: 500px;
+            max-height: 80vh;
+            overflow-y: auto;
+        `;
+        
+        modalContent.innerHTML = `
+            <h2>프로젝트 선택</h2>
+            <div class="tabs">
+                <button class="tab-btn active" data-tab="select">기존 프로젝트</button>
+                <button class="tab-btn" data-tab="create">새 프로젝트</button>
+            </div>
+            
+            <div class="tab-content" id="select-tab">
+                <div id="project-list">
+                    <p>프로젝트 목록을 불러오는 중...</p>
+                </div>
+            </div>
+            
+            <div class="tab-content" id="create-tab" style="display: none;">
+                <form id="create-project-form">
+                    <div class="form-group">
+                        <label for="project-name">프로젝트 이름 *</label>
+                        <input type="text" id="project-name" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="project-description">설명</label>
+                        <textarea id="project-description" rows="3"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="project-password">비밀번호 (선택사항)</label>
+                        <div style="position: relative;">
+                            <input type="password" id="project-password" placeholder="프로젝트 보호를 위한 비밀번호" style="padding-right: 40px;">
+                            <button type="button" id="toggle-password" style="
+                                position: absolute;
+                                right: 5px;
+                                top: 50%;
+                                transform: translateY(-50%);
+                                background: none;
+                                border: none;
+                                cursor: pointer;
+                                padding: 5px;
+                                color: #666;
+                            " title="비밀번호 표시/숨기기">
+                                <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" id="password-eye-icon">
+                                    <!-- 눈 감긴 아이콘 (기본) -->
+                                    <path d="M10 4.5C5 4.5 1 10 1 10s4 5.5 9 5.5 9-5.5 9-5.5-4-5.5-9-5.5zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/>
+                                    <path d="M10 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/>
+                                    <path d="M2 2l16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>
+                            <input type="checkbox" id="project-private">
+                            비공개 프로젝트 (목록에서 숨김)
+                        </label>
+                        <small style="display: block; margin-top: 5px; color: #666;">
+                            체크하지 않으면 프로젝트 목록에 표시됩니다.
+                        </small>
+                    </div>
+                    <button type="submit" class="btn btn-primary">프로젝트 생성</button>
+                </form>
+            </div>
+        `;
+        
+        this.modalElement.appendChild(modalContent);
+        document.body.appendChild(this.modalElement);
+        
+        // 스타일 추가
+        this.addStyles();
+        
+        // 이벤트 리스너 설정
+        this.setupModalEventListeners();
+        
+        // 프로젝트 목록 로드
+        await this.loadProjectList();
+    }
+    
+    /**
+     * 모달 이벤트 리스너 설정
+     */
+    private setupModalEventListeners(): void {
+        if (!this.modalElement) return;
+        
+        // 탭 전환
+        const tabButtons = this.modalElement.querySelectorAll('.tab-btn');
+        tabButtons.forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const target = e.target as HTMLElement;
+                const tabName = target.dataset.tab;
+                
+                // 모든 탭 비활성화
+                tabButtons.forEach(b => b.classList.remove('active'));
+                this.modalElement!.querySelectorAll('.tab-content').forEach(content => {
+                    (content as HTMLElement).style.display = 'none';
+                });
+                
+                // 선택한 탭 활성화
+                target.classList.add('active');
+                const tabContent = this.modalElement!.querySelector(`#${tabName}-tab`);
+                if (tabContent) {
+                    (tabContent as HTMLElement).style.display = 'block';
+                }
+            });
+        });
+        
+        // 프로젝트 생성 폼
+        const createForm = this.modalElement.querySelector('#create-project-form');
+        if (createForm) {
+            createForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                await this.createProject();
+            });
+        }
+        
+        // 비밀번호 표시/숨기기 토글
+        const togglePasswordBtn = this.modalElement.querySelector('#toggle-password');
+        const passwordInput = this.modalElement.querySelector('#project-password') as HTMLInputElement;
+        const eyeIcon = this.modalElement.querySelector('#password-eye-icon');
+        
+        if (togglePasswordBtn && passwordInput && eyeIcon) {
+            togglePasswordBtn.addEventListener('click', () => {
+                const isPassword = passwordInput.type === 'password';
+                passwordInput.type = isPassword ? 'text' : 'password';
+                
+                // 아이콘 변경
+                if (isPassword) {
+                    // 눈 뜰 아이콘 (비밀번호 보임)
+                    eyeIcon.innerHTML = `
+                        <path d="M10 4.5C5 4.5 1 10 1 10s4 5.5 9 5.5 9-5.5 9-5.5-4-5.5-9-5.5zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/>
+                        <path d="M10 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/>
+                    `;
+                } else {
+                    // 눈 감긴 아이콘 (비밀번호 숨김)
+                    eyeIcon.innerHTML = `
+                        <path d="M10 4.5C5 4.5 1 10 1 10s4 5.5 9 5.5 9-5.5 9-5.5-4-5.5-9-5.5zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/>
+                        <path d="M10 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/>
+                        <path d="M2 2l16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    `;
+                }
+            });
+        }
+    }
+    
+    /**
+     * 프로젝트 목록 로드
+     */
+    private async loadProjectList(): Promise<void> {
+        const listContainer = document.getElementById('project-list');
+        if (!listContainer) return;
+        
+        try {
+            // 공개 프로젝트 목록 가져오기
+            this.currentProjects = await (window as any).postgresApi.getProjects();
+            
+            // 최근 사용한 프로젝트 목록 가져오기 (새 형식 우선, 하위 호환성)
+            let recentProjects = JSON.parse(localStorage.getItem('recentProjectsWithNames') || '[]');
+            
+            // 하위 호환성: 기존 형식이 있으면 변환
+            if (recentProjects.length === 0) {
+                const oldRecentIds = JSON.parse(localStorage.getItem('recentProjects') || '[]');
+                if (oldRecentIds.length > 0) {
+                    recentProjects = oldRecentIds.map((id: string) => ({ 
+                        id, 
+                        name: null,
+                        lastAccessed: null 
+                    }));
+                }
+            }
+            
+            if (this.currentProjects.length === 0 && recentProjects.length === 0) {
+                listContainer.innerHTML = '<p>사용 가능한 프로젝트가 없습니다. 새 프로젝트를 생성해주세요.</p>';
+                return;
+            }
+            
+            let html = '<div class="project-list">';
+            
+            // 최근 사용한 프로젝트
+            if (recentProjects.length > 0) {
+                html += '<h4>최근 사용한 프로젝트</h4>';
+                recentProjects.forEach((project: any) => {
+                    // 공개 프로젝트 목록에서 이름 찾기
+                    const publicProject = this.currentProjects.find(p => p.id === project.id);
+                    const projectName = project.name || publicProject?.name || '이름 없음';
+                    const isPrivate = !publicProject;
+                    
+                    html += `
+                        <div class="project-item" data-project-id="${project.id}">
+                            <div class="project-info">
+                                <strong>${projectName}</strong>
+                                ${isPrivate ? '<small style="color: #666;">비공개 프로젝트</small>' : ''}
+                            </div>
+                            <button class="btn btn-sm btn-primary select-project-btn">선택</button>
+                        </div>
+                    `;
+                });
+            }
+            
+            // 공개 프로젝트
+            if (this.currentProjects.length > 0) {
+                html += '<h4>공개 프로젝트</h4>';
+                this.currentProjects.forEach(project => {
+                    html += `
+                        <div class="project-item" data-project-id="${project.id}">
+                            <div class="project-info">
+                                <strong>${project.name}</strong>
+                                ${project.description ? `<small>${project.description}</small>` : ''}
+                                <small>생성일: ${new Date(project.created_at).toLocaleDateString()}</small>
+                            </div>
+                            <button class="btn btn-sm btn-primary select-project-btn">선택</button>
+                        </div>
+                    `;
+                });
+            }
+            
+            html += '</div>';
+            listContainer.innerHTML = html;
+            
+            // 프로젝트 선택 버튼 이벤트
+            listContainer.querySelectorAll('.select-project-btn').forEach(btn => {
+                btn.addEventListener('click', async (e) => {
+                    const projectItem = (e.target as HTMLElement).closest('.project-item');
+                    if (projectItem) {
+                        const projectId = projectItem.getAttribute('data-project-id');
+                        if (projectId) {
+                            await this.selectProject(projectId);
+                        }
+                    }
+                });
+            });
+            
+        } catch (error) {
+            console.error('프로젝트 목록 로드 실패:', error);
+            listContainer.innerHTML = '<p>프로젝트 목록을 불러오는데 실패했습니다.</p>';
+        }
+    }
+    
+    /**
+     * 프로젝트 선택
+     */
+    private async selectProject(projectId: string, skipUrlUpdate: boolean = false): Promise<void> {
+        try {
+            // 프로젝트 인증 시도
+            const result = await (window as any).postgresApi.authenticateProject(projectId);
+            
+            if (result.success) {
+                // 최근 사용한 프로젝트 목록 업데이트
+                let recentProjects = JSON.parse(localStorage.getItem('recentProjects') || '[]');
+                recentProjects = [projectId, ...recentProjects.filter((id: string) => id !== projectId)].slice(0, 5);
+                localStorage.setItem('recentProjects', JSON.stringify(recentProjects));
+                
+                // 모달 닫기
+                if (this.modalElement) {
+                    this.modalElement.remove();
+                    this.modalElement = null;
+                }
+                
+                // 프로젝트 표시 업데이트
+                this.updateProjectDisplay();
+                
+                // URL 업데이트 (페이지 새로고침 없이)
+                if (!skipUrlUpdate) {
+                    const newUrl = `${window.location.origin}/?project=${projectId}`;
+                    window.history.pushState({ projectId }, '', newUrl);
+                }
+                
+                // 데이터 다시 로드
+                await loadTasksOrder();
+                renderGantt();
+            }
+        } catch (error: any) {
+            // 비밀번호가 필요한 경우
+            if (error.message.includes('비밀번호')) {
+                // 커스텀 비밀번호 모달 표시
+                const password = await this.showPasswordModal(projectId);
+                if (password) {
+                    try {
+                        const result = await (window as any).postgresApi.authenticateProject(projectId, password);
+                        if (result.success) {
+                            // 최근 사용한 프로젝트 목록 업데이트 (이름 포함)
+                            let recentProjects = JSON.parse(localStorage.getItem('recentProjectsWithNames') || '[]');
+                            const projectInfo = {
+                                id: projectId,
+                                name: result.project?.name || this.currentProjects.find(p => p.id === projectId)?.name || '이름 없음',
+                                lastAccessed: new Date().toISOString()
+                            };
+                            recentProjects = [projectInfo, ...recentProjects.filter((p: any) => p.id !== projectId)].slice(0, 5);
+                            localStorage.setItem('recentProjectsWithNames', JSON.stringify(recentProjects));
+                            
+                            // 모달 닫기
+                            if (this.modalElement) {
+                                this.modalElement.remove();
+                                this.modalElement = null;
+                            }
+                            
+                            // 프로젝트 표시 업데이트
+                            this.updateProjectDisplay();
+                            
+                            // URL 업데이트 (페이지 새로고침 없이)
+                            if (!skipUrlUpdate) {
+                                const newUrl = `${window.location.origin}/?project=${projectId}`;
+                                window.history.pushState({ projectId }, '', newUrl);
+                            }
+                            
+                            // 데이터 다시 로드
+                            await loadTasksOrder();
+                            renderGantt();
+                        }
+                    } catch (authError: any) {
+                        // 남은 시도 횟수 표시
+                        const attemptsRemaining = authError.attemptsRemaining;
+                        if (attemptsRemaining !== undefined) {
+                            alert(`비밀번호가 올바르지 않습니다. (남은 시도: ${attemptsRemaining}회)`);
+                        } else if (authError.message && authError.message.includes('너무 많은 시도')) {
+                            alert(authError.message);
+                        } else {
+                            alert('비밀번호가 올바르지 않습니다.');
+                        }
+                    }
+                }
+            } else {
+                alert(`프로젝트 선택 실패: ${error.message}`);
+            }
+        }
+    }
+    
+    /**
+     * 프로젝트 생성
+     */
+    private async createProject(): Promise<void> {
+        const nameInput = document.getElementById('project-name') as HTMLInputElement;
+        const descInput = document.getElementById('project-description') as HTMLTextAreaElement;
+        const passwordInput = document.getElementById('project-password') as HTMLInputElement;
+        const privateCheckbox = document.getElementById('project-private') as HTMLInputElement;
+        
+        if (!nameInput.value.trim()) {
+            alert('프로젝트 이름을 입력해주세요.');
+            return;
+        }
+        
+        try {
+            const result = await (window as any).postgresApi.createProject(
+                nameInput.value.trim(),
+                descInput.value.trim() || undefined,
+                passwordInput.value || undefined,
+                privateCheckbox.checked  // isPrivate로 전달
+            );
+            
+            if (result.success) {
+                // 접속 URL 복사 옵션 제공
+                const accessUrl = result.accessUrl || `${window.location.origin}/?project=${result.project.id}`;
+                const copyUrl = confirm(
+                    `프로젝트가 생성되었습니다!\n\n` +
+                    `접속 URL: ${accessUrl}\n\n` +
+                    `URL을 클립보드에 복사하시겠습니까?`
+                );
+                
+                if (copyUrl) {
+                    try {
+                        await navigator.clipboard.writeText(accessUrl);
+                        alert('URL이 클립보드에 복사되었습니다.');
+                    } catch (clipError) {
+                        // 클립보드 복사 실패 시 수동 복사 안내
+                        prompt('아래 URL을 복사하세요:', accessUrl);
+                    }
+                }
+                
+                // 모달 닫기
+                if (this.modalElement) {
+                    this.modalElement.remove();
+                    this.modalElement = null;
+                }
+                
+                // 프로젝트 표시 업데이트
+                this.updateProjectDisplay();
+                
+                // 새 프로젝트로 이동
+                window.location.href = accessUrl;
+            }
+        } catch (error: any) {
+            alert(`프로젝트 생성 실패: ${error.message}`);
+        }
+    }
+    
+    /**
+     * 비밀번호 입력 모달 표시
+     */
+    private async showPasswordModal(projectId: string): Promise<string | null> {
+        return new Promise((resolve) => {
+            // 기존 모달이 있으면 제거
+            if (this.passwordModalElement) {
+                this.passwordModalElement.remove();
+            }
+            
+            // 모달 생성
+            this.passwordModalElement = document.createElement('div');
+            this.passwordModalElement.className = 'modal password-prompt-modal';
+            this.passwordModalElement.style.cssText = `
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(0, 0, 0, 0.7);
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                z-index: 10001;
+            `;
+            
+            const modalContent = document.createElement('div');
+            modalContent.style.cssText = `
+                background: white;
+                border-radius: 8px;
+                padding: 20px;
+                width: 400px;
+                max-width: 90%;
+            `;
+            
+            // 프로젝트 이름 찾기
+            const project = this.currentProjects.find(p => p.id === projectId);
+            const projectName = project?.name || projectId;
+            
+            modalContent.innerHTML = `
+                <h3 style="margin-top: 0;">프로젝트 비밀번호 입력</h3>
+                <p style="color: #666; margin-bottom: 20px;">
+                    프로젝트 "<strong>${projectName}</strong>"에 접근하려면 비밀번호가 필요합니다.
+                </p>
+                <div style="position: relative; margin-bottom: 20px;">
+                    <input type="password" id="password-input" placeholder="비밀번호 입력" 
+                        style="width: 100%; padding: 10px 40px 10px 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; box-sizing: border-box;"
+                        autofocus>
+                    <button type="button" id="toggle-password-visibility" style="
+                        position: absolute;
+                        right: 10px;
+                        top: 50%;
+                        transform: translateY(-50%);
+                        background: none;
+                        border: none;
+                        cursor: pointer;
+                        padding: 5px;
+                        color: #666;
+                    " title="비밀번호 표시/숨기기">
+                        <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" id="pwd-eye-icon">
+                            <!-- 눈 감긴 아이콘 (기본) -->
+                            <path d="M10 4.5C5 4.5 1 10 1 10s4 5.5 9 5.5 9-5.5 9-5.5-4-5.5-9-5.5zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/>
+                            <path d="M10 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/>
+                            <path d="M2 2l16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                        </svg>
+                    </button>
+                </div>
+                <div style="display: flex; gap: 10px; justify-content: flex-end;">
+                    <button id="password-cancel-btn" style="
+                        padding: 8px 16px;
+                        border: 1px solid #ddd;
+                        background: white;
+                        border-radius: 4px;
+                        cursor: pointer;
+                    ">취소</button>
+                    <button id="password-confirm-btn" style="
+                        padding: 8px 16px;
+                        border: none;
+                        background: #4285f4;
+                        color: white;
+                        border-radius: 4px;
+                        cursor: pointer;
+                    ">확인</button>
+                </div>
+            `;
+            
+            this.passwordModalElement.appendChild(modalContent);
+            document.body.appendChild(this.passwordModalElement);
+            
+            // 이벤트 리스너
+            const passwordInput = document.getElementById('password-input') as HTMLInputElement;
+            const toggleBtn = document.getElementById('toggle-password-visibility');
+            const eyeIcon = document.getElementById('pwd-eye-icon');
+            const cancelBtn = document.getElementById('password-cancel-btn');
+            const confirmBtn = document.getElementById('password-confirm-btn');
+            
+            // 비밀번호 표시/숨기기 토글
+            toggleBtn?.addEventListener('click', () => {
+                const isPassword = passwordInput.type === 'password';
+                passwordInput.type = isPassword ? 'text' : 'password';
+                
+                if (eyeIcon) {
+                    if (isPassword) {
+                        // 눈 뜰 아이콘
+                        eyeIcon.innerHTML = `
+                            <path d="M10 4.5C5 4.5 1 10 1 10s4 5.5 9 5.5 9-5.5 9-5.5-4-5.5-9-5.5zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/>
+                            <path d="M10 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/>
+                        `;
+                    } else {
+                        // 눈 감긴 아이콘
+                        eyeIcon.innerHTML = `
+                            <path d="M10 4.5C5 4.5 1 10 1 10s4 5.5 9 5.5 9-5.5 9-5.5-4-5.5-9-5.5zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/>
+                            <path d="M10 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/>
+                            <path d="M2 2l16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                        `;
+                    }
+                }
+            });
+            
+            // 취소 버튼
+            cancelBtn?.addEventListener('click', () => {
+                if (this.passwordModalElement) {
+                    this.passwordModalElement.remove();
+                    this.passwordModalElement = null;
+                }
+                resolve(null);
+            });
+            
+            // 확인 버튼
+            confirmBtn?.addEventListener('click', () => {
+                const password = passwordInput.value;
+                if (this.passwordModalElement) {
+                    this.passwordModalElement.remove();
+                    this.passwordModalElement = null;
+                }
+                resolve(password);
+            });
+            
+            // 엔터 키로 확인
+            passwordInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    const password = passwordInput.value;
+                    if (this.passwordModalElement) {
+                        this.passwordModalElement.remove();
+                        this.passwordModalElement = null;
+                    }
+                    resolve(password);
+                }
+            });
+            
+            // 포커스
+            passwordInput.focus();
+        });
+    }
+    
+    /**
+     * 스타일 추가
+     */
+    private addStyles(): void {
+        if (document.getElementById('project-manager-styles')) return;
+        
+        const style = document.createElement('style');
+        style.id = 'project-manager-styles';
+        style.textContent = `
+            .project-modal .tabs {
+                display: flex;
+                gap: 10px;
+                margin: 20px 0;
+                border-bottom: 2px solid #e0e0e0;
+            }
+            
+            .project-modal .tab-btn {
+                padding: 10px 20px;
+                background: none;
+                border: none;
+                cursor: pointer;
+                font-size: 16px;
+                color: #666;
+                transition: color 0.3s;
+            }
+            
+            .project-modal .tab-btn.active {
+                color: #4285f4;
+                border-bottom: 3px solid #4285f4;
+                margin-bottom: -2px;
+            }
+            
+            .project-modal .tab-content {
+                padding: 20px 0;
+            }
+            
+            .project-modal .form-group {
+                margin-bottom: 15px;
+            }
+            
+            .project-modal .form-group label {
+                display: block;
+                margin-bottom: 5px;
+                font-weight: bold;
+            }
+            
+            .project-modal .form-group input[type="text"],
+            .project-modal .form-group input[type="password"],
+            .project-modal .form-group textarea {
+                width: 100%;
+                padding: 8px;
+                border: 1px solid #ddd;
+                border-radius: 4px;
+                font-size: 14px;
+            }
+            
+            .project-modal .form-group input[type="checkbox"] {
+                margin-right: 8px;
+            }
+            
+            .project-list .project-item {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                padding: 12px;
+                margin-bottom: 10px;
+                border: 1px solid #e0e0e0;
+                border-radius: 4px;
+                transition: background 0.2s;
+            }
+            
+            .project-list .project-item:hover {
+                background: #f5f5f5;
+            }
+            
+            .project-list .project-info {
+                flex: 1;
+            }
+            
+            .project-list .project-info strong {
+                display: block;
+                margin-bottom: 4px;
+            }
+            
+            .project-list .project-info small {
+                display: block;
+                color: #666;
+            }
+            
+            .project-list h4 {
+                margin: 20px 0 10px 0;
+                color: #333;
+            }
+            
+            .btn {
+                padding: 8px 16px;
+                border: none;
+                border-radius: 4px;
+                cursor: pointer;
+                font-size: 14px;
+                transition: background 0.2s;
+            }
+            
+            .btn-primary {
+                background: #4285f4;
+                color: white;
+            }
+            
+            .btn-primary:hover {
+                background: #357ae8;
+            }
+            
+            .btn-secondary {
+                background: #f0f0f0;
+                color: #333;
+            }
+            
+            .btn-secondary:hover {
+                background: #e0e0e0;
+            }
+            
+            .btn-sm {
+                padding: 6px 12px;
+                font-size: 12px;
+            }
+        `;
+        document.head.appendChild(style);
+    }
+}
+
+// 전역 인스턴스 생성
+const projectManager = new ProjectManager();
+
+// 전역 스코프에 노출
+(window as any).projectManager = projectManager;
