@@ -7,8 +7,6 @@ interface SocketCallbacks {
     onTaskUpdated?: (payload: any) => void;
     onTaskDeleted?: (payload: any) => void;
     onTasksReordered?: (payload: any) => void;
-    onCanvasNoteUpdated?: (payload: any) => void;
-    onCanvasNoteDeleted?: (payload: any) => void;
 }
 
 /**
@@ -58,21 +56,6 @@ const createPhoenixSocketManager = () => {
             console.log("[PhoenixSocket] Received tasks:reordered", payload);
             if (callbacks.onTasksReordered) {
                 callbacks.onTasksReordered(payload);
-            }
-        });
-
-        // Canvas events
-        channel.on("canvas:note:updated", (payload) => {
-            console.log("[PhoenixSocket] Received canvas:note:updated", payload);
-            if (callbacks.onCanvasNoteUpdated) {
-                callbacks.onCanvasNoteUpdated(payload);
-            }
-        });
-
-        channel.on("canvas:note:deleted", (payload) => {
-            console.log("[PhoenixSocket] Received canvas:note:deleted", payload);
-            if (callbacks.onCanvasNoteDeleted) {
-                callbacks.onCanvasNoteDeleted(payload);
             }
         });
     };

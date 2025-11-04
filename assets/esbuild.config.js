@@ -26,8 +26,6 @@ const tsFiles = [
   'ts/eventHandlers.ts',
   'ts/postgresApi.ts',
   'ts/projectManager.ts',
-  'ts/canvasStorage.ts',
-  'ts/canvas.ts',
   'ts/phoenix_socket.ts',
   'ts/syncManager.ts',
   'ts/main.ts'

@@ -49,7 +49,7 @@ const createProjectManager = () => {
         projectButton.id = 'project-switch-btn';
         projectButton.className = 'btn btn-secondary';
         projectButton.innerHTML = '🗂️ 프로젝트';
-        projectButton.style.cssText = 'margin-left: 10px;';
+        projectButton.style.cssText = 'margin-left: auto;';
         projectButton.onclick = () => showProjectModal();
 
         header.appendChild(projectButton);

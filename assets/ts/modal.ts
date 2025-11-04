@@ -232,12 +232,7 @@ async function saveTaskChanges(): Promise<void> {
     // 변경사항 저장 및 화면 갱신
     await saveTasksOrder();
     renderGantt();
-    
-    // Canvas와 동기화
-    if (typeof syncTaskToCanvas === 'function') {
-        await syncTaskToCanvas(taskToUpdate);
-    }
-    
+
     // 색상 매니저에 색상 저장
     colorManager.addColor(taskColor);
     

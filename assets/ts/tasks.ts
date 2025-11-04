@@ -144,11 +144,6 @@ async function deleteSelectedTask(): Promise<void> {
         const result: any = await response.json();
         alert(result.message || "Item deleted successfully.");
 
-        // Canvas와 동기화 (삭제된 작업과 연관된 노트 처리)
-        if (typeof handleTaskDeletion === 'function') {
-            await handleTaskDeletion(selectedTaskId);
-        }
-
         // UI 상태 초기화 및 새로고침
         selectedTaskId = null;
         await loadTasksOrder();
@@ -209,11 +204,6 @@ async function deleteTaskAndChildren(taskId: string): Promise<void> {
         }
         const result: any = await response.json();
         alert(result.message || "Item and children deleted successfully.");
-        
-        // Canvas와 동기화 (삭제된 작업과 연관된 노트 처리)
-        if (typeof handleTaskDeletion === 'function') {
-            await handleTaskDeletion(taskId);
-        }
         
         if (selectedTaskId === taskId) selectedTaskId = null;
 
