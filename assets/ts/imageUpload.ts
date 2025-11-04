@@ -26,62 +26,66 @@ interface UploadResponse {
 }
 
 /**
- * 이미지 업로더 클래스
- * @description 이미지 파일을 서버에 업로드하고 마크다운 형식으로 변환
+ * 이미지 업로더 팩토리 함수
+ * @description 클로저를 이용하여 상태를 캡슐화하고 this 없이 이미지 업로드 기능 제공
  */
-class ImageUploader {
+const createImageUploader = () => {
+    /* ===== 상태 (클로저로 캡슐화) ===== */
+
     /** 업로드 API 엔드포인트 */
-    private uploadUrl = 'https://fileupload.godd.app/api/upload';
+    const uploadUrl = 'https://fileupload.godd.app/api/upload';
     /** 다운로드 기본 URL */
-    private downloadBaseUrl = 'https://fileupload.godd.app/api/files';
-    
-    constructor() {}
-    
-    /**
-     * 이미지 파일 업로드
-     * @param {File} file - 업로드할 파일 객체
-     * @returns {Promise<UploadResponse>} 업로드 결과
-     */
-    async uploadImage(file: File): Promise<UploadResponse> {
-        const formData = new FormData();
-        formData.append('file', file);
-        
-        const response = await fetch(this.uploadUrl, {
-            method: 'POST',
-            body: formData
-        });
-        
-        if (!response.ok) {
-            throw new Error(`업로드 실패: ${response.statusText}`);
+    const downloadBaseUrl = 'https://fileupload.godd.app/api/files';
+
+    /* ===== Public API (반환할 메서드들) ===== */
+
+    return {
+        /**
+         * 이미지 파일 업로드
+         * @param {File} file - 업로드할 파일 객체
+         * @returns {Promise<UploadResponse>} 업로드 결과
+         */
+        uploadImage: async (file: File): Promise<UploadResponse> => {
+            const formData = new FormData();
+            formData.append('file', file);
+
+            const response = await fetch(uploadUrl, {
+                method: 'POST',
+                body: formData
+            });
+
+            if (!response.ok) {
+                throw new Error(`업로드 실패: ${response.statusText}`);
+            }
+
+            return await response.json();
+        },
+
+        /**
+         * 파일 ID로 이미지 URL 생성
+         * @param {string} fileId - 파일 ID
+         * @returns {string} 이미지 다운로드 URL
+         */
+        getImageUrl: (fileId: string): string => {
+            return `${downloadBaseUrl}/${fileId}/download`;
+        },
+
+        /**
+         * 마크다운 이미지 문법 생성
+         * @param {string} filename - 파일명
+         * @param {string} url - 이미지 URL
+         * @returns {string} 마크다운 이미지 문법
+         */
+        createMarkdownImage: (filename: string, url: string): string => {
+            return `![${filename}](${url})`;
         }
-        
-        return await response.json();
-    }
-    
-    /**
-     * 파일 ID로 이미지 URL 생성
-     * @param {string} fileId - 파일 ID
-     * @returns {string} 이미지 다운로드 URL
-     */
-    getImageUrl(fileId: string): string {
-        return `${this.downloadBaseUrl}/${fileId}/download`;
-    }
-    
-    /**
-     * 마크다운 이미지 문법 생성
-     * @param {string} filename - 파일명
-     * @param {string} url - 이미지 URL
-     * @returns {string} 마크다운 이미지 문법
-     */
-    createMarkdownImage(filename: string, url: string): string {
-        return `![${filename}](${url})`;
-    }
-}
+    };
+};
 
 /* ===== 전역 인스턴스 ===== */
 
 /** 이미지 업로더 인스턴스 */
-const imageUploader = new ImageUploader();
+const imageUploader = createImageUploader();
 
 /* ===== 유틸리티 함수 ===== */
 

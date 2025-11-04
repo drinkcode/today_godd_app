@@ -11,124 +11,87 @@ interface Project {
     created_at: string;
 }
 
-class ProjectManager {
-    private modalElement: HTMLElement | null = null;
-    private passwordModalElement: HTMLElement | null = null;
-    private currentProjects: Project[] = [];
+/**
+ * 프로젝트 관리 팩토리 함수
+ * @description 클로저를 이용하여 상태를 캡슐화하고 this 없이 프로젝트 관리 기능 제공
+ */
+const createProjectManager = () => {
+    /* ===== 상태 (클로저로 캡슐화) ===== */
+
+    let modalElement: HTMLElement | null = null;
+    let passwordModalElement: HTMLElement | null = null;
+    let currentProjects: Project[] = [];
     
-    constructor() {
-        this.init();
-    }
-    
-    /**
-     * 초기화
-     */
-    private init(): void {
-        // URL 파라미터에서 프로젝트 ID 확인
-        const urlParams = new URLSearchParams(window.location.search);
-        const projectIdFromUrl = urlParams.get('project');
-        
-        if (projectIdFromUrl) {
-            // URL에 프로젝트 ID가 있으면 해당 프로젝트로 접속 시도
-            this.selectProjectFromUrl(projectIdFromUrl);
-        } else {
-            // URL에 프로젝트 ID가 없으면 항상 프로젝트 선택 모달 표시
-            this.showProjectModal();
-        }
-        
-        // 프로젝트 전환 버튼 추가
-        this.addProjectSwitchButton();
-        
-        // 브라우저 뒤로가기/앞으로가기 처리
-        window.addEventListener('popstate', () => {
-            const urlParams = new URLSearchParams(window.location.search);
-            const projectId = urlParams.get('project');
-            if (projectId) {
-                this.selectProjectFromUrl(projectId);
-            } else {
-                this.showProjectModal();
-            }
-        });
-    }
-    
+    /* ===== Private 함수들 ===== */
+
     /**
      * URL에서 프로젝트 ID로 접속 시도
      */
-    private async selectProjectFromUrl(projectId: string): Promise<void> {
+    const selectProjectFromUrl = async (projectId: string): Promise<void> => {
         try {
             // 프로젝트 인증 시도 (URL 업데이트 스킵)
-            await this.selectProject(projectId, true);
+            await selectProject(projectId, true);
         } catch (error) {
             console.error('URL 프로젝트 접속 실패:', error);
             // 실패하면 프로젝트 선택 모달 표시
-            await this.showProjectModal();
+            await showProjectModal();
         }
-    }
-    
-    /**
-     * 프로젝트 선택 확인 및 모달 표시
-     * @deprecated URL 기반 라우팅으로 대체됨
-     */
-    private async checkAndShowProjectSelection(): Promise<void> {
-        // 이 메서드는 더 이상 사용되지 않음
-        // URL 파라미터 기반으로 작동
-        await this.showProjectModal();
-    }
-    
+    };
+
     /**
      * 프로젝트 전환 버튼 추가
      */
-    private addProjectSwitchButton(): void {
+    const addProjectSwitchButton = (): void => {
         const header = document.querySelector('#ganttControlsPanel .controls-panel-left');
         if (!header) return;
-        
+
         const projectButton = document.createElement('button');
         projectButton.id = 'project-switch-btn';
         projectButton.className = 'btn btn-secondary';
         projectButton.innerHTML = '🗂️ 프로젝트';
         projectButton.style.cssText = 'margin-left: 10px;';
-        projectButton.onclick = () => this.showProjectModal();
-        
+        projectButton.onclick = () => showProjectModal();
+
         header.appendChild(projectButton);
-        
+
         // 현재 프로젝트 표시
         const projectDisplay = document.createElement('span');
         projectDisplay.id = 'current-project-display';
         projectDisplay.style.cssText = 'margin-left: 10px; font-weight: bold;';
         header.appendChild(projectDisplay);
-        
-        this.updateProjectDisplay();
-    }
-    
+
+        updateProjectDisplay();
+    };
+
     /**
      * 현재 프로젝트 표시 업데이트
      */
-    private updateProjectDisplay(): void {
+    const updateProjectDisplay = (): void => {
         const display = document.getElementById('current-project-display');
         if (!display) return;
-        
+
         const currentProjectId = (window as any).postgresApi.getCurrentProject();
         if (currentProjectId) {
-            const project = this.currentProjects.find(p => p.id === currentProjectId);
+            const project = currentProjects.find(p => p.id === currentProjectId);
             display.textContent = project ? `${project.name}` : '프로젝트 미선택';
         } else {
             display.textContent = '프로젝트 미선택';
         }
-    }
+    };
     
     /**
      * 프로젝트 선택/생성 모달 표시
      */
-    async showProjectModal(): Promise<void> {
+    const showProjectModal = async (): Promise<void> => {
         // 기존 모달이 있으면 제거
-        if (this.modalElement) {
-            this.modalElement.remove();
+        if (modalElement) {
+            modalElement.remove();
         }
-        
+
         // 모달 생성
-        this.modalElement = document.createElement('div');
-        this.modalElement.className = 'modal project-modal';
-        this.modalElement.style.cssText = `
+        modalElement = document.createElement('div');
+        modalElement.className = 'modal project-modal';
+        modalElement.style.cssText = `
             position: fixed;
             top: 0;
             left: 0;
@@ -246,66 +209,66 @@ class ProjectManager {
             </div>
         `;
         
-        this.modalElement.appendChild(modalContent);
-        document.body.appendChild(this.modalElement);
-        
+        modalElement.appendChild(modalContent);
+        document.body.appendChild(modalElement);
+
         // 스타일 추가
-        this.addStyles();
-        
+        addStyles();
+
         // 이벤트 리스너 설정
-        this.setupModalEventListeners();
-        
+        setupModalEventListeners();
+
         // 프로젝트 목록 로드
-        await this.loadProjectList();
-    }
+        await loadProjectList();
+    };
     
     /**
      * 모달 이벤트 리스너 설정
      */
-    private setupModalEventListeners(): void {
-        if (!this.modalElement) return;
-        
+    const setupModalEventListeners = (): void => {
+        if (!modalElement) return;
+
         // 탭 전환
-        const tabButtons = this.modalElement.querySelectorAll('.tab-btn');
+        const tabButtons = modalElement.querySelectorAll('.tab-btn');
         tabButtons.forEach(btn => {
             btn.addEventListener('click', (e) => {
                 const target = e.target as HTMLElement;
                 const tabName = target.dataset.tab;
-                
+
                 // 모든 탭 비활성화
                 tabButtons.forEach(b => b.classList.remove('active'));
-                this.modalElement!.querySelectorAll('.tab-content').forEach(content => {
+                modalElement!.querySelectorAll('.tab-content').forEach(content => {
                     (content as HTMLElement).style.display = 'none';
                 });
-                
+
                 // 선택한 탭 활성화
                 target.classList.add('active');
-                const tabContent = this.modalElement!.querySelector(`#${tabName}-tab`);
+                const tabContent = modalElement!.querySelector(`#${tabName}-tab`);
                 if (tabContent) {
                     (tabContent as HTMLElement).style.display = 'block';
                 }
             });
         });
-        
+
         // 프로젝트 생성 폼
-        const createForm = this.modalElement.querySelector('#create-project-form');
+        const createForm = modalElement.querySelector('#create-project-form');
         if (createForm) {
             createForm.addEventListener('submit', async (e) => {
                 e.preventDefault();
-                await this.createProject();
+                await createProject();
             });
         }
-        
+
         // 비밀번호 표시/숨기기 토글
-        const togglePasswordBtn = this.modalElement.querySelector('#toggle-password');
-        const passwordInput = this.modalElement.querySelector('#project-password') as HTMLInputElement;
-        const eyeIcon = this.modalElement.querySelector('#password-eye-icon');
-        
+        const togglePasswordBtn = modalElement.querySelector('#toggle-password');
+        const passwordInput = modalElement.querySelector('#project-password') as HTMLInputElement;
+        const eyeIcon = modalElement.querySelector('#password-eye-icon');
+
         if (togglePasswordBtn && passwordInput && eyeIcon) {
             togglePasswordBtn.addEventListener('click', () => {
                 const isPassword = passwordInput.type === 'password';
                 passwordInput.type = isPassword ? 'text' : 'password';
-                
+
                 // 아이콘 변경
                 if (isPassword) {
                     // 눈 뜰 아이콘 (비밀번호 보임)
@@ -323,50 +286,50 @@ class ProjectManager {
                 }
             });
         }
-    }
+    };
     
     /**
      * 프로젝트 목록 로드
      */
-    private async loadProjectList(): Promise<void> {
+    const loadProjectList = async (): Promise<void> => {
         const listContainer = document.getElementById('project-list');
         if (!listContainer) return;
-        
+
         try {
             // 공개 프로젝트 목록 가져오기
-            this.currentProjects = await (window as any).postgresApi.getProjects();
-            
+            currentProjects = await (window as any).postgresApi.getProjects();
+
             // 최근 사용한 프로젝트 목록 가져오기 (새 형식 우선, 하위 호환성)
             let recentProjects = JSON.parse(localStorage.getItem('recentProjectsWithNames') || '[]');
-            
+
             // 하위 호환성: 기존 형식이 있으면 변환
             if (recentProjects.length === 0) {
                 const oldRecentIds = JSON.parse(localStorage.getItem('recentProjects') || '[]');
                 if (oldRecentIds.length > 0) {
-                    recentProjects = oldRecentIds.map((id: string) => ({ 
-                        id, 
+                    recentProjects = oldRecentIds.map((id: string) => ({
+                        id,
                         name: null,
-                        lastAccessed: null 
+                        lastAccessed: null
                     }));
                 }
             }
-            
-            if (this.currentProjects.length === 0 && recentProjects.length === 0) {
+
+            if (currentProjects.length === 0 && recentProjects.length === 0) {
                 listContainer.innerHTML = '<p>사용 가능한 프로젝트가 없습니다. 새 프로젝트를 생성해주세요.</p>';
                 return;
             }
-            
+
             let html = '<div class="project-list">';
-            
+
             // 최근 사용한 프로젝트
             if (recentProjects.length > 0) {
                 html += '<h4>최근 사용한 프로젝트</h4>';
                 recentProjects.forEach((project: any) => {
                     // 공개 프로젝트 목록에서 이름 찾기
-                    const publicProject = this.currentProjects.find(p => p.id === project.id);
+                    const publicProject = currentProjects.find(p => p.id === project.id);
                     const projectName = project.name || publicProject?.name || '이름 없음';
                     const isPrivate = !publicProject;
-                    
+
                     html += `
                         <div class="project-item" data-project-id="${project.id}">
                             <div class="project-info">
@@ -378,11 +341,11 @@ class ProjectManager {
                     `;
                 });
             }
-            
+
             // 공개 프로젝트
-            if (this.currentProjects.length > 0) {
+            if (currentProjects.length > 0) {
                 html += '<h4>공개 프로젝트</h4>';
-                this.currentProjects.forEach(project => {
+                currentProjects.forEach(project => {
                     html += `
                         <div class="project-item" data-project-id="${project.id}">
                             <div class="project-info">
@@ -395,10 +358,10 @@ class ProjectManager {
                     `;
                 });
             }
-            
+
             html += '</div>';
             listContainer.innerHTML = html;
-            
+
             // 프로젝트 선택 버튼 이벤트
             listContainer.querySelectorAll('.select-project-btn').forEach(btn => {
                 btn.addEventListener('click', async (e) => {
@@ -406,47 +369,47 @@ class ProjectManager {
                     if (projectItem) {
                         const projectId = projectItem.getAttribute('data-project-id');
                         if (projectId) {
-                            await this.selectProject(projectId);
+                            await selectProject(projectId);
                         }
                     }
                 });
             });
-            
+
         } catch (error) {
             console.error('프로젝트 목록 로드 실패:', error);
             listContainer.innerHTML = '<p>프로젝트 목록을 불러오는데 실패했습니다.</p>';
         }
-    }
+    };
     
     /**
      * 프로젝트 선택
      */
-    private async selectProject(projectId: string, skipUrlUpdate: boolean = false): Promise<void> {
+    const selectProject = async (projectId: string, skipUrlUpdate: boolean = false): Promise<void> => {
         try {
             // 프로젝트 인증 시도
             const result = await (window as any).postgresApi.authenticateProject(projectId);
-            
+
             if (result.success) {
                 // 최근 사용한 프로젝트 목록 업데이트
                 let recentProjects = JSON.parse(localStorage.getItem('recentProjects') || '[]');
                 recentProjects = [projectId, ...recentProjects.filter((id: string) => id !== projectId)].slice(0, 5);
                 localStorage.setItem('recentProjects', JSON.stringify(recentProjects));
-                
+
                 // 모달 닫기
-                if (this.modalElement) {
-                    this.modalElement.remove();
-                    this.modalElement = null;
+                if (modalElement) {
+                    modalElement.remove();
+                    modalElement = null;
                 }
-                
+
                 // 프로젝트 표시 업데이트
-                this.updateProjectDisplay();
-                
+                updateProjectDisplay();
+
                 // URL 업데이트 (페이지 새로고침 없이)
                 if (!skipUrlUpdate) {
                     const newUrl = `${window.location.origin}/?project=${projectId}`;
                     window.history.pushState({ projectId }, '', newUrl);
                 }
-                
+
                 // 데이터 다시 로드
                 await loadTasksOrder();
                 renderGantt();
@@ -455,15 +418,15 @@ class ProjectManager {
             // 비밀번호가 필요한 경우
             if (error.message.includes('비밀번호')) {
                 // 커스텀 비밀번호 모달 표시
-                const password = await this.showPasswordModal(projectId);
+                const password = await showPasswordModal(projectId);
                 if (password) {
                     try {
                         const result = await (window as any).postgresApi.authenticateProject(projectId, password);
                         if (result.success) {
                             // 프로젝트 정보를 currentProjects에 추가 (없는 경우)
-                            const projectName = result.project?.name || this.currentProjects.find(p => p.id === projectId)?.name || '이름 없음';
-                            if (!this.currentProjects.find(p => p.id === projectId)) {
-                                this.currentProjects.push({
+                            const projectName = result.project?.name || currentProjects.find(p => p.id === projectId)?.name || '이름 없음';
+                            if (!currentProjects.find(p => p.id === projectId)) {
+                                currentProjects.push({
                                     id: projectId,
                                     name: projectName,
                                     description: result.project?.description || '',
@@ -483,20 +446,20 @@ class ProjectManager {
                             localStorage.setItem('recentProjectsWithNames', JSON.stringify(recentProjects));
 
                             // 모달 닫기
-                            if (this.modalElement) {
-                                this.modalElement.remove();
-                                this.modalElement = null;
+                            if (modalElement) {
+                                modalElement.remove();
+                                modalElement = null;
                             }
 
                             // 프로젝트 표시 업데이트
-                            this.updateProjectDisplay();
-                            
+                            updateProjectDisplay();
+
                             // URL 업데이트 (페이지 새로고침 없이)
                             if (!skipUrlUpdate) {
                                 const newUrl = `${window.location.origin}/?project=${projectId}`;
                                 window.history.pushState({ projectId }, '', newUrl);
                             }
-                            
+
                             // 데이터 다시 로드
                             await loadTasksOrder();
                             renderGantt();
@@ -517,22 +480,22 @@ class ProjectManager {
                 alert(`프로젝트 선택 실패: ${error.message}`);
             }
         }
-    }
+    };
     
     /**
      * 프로젝트 생성
      */
-    private async createProject(): Promise<void> {
+    const createProject = async (): Promise<void> => {
         const nameInput = document.getElementById('project-name') as HTMLInputElement;
         const descInput = document.getElementById('project-description') as HTMLTextAreaElement;
         const passwordInput = document.getElementById('project-password') as HTMLInputElement;
         const privateCheckbox = document.getElementById('project-private') as HTMLInputElement;
-        
+
         if (!nameInput.value.trim()) {
             alert('프로젝트 이름을 입력해주세요.');
             return;
         }
-        
+
         try {
             const result = await (window as any).postgresApi.createProject(
                 nameInput.value.trim(),
@@ -540,7 +503,7 @@ class ProjectManager {
                 passwordInput.value || undefined,
                 privateCheckbox.checked  // isPrivate로 전달
             );
-            
+
             if (result.success) {
                 // 접속 URL 복사 옵션 제공
                 const accessUrl = result.accessUrl || `${window.location.origin}/?project=${result.project.id}`;
@@ -549,7 +512,7 @@ class ProjectManager {
                     `접속 URL: ${accessUrl}\n\n` +
                     `URL을 클립보드에 복사하시겠습니까?`
                 );
-                
+
                 if (copyUrl) {
                     try {
                         await navigator.clipboard.writeText(accessUrl);
@@ -559,38 +522,38 @@ class ProjectManager {
                         prompt('아래 URL을 복사하세요:', accessUrl);
                     }
                 }
-                
+
                 // 모달 닫기
-                if (this.modalElement) {
-                    this.modalElement.remove();
-                    this.modalElement = null;
+                if (modalElement) {
+                    modalElement.remove();
+                    modalElement = null;
                 }
-                
+
                 // 프로젝트 표시 업데이트
-                this.updateProjectDisplay();
-                
+                updateProjectDisplay();
+
                 // 새 프로젝트로 이동
                 window.location.href = accessUrl;
             }
         } catch (error: any) {
             alert(`프로젝트 생성 실패: ${error.message}`);
         }
-    }
+    };
     
     /**
      * 비밀번호 입력 모달 표시
      */
-    private async showPasswordModal(projectId: string): Promise<string | null> {
+    const showPasswordModal = async (projectId: string): Promise<string | null> => {
         return new Promise((resolve) => {
             // 기존 모달이 있으면 제거
-            if (this.passwordModalElement) {
-                this.passwordModalElement.remove();
+            if (passwordModalElement) {
+                passwordModalElement.remove();
             }
-            
+
             // 모달 생성
-            this.passwordModalElement = document.createElement('div');
-            this.passwordModalElement.className = 'modal password-prompt-modal';
-            this.passwordModalElement.style.cssText = `
+            passwordModalElement = document.createElement('div');
+            passwordModalElement.className = 'modal password-prompt-modal';
+            passwordModalElement.style.cssText = `
                 position: fixed;
                 top: 0;
                 left: 0;
@@ -613,9 +576,9 @@ class ProjectManager {
             `;
             
             // 프로젝트 이름 찾기
-            const project = this.currentProjects.find(p => p.id === projectId);
+            const project = currentProjects.find(p => p.id === projectId);
             const projectName = project?.name || projectId;
-            
+
             modalContent.innerHTML = `
                 <h3 style="margin-top: 0;">프로젝트 비밀번호 입력</h3>
                 <p style="color: #666; margin-bottom: 20px;">
@@ -663,21 +626,21 @@ class ProjectManager {
                 </div>
             `;
             
-            this.passwordModalElement.appendChild(modalContent);
-            document.body.appendChild(this.passwordModalElement);
-            
+            passwordModalElement.appendChild(modalContent);
+            document.body.appendChild(passwordModalElement);
+
             // 이벤트 리스너
             const passwordInput = document.getElementById('password-input') as HTMLInputElement;
             const toggleBtn = document.getElementById('toggle-password-visibility');
             const eyeIcon = document.getElementById('pwd-eye-icon');
             const cancelBtn = document.getElementById('password-cancel-btn');
             const confirmBtn = document.getElementById('password-confirm-btn');
-            
+
             // 비밀번호 표시/숨기기 토글
             toggleBtn?.addEventListener('click', () => {
                 const isPassword = passwordInput.type === 'password';
                 passwordInput.type = isPassword ? 'text' : 'password';
-                
+
                 if (eyeIcon) {
                     if (isPassword) {
                         // 눈 뜰 아이콘
@@ -695,49 +658,49 @@ class ProjectManager {
                     }
                 }
             });
-            
+
             // 취소 버튼
             cancelBtn?.addEventListener('click', () => {
-                if (this.passwordModalElement) {
-                    this.passwordModalElement.remove();
-                    this.passwordModalElement = null;
+                if (passwordModalElement) {
+                    passwordModalElement.remove();
+                    passwordModalElement = null;
                 }
                 resolve(null);
             });
-            
+
             // 확인 버튼
             confirmBtn?.addEventListener('click', () => {
                 const password = passwordInput.value;
-                if (this.passwordModalElement) {
-                    this.passwordModalElement.remove();
-                    this.passwordModalElement = null;
+                if (passwordModalElement) {
+                    passwordModalElement.remove();
+                    passwordModalElement = null;
                 }
                 resolve(password);
             });
-            
+
             // 엔터 키로 확인
             passwordInput.addEventListener('keypress', (e) => {
                 if (e.key === 'Enter') {
                     const password = passwordInput.value;
-                    if (this.passwordModalElement) {
-                        this.passwordModalElement.remove();
-                        this.passwordModalElement = null;
+                    if (passwordModalElement) {
+                        passwordModalElement.remove();
+                        passwordModalElement = null;
                     }
                     resolve(password);
                 }
             });
-            
+
             // 포커스
             passwordInput.focus();
         });
-    }
+    };
     
     /**
      * 스타일 추가
      */
-    private addStyles(): void {
+    const addStyles = (): void => {
         if (document.getElementById('project-manager-styles')) return;
-        
+
         const style = document.createElement('style');
         style.id = 'project-manager-styles';
         style.textContent = `
@@ -859,11 +822,53 @@ class ProjectManager {
             }
         `;
         document.head.appendChild(style);
-    }
-}
+    };
+
+    /**
+     * 초기화
+     */
+    const init = (): void => {
+        // URL 파라미터에서 프로젝트 ID 확인
+        const urlParams = new URLSearchParams(window.location.search);
+        const projectIdFromUrl = urlParams.get('project');
+
+        if (projectIdFromUrl) {
+            // URL에 프로젝트 ID가 있으면 해당 프로젝트로 접속 시도
+            selectProjectFromUrl(projectIdFromUrl);
+        } else {
+            // URL에 프로젝트 ID가 없으면 항상 프로젝트 선택 모달 표시
+            showProjectModal();
+        }
+
+        // 프로젝트 전환 버튼 추가
+        addProjectSwitchButton();
+
+        // 브라우저 뒤로가기/앞으로가기 처리
+        window.addEventListener('popstate', () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const projectId = urlParams.get('project');
+            if (projectId) {
+                selectProjectFromUrl(projectId);
+            } else {
+                showProjectModal();
+            }
+        });
+    };
+
+    /* ===== 초기화 ===== */
+
+    init();
+
+    /* ===== Public API (반환할 메서드들) ===== */
+
+    return {
+        showProjectModal,
+        // 필요한 경우 다른 public 메서드도 노출 가능
+    };
+};
 
 // 전역 인스턴스 생성
-const projectManager = new ProjectManager();
+const projectManager = createProjectManager();
 
 // 전역 스코프에 노출
 (window as any).projectManager = projectManager;

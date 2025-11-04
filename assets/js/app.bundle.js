@@ -1040,147 +1040,40 @@
     useGroupColorForChildTasks = !useGroupColorForChildTasks;
     renderVisibleTasks();
   }
-  var ColorManager = class _ColorManager {
-    /**
-     * private 생성자 - 싱글톤 패턴 구현
-     */
-    constructor() {
-      /** 최근 사용한 색상 목록 */
-      this.recentColors = [];
-      /** 색상별 사용 통계 */
-      this.colorUsage = /* @__PURE__ */ new Map();
-      /** 최근 색상 최대 개수 */
-      this.MAX_RECENT_COLORS = 10;
-      /** 자주 사용하는 색상 최대 개수 */
-      this.MAX_FREQUENT_COLORS = 10;
-      /** localStorage 키 - 최근 색상 */
-      this.STORAGE_KEY_RECENT = "ganttRecentColors";
-      /** localStorage 키 - 색상 사용 통계 */
-      this.STORAGE_KEY_USAGE = "ganttColorUsage";
-      this.loadFromStorage();
-    }
-    /**
-     * 싱글톤 인스턴스 획득
-     * @returns {ColorManager} ColorManager의 유일한 인스턴스
-     */
-    static getInstance() {
-      if (!_ColorManager.instance) {
-        _ColorManager.instance = new _ColorManager();
-      }
-      return _ColorManager.instance;
-    }
-    /**
-     * localStorage에서 색상 데이터 불러오기
-     * @private
-     */
-    loadFromStorage() {
-      const recentData = localStorage.getItem(this.STORAGE_KEY_RECENT);
+  var createColorManager = () => {
+    let recentColors = [];
+    let colorUsage = /* @__PURE__ */ new Map();
+    const MAX_RECENT_COLORS = 10;
+    const MAX_FREQUENT_COLORS = 10;
+    const STORAGE_KEY_RECENT = "ganttRecentColors";
+    const STORAGE_KEY_USAGE = "ganttColorUsage";
+    const loadFromStorage = () => {
+      const recentData = localStorage.getItem(STORAGE_KEY_RECENT);
       if (recentData) {
         try {
-          this.recentColors = JSON.parse(recentData);
+          recentColors = JSON.parse(recentData);
         } catch (e) {
           console.error("\uCD5C\uADFC \uC0C9\uC0C1 \uB85C\uB4DC \uC2E4\uD328:", e);
-          this.recentColors = [];
+          recentColors = [];
         }
       }
-      const usageData = localStorage.getItem(this.STORAGE_KEY_USAGE);
+      const usageData = localStorage.getItem(STORAGE_KEY_USAGE);
       if (usageData) {
         try {
           const usageArray = JSON.parse(usageData);
-          this.colorUsage = new Map(usageArray.map((item) => [item.color, item]));
+          colorUsage = new Map(usageArray.map((item) => [item.color, item]));
         } catch (e) {
           console.error("\uC0C9\uC0C1 \uC0AC\uC6A9 \uD1B5\uACC4 \uB85C\uB4DC \uC2E4\uD328:", e);
-          this.colorUsage = /* @__PURE__ */ new Map();
+          colorUsage = /* @__PURE__ */ new Map();
         }
       }
-    }
-    /**
-     * localStorage에 색상 데이터 저장
-     * @private
-     */
-    saveToStorage() {
-      localStorage.setItem(this.STORAGE_KEY_RECENT, JSON.stringify(this.recentColors));
-      const usageArray = Array.from(this.colorUsage.values());
-      localStorage.setItem(this.STORAGE_KEY_USAGE, JSON.stringify(usageArray));
-    }
-    /**
-     * 색상 추가 및 사용 통계 업데이트
-     * @param {string} color - 추가할 색상 (HEX 형식)
-     */
-    addColor(color) {
-      color = color.toUpperCase();
-      const existingIndex = this.recentColors.indexOf(color);
-      if (existingIndex !== -1) {
-        this.recentColors.splice(existingIndex, 1);
-      }
-      this.recentColors.unshift(color);
-      if (this.recentColors.length > this.MAX_RECENT_COLORS) {
-        this.recentColors = this.recentColors.slice(0, this.MAX_RECENT_COLORS);
-      }
-      const usage = this.colorUsage.get(color) || { color, count: 0, lastUsed: 0 };
-      usage.count++;
-      usage.lastUsed = Date.now();
-      this.colorUsage.set(color, usage);
-      this.saveToStorage();
-    }
-    /**
-     * 최근 사용한 색상 목록 조회
-     * @returns {string[]} 최근 사용한 색상 배열
-     */
-    getRecentColors() {
-      return [...this.recentColors];
-    }
-    /**
-     * 자주 사용하는 색상 목록 조회
-     * @returns {ColorUsage[]} 사용 빈도순으로 정렬된 색상 목록
-     * @description 사용 횟수가 같으면 최근 사용 시간순으로 정렬
-     */
-    getFrequentColors() {
-      const sorted = Array.from(this.colorUsage.values()).sort((a, b) => {
-        if (b.count !== a.count) {
-          return b.count - a.count;
-        }
-        return b.lastUsed - a.lastUsed;
-      }).slice(0, this.MAX_FREQUENT_COLORS);
-      return sorted;
-    }
-    /**
-     * 색상 팔레트 UI 렌더링
-     * @description 최근 색상과 자주 사용하는 색상을 화면에 표시
-     */
-    renderColorPalette() {
-      const recentColorsEl = document.getElementById("recentColors");
-      const frequentColorsEl = document.getElementById("frequentColors");
-      if (!recentColorsEl || !frequentColorsEl) return;
-      recentColorsEl.innerHTML = "";
-      const recentColors = this.getRecentColors();
-      if (recentColors.length === 0) {
-        recentColorsEl.innerHTML = '<span style="color: #999; font-size: 12px;">\uC0C9\uC0C1\uC744 \uC120\uD0DD\uD558\uBA74 \uC5EC\uAE30\uC5D0 \uD45C\uC2DC\uB429\uB2C8\uB2E4</span>';
-      } else {
-        recentColors.forEach((color) => {
-          const chip = this.createColorChip(color);
-          recentColorsEl.appendChild(chip);
-        });
-      }
-      frequentColorsEl.innerHTML = "";
-      const frequentColors = this.getFrequentColors();
-      if (frequentColors.length === 0) {
-        frequentColorsEl.innerHTML = '<span style="color: #999; font-size: 12px;">\uC790\uC8FC \uC0AC\uC6A9\uD558\uB294 \uC0C9\uC0C1\uC774 \uC5EC\uAE30\uC5D0 \uD45C\uC2DC\uB429\uB2C8\uB2E4</span>';
-      } else {
-        frequentColors.forEach((usage) => {
-          const chip = this.createColorChip(usage.color, usage.count);
-          frequentColorsEl.appendChild(chip);
-        });
-      }
-    }
-    /**
-     * 색상 칩 UI 요소 생성
-     * @param {string} color - 표시할 색상
-     * @param {number} [count] - 사용 횟수 (선택적)
-     * @returns {HTMLElement} 생성된 색상 칩 요소
-     * @private
-     */
-    createColorChip(color, count) {
+    };
+    const saveToStorage = () => {
+      localStorage.setItem(STORAGE_KEY_RECENT, JSON.stringify(recentColors));
+      const usageArray = Array.from(colorUsage.values());
+      localStorage.setItem(STORAGE_KEY_USAGE, JSON.stringify(usageArray));
+    };
+    const createColorChip = (color, count) => {
       const chip = document.createElement("div");
       chip.className = "color-chip";
       chip.style.backgroundColor = color;
@@ -1204,52 +1097,128 @@
         chip.classList.add("selected");
       });
       return chip;
-    }
-  };
-  var colorManager = ColorManager.getInstance();
-  var ImageUploader = class {
-    constructor() {
-      /** 업로드 API 엔드포인트 */
-      this.uploadUrl = "https://fileupload.godd.app/api/upload";
-      /** 다운로드 기본 URL */
-      this.downloadBaseUrl = "https://fileupload.godd.app/api/files";
-    }
-    /**
-     * 이미지 파일 업로드
-     * @param {File} file - 업로드할 파일 객체
-     * @returns {Promise<UploadResponse>} 업로드 결과
-     */
-    async uploadImage(file) {
-      const formData = new FormData();
-      formData.append("file", file);
-      const response = await fetch(this.uploadUrl, {
-        method: "POST",
-        body: formData
-      });
-      if (!response.ok) {
-        throw new Error(`\uC5C5\uB85C\uB4DC \uC2E4\uD328: ${response.statusText}`);
+    };
+    loadFromStorage();
+    return {
+      /**
+       * 색상 추가 및 사용 통계 업데이트
+       * @param {string} color - 추가할 색상 (HEX 형식)
+       */
+      addColor: (color) => {
+        color = color.toUpperCase();
+        const existingIndex = recentColors.indexOf(color);
+        if (existingIndex !== -1) {
+          recentColors.splice(existingIndex, 1);
+        }
+        recentColors.unshift(color);
+        if (recentColors.length > MAX_RECENT_COLORS) {
+          recentColors = recentColors.slice(0, MAX_RECENT_COLORS);
+        }
+        const usage = colorUsage.get(color) || { color, count: 0, lastUsed: 0 };
+        usage.count++;
+        usage.lastUsed = Date.now();
+        colorUsage.set(color, usage);
+        saveToStorage();
+      },
+      /**
+       * 최근 사용한 색상 목록 조회
+       * @returns {string[]} 최근 사용한 색상 배열
+       */
+      getRecentColors: () => {
+        return [...recentColors];
+      },
+      /**
+       * 자주 사용하는 색상 목록 조회
+       * @returns {ColorUsage[]} 사용 빈도순으로 정렬된 색상 목록
+       * @description 사용 횟수가 같으면 최근 사용 시간순으로 정렬
+       */
+      getFrequentColors: () => {
+        const sorted = Array.from(colorUsage.values()).sort((a, b) => {
+          if (b.count !== a.count) {
+            return b.count - a.count;
+          }
+          return b.lastUsed - a.lastUsed;
+        }).slice(0, MAX_FREQUENT_COLORS);
+        return sorted;
+      },
+      /**
+       * 색상 팔레트 UI 렌더링
+       * @description 최근 색상과 자주 사용하는 색상을 화면에 표시
+       */
+      renderColorPalette: () => {
+        const recentColorsEl = document.getElementById("recentColors");
+        const frequentColorsEl = document.getElementById("frequentColors");
+        if (!recentColorsEl || !frequentColorsEl) return;
+        recentColorsEl.innerHTML = "";
+        const recentColorsList = [...recentColors];
+        if (recentColorsList.length === 0) {
+          recentColorsEl.innerHTML = '<span style="color: #999; font-size: 12px;">\uC0C9\uC0C1\uC744 \uC120\uD0DD\uD558\uBA74 \uC5EC\uAE30\uC5D0 \uD45C\uC2DC\uB429\uB2C8\uB2E4</span>';
+        } else {
+          recentColorsList.forEach((color) => {
+            const chip = createColorChip(color);
+            recentColorsEl.appendChild(chip);
+          });
+        }
+        frequentColorsEl.innerHTML = "";
+        const frequentColorsList = Array.from(colorUsage.values()).sort((a, b) => {
+          if (b.count !== a.count) {
+            return b.count - a.count;
+          }
+          return b.lastUsed - a.lastUsed;
+        }).slice(0, MAX_FREQUENT_COLORS);
+        if (frequentColorsList.length === 0) {
+          frequentColorsEl.innerHTML = '<span style="color: #999; font-size: 12px;">\uC790\uC8FC \uC0AC\uC6A9\uD558\uB294 \uC0C9\uC0C1\uC774 \uC5EC\uAE30\uC5D0 \uD45C\uC2DC\uB429\uB2C8\uB2E4</span>';
+        } else {
+          frequentColorsList.forEach((usage) => {
+            const chip = createColorChip(usage.color, usage.count);
+            frequentColorsEl.appendChild(chip);
+          });
+        }
       }
-      return await response.json();
-    }
-    /**
-     * 파일 ID로 이미지 URL 생성
-     * @param {string} fileId - 파일 ID
-     * @returns {string} 이미지 다운로드 URL
-     */
-    getImageUrl(fileId) {
-      return `${this.downloadBaseUrl}/${fileId}/download`;
-    }
-    /**
-     * 마크다운 이미지 문법 생성
-     * @param {string} filename - 파일명
-     * @param {string} url - 이미지 URL
-     * @returns {string} 마크다운 이미지 문법
-     */
-    createMarkdownImage(filename, url) {
-      return `![${filename}](${url})`;
-    }
+    };
   };
-  var imageUploader = new ImageUploader();
+  var colorManager = createColorManager();
+  var createImageUploader = () => {
+    const uploadUrl = "https://fileupload.godd.app/api/upload";
+    const downloadBaseUrl = "https://fileupload.godd.app/api/files";
+    return {
+      /**
+       * 이미지 파일 업로드
+       * @param {File} file - 업로드할 파일 객체
+       * @returns {Promise<UploadResponse>} 업로드 결과
+       */
+      uploadImage: async (file) => {
+        const formData = new FormData();
+        formData.append("file", file);
+        const response = await fetch(uploadUrl, {
+          method: "POST",
+          body: formData
+        });
+        if (!response.ok) {
+          throw new Error(`\uC5C5\uB85C\uB4DC \uC2E4\uD328: ${response.statusText}`);
+        }
+        return await response.json();
+      },
+      /**
+       * 파일 ID로 이미지 URL 생성
+       * @param {string} fileId - 파일 ID
+       * @returns {string} 이미지 다운로드 URL
+       */
+      getImageUrl: (fileId) => {
+        return `${downloadBaseUrl}/${fileId}/download`;
+      },
+      /**
+       * 마크다운 이미지 문법 생성
+       * @param {string} filename - 파일명
+       * @param {string} url - 이미지 URL
+       * @returns {string} 마크다운 이미지 문법
+       */
+      createMarkdownImage: (filename, url) => {
+        return `![${filename}](${url})`;
+      }
+    };
+  };
+  var imageUploader = createImageUploader();
   function insertTextAtCursor(textarea, text) {
     const startPos = textarea.selectionStart;
     const endPos = textarea.selectionEnd;
@@ -2839,346 +2808,17 @@
     });
   }
   loadBaselinePosition();
-  var PostgresApiService = class {
-    constructor() {
-      this.currentProjectId = null;
-      this.config = {
-        host: "192.168.0.4",
-        port: 30432,
-        database: "gantt",
-        user: "drinkcode",
-        password: "Q!t7mXp^Lw29#Ks@@@"
-      };
-      this.baseUrl = window.location.origin + "/api/postgres";
-      const savedProjectId = localStorage.getItem("currentProjectId");
-      if (savedProjectId) {
-        this.currentProjectId = savedProjectId;
-      }
-    }
-    /**
-     * 현재 프로젝트 ID 설정
-     */
-    setCurrentProject(projectId) {
-      this.currentProjectId = projectId;
-      localStorage.setItem("currentProjectId", projectId);
-    }
-    /**
-     * 현재 프로젝트 ID 가져오기
-     */
-    getCurrentProject() {
-      return this.currentProjectId;
-    }
-    /**
-     * 프로젝트 목록 가져오기
-     */
-    async getProjects() {
-      try {
-        const response = await fetch(`${window.location.origin}/api/projects`, {
-          method: "GET",
-          credentials: "include",
-          headers: {
-            "Content-Type": "application/json"
-          }
-        });
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-        return await response.json();
-      } catch (error) {
-        console.error("\uD504\uB85C\uC81D\uD2B8 \uBAA9\uB85D \uAC00\uC838\uC624\uAE30 \uC2E4\uD328:", error);
-        throw error;
-      }
-    }
-    /**
-     * 프로젝트 생성
-     */
-    async createProject(name, description, password, isPrivate = false) {
-      try {
-        const response = await fetch(`${window.location.origin}/api/projects`, {
-          method: "POST",
-          credentials: "include",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({ name, description, password, isPrivate })
-          // isPublic 대신 isPrivate 사용
-        });
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-        const result = await response.json();
-        if (result.success && result.project) {
-          this.setCurrentProject(result.project.id);
-        }
-        return result;
-      } catch (error) {
-        console.error("\uD504\uB85C\uC81D\uD2B8 \uC0DD\uC131 \uC2E4\uD328:", error);
-        throw error;
-      }
-    }
-    /**
-     * 프로젝트 인증
-     */
-    async authenticateProject(projectId, password) {
-      try {
-        const response = await fetch(`${window.location.origin}/api/projects/${projectId}/auth`, {
-          method: "POST",
-          credentials: "include",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({ password })
-        });
-        if (!response.ok) {
-          const error = await response.json();
-          throw new Error(error.error || `HTTP error! status: ${response.status}`);
-        }
-        const result = await response.json();
-        if (result.success) {
-          this.setCurrentProject(projectId);
-        }
-        return result;
-      } catch (error) {
-        console.error("\uD504\uB85C\uC81D\uD2B8 \uC778\uC99D \uC2E4\uD328:", error);
-        throw error;
-      }
-    }
-    /**
-     * Canvas Notes 테이블에서 모든 노트 가져오기
-     */
-    async getAllNotes() {
-      if (!this.currentProjectId) {
-        console.warn("\uD504\uB85C\uC81D\uD2B8\uAC00 \uC120\uD0DD\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.");
-        return [];
-      }
-      try {
-        const response = await fetch(`${this.baseUrl}/${this.currentProjectId}/notes`, {
-          credentials: "include",
-          method: "GET",
-          headers: {
-            "Content-Type": "application/json"
-          }
-        });
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-        const data = await response.json();
-        return data.map(this.convertFromDbNote);
-      } catch (error) {
-        console.error("\uB178\uD2B8 \uAC00\uC838\uC624\uAE30 \uC2E4\uD328:", error);
-        throw error;
-      }
-    }
-    /**
-     * 노트 저장 또는 업데이트
-     */
-    async saveNote(note) {
-      if (!this.currentProjectId) {
-        throw new Error("\uD504\uB85C\uC81D\uD2B8\uAC00 \uC120\uD0DD\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.");
-      }
-      try {
-        const dbNote = this.convertToDbNote(note);
-        const response = await fetch(`${this.baseUrl}/${this.currentProjectId}/notes`, {
-          credentials: "include",
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify(dbNote)
-        });
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-      } catch (error) {
-        console.error("\uB178\uD2B8 \uC800\uC7A5 \uC2E4\uD328:", error);
-        throw error;
-      }
-    }
-    /**
-     * 노트 삭제
-     */
-    async deleteNote(id) {
-      if (!this.currentProjectId) {
-        throw new Error("\uD504\uB85C\uC81D\uD2B8\uAC00 \uC120\uD0DD\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.");
-      }
-      try {
-        const response = await fetch(`${this.baseUrl}/${this.currentProjectId}/notes/${id}`, {
-          credentials: "include",
-          method: "DELETE",
-          headers: {
-            "Content-Type": "application/json"
-          }
-        });
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-      } catch (error) {
-        console.error("\uB178\uD2B8 \uC0AD\uC81C \uC2E4\uD328:", error);
-        throw error;
-      }
-    }
-    /**
-     * 모든 연결선 가져오기
-     */
-    async getAllConnections() {
-      if (!this.currentProjectId) {
-        console.warn("\uD504\uB85C\uC81D\uD2B8\uAC00 \uC120\uD0DD\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.");
-        return [];
-      }
-      try {
-        const response = await fetch(`${this.baseUrl}/${this.currentProjectId}/connections`, {
-          credentials: "include",
-          method: "GET",
-          headers: {
-            "Content-Type": "application/json"
-          }
-        });
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-        const data = await response.json();
-        return data.map(this.convertFromDbConnection);
-      } catch (error) {
-        console.error("\uC5F0\uACB0\uC120 \uAC00\uC838\uC624\uAE30 \uC2E4\uD328:", error);
-        throw error;
-      }
-    }
-    /**
-     * 연결선 저장
-     */
-    async saveConnection(connection) {
-      if (!this.currentProjectId) {
-        throw new Error("\uD504\uB85C\uC81D\uD2B8\uAC00 \uC120\uD0DD\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.");
-      }
-      try {
-        const dbConnection = this.convertToDbConnection(connection);
-        const response = await fetch(`${this.baseUrl}/${this.currentProjectId}/connections`, {
-          credentials: "include",
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify(dbConnection)
-        });
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-      } catch (error) {
-        console.error("\uC5F0\uACB0\uC120 \uC800\uC7A5 \uC2E4\uD328:", error);
-        throw error;
-      }
-    }
-    /**
-     * 연결선 삭제
-     */
-    async deleteConnection(sourceId, targetId) {
-      if (!this.currentProjectId) {
-        throw new Error("\uD504\uB85C\uC81D\uD2B8\uAC00 \uC120\uD0DD\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.");
-      }
-      try {
-        const response = await fetch(`${this.baseUrl}/${this.currentProjectId}/connections/${sourceId}/${targetId}`, {
-          credentials: "include",
-          method: "DELETE",
-          headers: {
-            "Content-Type": "application/json"
-          }
-        });
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-      } catch (error) {
-        console.error("\uC5F0\uACB0\uC120 \uC0AD\uC81C \uC2E4\uD328:", error);
-        throw error;
-      }
-    }
-    /**
-     * Canvas 상태 저장
-     */
-    async saveCanvasState(state) {
-      if (!this.currentProjectId) {
-        throw new Error("\uD504\uB85C\uC81D\uD2B8\uAC00 \uC120\uD0DD\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.");
-      }
-      try {
-        const response = await fetch(`${this.baseUrl}/${this.currentProjectId}/canvas-state`, {
-          credentials: "include",
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            id: "default",
-            zoom: state.zoom,
-            pan_x: state.panX,
-            pan_y: state.panY,
-            last_modified: (/* @__PURE__ */ new Date()).toISOString()
-          })
-        });
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-      } catch (error) {
-        console.error("Canvas \uC0C1\uD0DC \uC800\uC7A5 \uC2E4\uD328:", error);
-        throw error;
-      }
-    }
-    /**
-     * Canvas 상태 로드
-     */
-    async loadCanvasState() {
-      if (!this.currentProjectId) {
-        console.warn("\uD504\uB85C\uC81D\uD2B8\uAC00 \uC120\uD0DD\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.");
-        return null;
-      }
-      try {
-        const response = await fetch(`${this.baseUrl}/${this.currentProjectId}/canvas-state/default`, {
-          credentials: "include",
-          method: "GET",
-          headers: {
-            "Content-Type": "application/json"
-          }
-        });
-        if (!response.ok) {
-          if (response.status === 404) {
-            return null;
-          }
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-        const data = await response.json();
-        return {
-          zoom: data.zoom,
-          panX: data.pan_x,
-          panY: data.pan_y,
-          lastModified: data.last_modified
-        };
-      } catch (error) {
-        console.error("Canvas \uC0C1\uD0DC \uB85C\uB4DC \uC2E4\uD328:", error);
-        return null;
-      }
-    }
-    /**
-     * 데이터베이스 초기화 (테이블 생성)
-     */
-    async initializeDatabase() {
-      try {
-        const response = await fetch(`${this.baseUrl}/initialize`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          }
-        });
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-        console.log("PostgreSQL \uD14C\uC774\uBE14 \uCD08\uAE30\uD654 \uC644\uB8CC");
-      } catch (error) {
-        console.error("\uB370\uC774\uD130\uBCA0\uC774\uC2A4 \uCD08\uAE30\uD654 \uC2E4\uD328:", error);
-        throw error;
-      }
-    }
-    /**
-     * DB 노트를 Canvas 노트로 변환
-     */
-    convertFromDbNote(dbNote) {
+  var createPostgresApiService = () => {
+    let currentProjectId = null;
+    const config = {
+      host: "192.168.0.4",
+      port: 30432,
+      database: "gantt",
+      user: "drinkcode",
+      password: "Q!t7mXp^Lw29#Ks@@@"
+    };
+    const baseUrl = window.location.origin + "/api/postgres";
+    const convertFromDbNote = (dbNote) => {
       return {
         id: dbNote.id,
         taskId: dbNote.task_id,
@@ -3198,11 +2838,8 @@
         createdAt: dbNote.created_at,
         updatedAt: dbNote.updated_at
       };
-    }
-    /**
-     * Canvas 노트를 DB 노트로 변환
-     */
-    convertToDbNote(note) {
+    };
+    const convertToDbNote = (note) => {
       return {
         id: note.id,
         task_id: note.taskId || note.id,
@@ -3222,113 +2859,8 @@
         created_at: note.createdAt || (/* @__PURE__ */ new Date()).toISOString(),
         updated_at: (/* @__PURE__ */ new Date()).toISOString()
       };
-    }
-    /**
-     * Canvas Elements 관련 메서드들
-     */
-    /**
-     * 모든 Canvas 요소 가져오기
-     */
-    async getAllCanvasElements() {
-      if (!this.currentProjectId) {
-        console.warn("\uD504\uB85C\uC81D\uD2B8\uAC00 \uC120\uD0DD\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.");
-        return [];
-      }
-      try {
-        const response = await fetch(`${this.baseUrl}/${this.currentProjectId}/canvas-elements`, {
-          credentials: "include",
-          method: "GET",
-          headers: {
-            "Content-Type": "application/json"
-          }
-        });
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-        const data = await response.json();
-        return data.map((element) => this.convertFromDbElement(element));
-      } catch (error) {
-        console.error("Canvas \uC694\uC18C \uB85C\uB4DC \uC2E4\uD328:", error);
-        return [];
-      }
-    }
-    /**
-     * Canvas 요소 저장
-     */
-    async saveCanvasElement(element) {
-      if (!this.currentProjectId) {
-        throw new Error("\uD504\uB85C\uC81D\uD2B8\uAC00 \uC120\uD0DD\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.");
-      }
-      try {
-        const dbElement = this.convertToDbElement(element);
-        const response = await fetch(`${this.baseUrl}/${this.currentProjectId}/canvas-elements`, {
-          credentials: "include",
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify(dbElement)
-        });
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-      } catch (error) {
-        console.error("Canvas \uC694\uC18C \uC800\uC7A5 \uC2E4\uD328:", error);
-        throw error;
-      }
-    }
-    /**
-     * Canvas 요소 업데이트
-     */
-    async updateCanvasElement(element) {
-      if (!this.currentProjectId) {
-        throw new Error("\uD504\uB85C\uC81D\uD2B8\uAC00 \uC120\uD0DD\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.");
-      }
-      try {
-        const dbElement = this.convertToDbElement(element);
-        const response = await fetch(`${this.baseUrl}/${this.currentProjectId}/canvas-elements/${element.id}`, {
-          credentials: "include",
-          method: "PUT",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify(dbElement)
-        });
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-      } catch (error) {
-        console.error("Canvas \uC694\uC18C \uC5C5\uB370\uC774\uD2B8 \uC2E4\uD328:", error);
-        throw error;
-      }
-    }
-    /**
-     * Canvas 요소 삭제
-     */
-    async deleteCanvasElement(elementId) {
-      if (!this.currentProjectId) {
-        throw new Error("\uD504\uB85C\uC81D\uD2B8\uAC00 \uC120\uD0DD\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.");
-      }
-      try {
-        const response = await fetch(`${this.baseUrl}/${this.currentProjectId}/canvas-elements/${elementId}`, {
-          credentials: "include",
-          method: "DELETE",
-          headers: {
-            "Content-Type": "application/json"
-          }
-        });
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-      } catch (error) {
-        console.error("Canvas \uC694\uC18C \uC0AD\uC81C \uC2E4\uD328:", error);
-        throw error;
-      }
-    }
-    /**
-     * DB Element를 Canvas Element로 변환
-     */
-    convertFromDbElement(dbElement) {
+    };
+    const convertFromDbElement = (dbElement) => {
       return {
         id: dbElement.id,
         type: dbElement.type,
@@ -3349,11 +2881,8 @@
         createdAt: dbElement.created_at,
         updatedAt: dbElement.updated_at
       };
-    }
-    /**
-     * Canvas Element를 DB Element로 변환
-     */
-    convertToDbElement(element) {
+    };
+    const convertToDbElement = (element) => {
       return {
         id: element.id,
         type: element.type,
@@ -3374,11 +2903,8 @@
         created_at: element.createdAt || (/* @__PURE__ */ new Date()).toISOString(),
         updated_at: (/* @__PURE__ */ new Date()).toISOString()
       };
-    }
-    /**
-     * DB 연결선을 Canvas 연결선으로 변환
-     */
-    convertFromDbConnection(dbConn) {
+    };
+    const convertFromDbConnection = (dbConn) => {
       return {
         id: dbConn.id,
         sourceId: dbConn.source_id,
@@ -3388,11 +2914,8 @@
         createdAt: dbConn.created_at,
         updatedAt: dbConn.updated_at
       };
-    }
-    /**
-     * Canvas 연결선을 DB 연결선으로 변환
-     */
-    convertToDbConnection(conn) {
+    };
+    const convertToDbConnection = (conn) => {
       return {
         source_id: conn.sourceId,
         target_id: conn.targetId,
@@ -3401,61 +2924,451 @@
         created_at: conn.createdAt || (/* @__PURE__ */ new Date()).toISOString(),
         updated_at: (/* @__PURE__ */ new Date()).toISOString()
       };
+    };
+    const savedProjectId = localStorage.getItem("currentProjectId");
+    if (savedProjectId) {
+      currentProjectId = savedProjectId;
     }
-  };
-  var postgresApi = new PostgresApiService();
-  window.postgresApi = postgresApi;
-  var ProjectManager = class {
-    constructor() {
-      this.modalElement = null;
-      this.passwordModalElement = null;
-      this.currentProjects = [];
-      this.init();
-    }
-    /**
-     * 초기화
-     */
-    init() {
-      const urlParams = new URLSearchParams(window.location.search);
-      const projectIdFromUrl = urlParams.get("project");
-      if (projectIdFromUrl) {
-        this.selectProjectFromUrl(projectIdFromUrl);
-      } else {
-        this.showProjectModal();
-      }
-      this.addProjectSwitchButton();
-      window.addEventListener("popstate", () => {
-        const urlParams2 = new URLSearchParams(window.location.search);
-        const projectId = urlParams2.get("project");
-        if (projectId) {
-          this.selectProjectFromUrl(projectId);
-        } else {
-          this.showProjectModal();
+    return {
+      /**
+       * 현재 프로젝트 ID 설정
+       */
+      setCurrentProject: (projectId) => {
+        currentProjectId = projectId;
+        localStorage.setItem("currentProjectId", projectId);
+      },
+      /**
+       * 현재 프로젝트 ID 가져오기
+       */
+      getCurrentProject: () => {
+        return currentProjectId;
+      },
+      /**
+       * 프로젝트 목록 가져오기
+       */
+      getProjects: async () => {
+        try {
+          const response = await fetch(`${window.location.origin}/api/projects`, {
+            method: "GET",
+            credentials: "include",
+            headers: {
+              "Content-Type": "application/json"
+            }
+          });
+          if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+          return await response.json();
+        } catch (error) {
+          console.error("\uD504\uB85C\uC81D\uD2B8 \uBAA9\uB85D \uAC00\uC838\uC624\uAE30 \uC2E4\uD328:", error);
+          throw error;
         }
-      });
-    }
-    /**
-     * URL에서 프로젝트 ID로 접속 시도
-     */
-    async selectProjectFromUrl(projectId) {
+      },
+      /**
+       * 프로젝트 생성
+       */
+      createProject: async (name, description, password, isPrivate = false) => {
+        try {
+          const response = await fetch(`${window.location.origin}/api/projects`, {
+            method: "POST",
+            credentials: "include",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ name, description, password, isPrivate })
+          });
+          if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+          const result = await response.json();
+          if (result.success && result.project) {
+            currentProjectId = result.project.id;
+            localStorage.setItem("currentProjectId", result.project.id);
+          }
+          return result;
+        } catch (error) {
+          console.error("\uD504\uB85C\uC81D\uD2B8 \uC0DD\uC131 \uC2E4\uD328:", error);
+          throw error;
+        }
+      },
+      /**
+       * 프로젝트 인증
+       */
+      authenticateProject: async (projectId, password) => {
+        try {
+          const response = await fetch(`${window.location.origin}/api/projects/${projectId}/auth`, {
+            method: "POST",
+            credentials: "include",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ password })
+          });
+          if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.error || `HTTP error! status: ${response.status}`);
+          }
+          const result = await response.json();
+          if (result.success) {
+            currentProjectId = projectId;
+            localStorage.setItem("currentProjectId", projectId);
+          }
+          return result;
+        } catch (error) {
+          console.error("\uD504\uB85C\uC81D\uD2B8 \uC778\uC99D \uC2E4\uD328:", error);
+          throw error;
+        }
+      },
+      /**
+       * Canvas Notes 테이블에서 모든 노트 가져오기
+       */
+      getAllNotes: async () => {
+        if (!currentProjectId) {
+          console.warn("\uD504\uB85C\uC81D\uD2B8\uAC00 \uC120\uD0DD\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.");
+          return [];
+        }
+        try {
+          const response = await fetch(`${baseUrl}/${currentProjectId}/notes`, {
+            credentials: "include",
+            method: "GET",
+            headers: {
+              "Content-Type": "application/json"
+            }
+          });
+          if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+          const data = await response.json();
+          return data.map(convertFromDbNote);
+        } catch (error) {
+          console.error("\uB178\uD2B8 \uAC00\uC838\uC624\uAE30 \uC2E4\uD328:", error);
+          throw error;
+        }
+      },
+      /**
+       * 노트 저장 또는 업데이트
+       */
+      saveNote: async (note) => {
+        if (!currentProjectId) {
+          throw new Error("\uD504\uB85C\uC81D\uD2B8\uAC00 \uC120\uD0DD\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.");
+        }
+        try {
+          const dbNote = convertToDbNote(note);
+          const response = await fetch(`${baseUrl}/${currentProjectId}/notes`, {
+            credentials: "include",
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify(dbNote)
+          });
+          if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+        } catch (error) {
+          console.error("\uB178\uD2B8 \uC800\uC7A5 \uC2E4\uD328:", error);
+          throw error;
+        }
+      },
+      /**
+       * 노트 삭제
+       */
+      deleteNote: async (id) => {
+        if (!currentProjectId) {
+          throw new Error("\uD504\uB85C\uC81D\uD2B8\uAC00 \uC120\uD0DD\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.");
+        }
+        try {
+          const response = await fetch(`${baseUrl}/${currentProjectId}/notes/${id}`, {
+            credentials: "include",
+            method: "DELETE",
+            headers: {
+              "Content-Type": "application/json"
+            }
+          });
+          if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+        } catch (error) {
+          console.error("\uB178\uD2B8 \uC0AD\uC81C \uC2E4\uD328:", error);
+          throw error;
+        }
+      },
+      /**
+       * 모든 연결선 가져오기
+       */
+      getAllConnections: async () => {
+        if (!currentProjectId) {
+          console.warn("\uD504\uB85C\uC81D\uD2B8\uAC00 \uC120\uD0DD\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.");
+          return [];
+        }
+        try {
+          const response = await fetch(`${baseUrl}/${currentProjectId}/connections`, {
+            credentials: "include",
+            method: "GET",
+            headers: {
+              "Content-Type": "application/json"
+            }
+          });
+          if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+          const data = await response.json();
+          return data.map(convertFromDbConnection);
+        } catch (error) {
+          console.error("\uC5F0\uACB0\uC120 \uAC00\uC838\uC624\uAE30 \uC2E4\uD328:", error);
+          throw error;
+        }
+      },
+      /**
+       * 연결선 저장
+       */
+      saveConnection: async (connection) => {
+        if (!currentProjectId) {
+          throw new Error("\uD504\uB85C\uC81D\uD2B8\uAC00 \uC120\uD0DD\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.");
+        }
+        try {
+          const dbConnection = convertToDbConnection(connection);
+          const response = await fetch(`${baseUrl}/${currentProjectId}/connections`, {
+            credentials: "include",
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify(dbConnection)
+          });
+          if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+        } catch (error) {
+          console.error("\uC5F0\uACB0\uC120 \uC800\uC7A5 \uC2E4\uD328:", error);
+          throw error;
+        }
+      },
+      /**
+       * 연결선 삭제
+       */
+      deleteConnection: async (sourceId, targetId) => {
+        if (!currentProjectId) {
+          throw new Error("\uD504\uB85C\uC81D\uD2B8\uAC00 \uC120\uD0DD\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.");
+        }
+        try {
+          const response = await fetch(`${baseUrl}/${currentProjectId}/connections/${sourceId}/${targetId}`, {
+            credentials: "include",
+            method: "DELETE",
+            headers: {
+              "Content-Type": "application/json"
+            }
+          });
+          if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+        } catch (error) {
+          console.error("\uC5F0\uACB0\uC120 \uC0AD\uC81C \uC2E4\uD328:", error);
+          throw error;
+        }
+      },
+      /**
+       * Canvas 상태 저장
+       */
+      saveCanvasState: async (state) => {
+        if (!currentProjectId) {
+          throw new Error("\uD504\uB85C\uC81D\uD2B8\uAC00 \uC120\uD0DD\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.");
+        }
+        try {
+          const response = await fetch(`${baseUrl}/${currentProjectId}/canvas-state`, {
+            credentials: "include",
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              id: "default",
+              zoom: state.zoom,
+              pan_x: state.panX,
+              pan_y: state.panY,
+              last_modified: (/* @__PURE__ */ new Date()).toISOString()
+            })
+          });
+          if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+        } catch (error) {
+          console.error("Canvas \uC0C1\uD0DC \uC800\uC7A5 \uC2E4\uD328:", error);
+          throw error;
+        }
+      },
+      /**
+       * Canvas 상태 로드
+       */
+      loadCanvasState: async () => {
+        if (!currentProjectId) {
+          console.warn("\uD504\uB85C\uC81D\uD2B8\uAC00 \uC120\uD0DD\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.");
+          return null;
+        }
+        try {
+          const response = await fetch(`${baseUrl}/${currentProjectId}/canvas-state/default`, {
+            credentials: "include",
+            method: "GET",
+            headers: {
+              "Content-Type": "application/json"
+            }
+          });
+          if (!response.ok) {
+            if (response.status === 404) {
+              return null;
+            }
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+          const data = await response.json();
+          return {
+            zoom: data.zoom,
+            panX: data.pan_x,
+            panY: data.pan_y,
+            lastModified: data.last_modified
+          };
+        } catch (error) {
+          console.error("Canvas \uC0C1\uD0DC \uB85C\uB4DC \uC2E4\uD328:", error);
+          return null;
+        }
+      },
+      /**
+       * 데이터베이스 초기화 (테이블 생성)
+       */
+      initializeDatabase: async () => {
+        try {
+          const response = await fetch(`${baseUrl}/initialize`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json"
+            }
+          });
+          if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+          console.log("PostgreSQL \uD14C\uC774\uBE14 \uCD08\uAE30\uD654 \uC644\uB8CC");
+        } catch (error) {
+          console.error("\uB370\uC774\uD130\uBCA0\uC774\uC2A4 \uCD08\uAE30\uD654 \uC2E4\uD328:", error);
+          throw error;
+        }
+      },
+      /**
+       * 모든 Canvas 요소 가져오기
+       */
+      getAllCanvasElements: async () => {
+        if (!currentProjectId) {
+          console.warn("\uD504\uB85C\uC81D\uD2B8\uAC00 \uC120\uD0DD\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.");
+          return [];
+        }
+        try {
+          const response = await fetch(`${baseUrl}/${currentProjectId}/canvas-elements`, {
+            credentials: "include",
+            method: "GET",
+            headers: {
+              "Content-Type": "application/json"
+            }
+          });
+          if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+          const data = await response.json();
+          return data.map((element) => convertFromDbElement(element));
+        } catch (error) {
+          console.error("Canvas \uC694\uC18C \uB85C\uB4DC \uC2E4\uD328:", error);
+          return [];
+        }
+      },
+      /**
+       * Canvas 요소 저장
+       */
+      saveCanvasElement: async (element) => {
+        if (!currentProjectId) {
+          throw new Error("\uD504\uB85C\uC81D\uD2B8\uAC00 \uC120\uD0DD\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.");
+        }
+        try {
+          const dbElement = convertToDbElement(element);
+          const response = await fetch(`${baseUrl}/${currentProjectId}/canvas-elements`, {
+            credentials: "include",
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify(dbElement)
+          });
+          if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+        } catch (error) {
+          console.error("Canvas \uC694\uC18C \uC800\uC7A5 \uC2E4\uD328:", error);
+          throw error;
+        }
+      },
+      /**
+       * Canvas 요소 업데이트
+       */
+      updateCanvasElement: async (element) => {
+        if (!currentProjectId) {
+          throw new Error("\uD504\uB85C\uC81D\uD2B8\uAC00 \uC120\uD0DD\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.");
+        }
+        try {
+          const dbElement = convertToDbElement(element);
+          const response = await fetch(`${baseUrl}/${currentProjectId}/canvas-elements/${element.id}`, {
+            credentials: "include",
+            method: "PUT",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify(dbElement)
+          });
+          if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+        } catch (error) {
+          console.error("Canvas \uC694\uC18C \uC5C5\uB370\uC774\uD2B8 \uC2E4\uD328:", error);
+          throw error;
+        }
+      },
+      /**
+       * Canvas 요소 삭제
+       */
+      deleteCanvasElement: async (elementId) => {
+        if (!currentProjectId) {
+          throw new Error("\uD504\uB85C\uC81D\uD2B8\uAC00 \uC120\uD0DD\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.");
+        }
+        try {
+          const response = await fetch(`${baseUrl}/${currentProjectId}/canvas-elements/${elementId}`, {
+            credentials: "include",
+            method: "DELETE",
+            headers: {
+              "Content-Type": "application/json"
+            }
+          });
+          if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+        } catch (error) {
+          console.error("Canvas \uC694\uC18C \uC0AD\uC81C \uC2E4\uD328:", error);
+          throw error;
+        }
+      }
+    };
+  };
+  var postgresApi = createPostgresApiService();
+  if (typeof window !== "undefined") {
+    window.postgresApi = postgresApi;
+  }
+  var createProjectManager = () => {
+    let modalElement = null;
+    let passwordModalElement = null;
+    let currentProjects = [];
+    const selectProjectFromUrl = async (projectId) => {
       try {
-        await this.selectProject(projectId, true);
+        await selectProject(projectId, true);
       } catch (error) {
         console.error("URL \uD504\uB85C\uC81D\uD2B8 \uC811\uC18D \uC2E4\uD328:", error);
-        await this.showProjectModal();
+        await showProjectModal();
       }
-    }
-    /**
-     * 프로젝트 선택 확인 및 모달 표시
-     * @deprecated URL 기반 라우팅으로 대체됨
-     */
-    async checkAndShowProjectSelection() {
-      await this.showProjectModal();
-    }
-    /**
-     * 프로젝트 전환 버튼 추가
-     */
-    addProjectSwitchButton() {
+    };
+    const addProjectSwitchButton = () => {
       const header = document.querySelector("#ganttControlsPanel .controls-panel-left");
       if (!header) return;
       const projectButton = document.createElement("button");
@@ -3463,38 +3376,32 @@
       projectButton.className = "btn btn-secondary";
       projectButton.innerHTML = "\u{1F5C2}\uFE0F \uD504\uB85C\uC81D\uD2B8";
       projectButton.style.cssText = "margin-left: 10px;";
-      projectButton.onclick = () => this.showProjectModal();
+      projectButton.onclick = () => showProjectModal();
       header.appendChild(projectButton);
       const projectDisplay = document.createElement("span");
       projectDisplay.id = "current-project-display";
       projectDisplay.style.cssText = "margin-left: 10px; font-weight: bold;";
       header.appendChild(projectDisplay);
-      this.updateProjectDisplay();
-    }
-    /**
-     * 현재 프로젝트 표시 업데이트
-     */
-    updateProjectDisplay() {
+      updateProjectDisplay();
+    };
+    const updateProjectDisplay = () => {
       const display = document.getElementById("current-project-display");
       if (!display) return;
       const currentProjectId = window.postgresApi.getCurrentProject();
       if (currentProjectId) {
-        const project = this.currentProjects.find((p) => p.id === currentProjectId);
+        const project = currentProjects.find((p) => p.id === currentProjectId);
         display.textContent = project ? `${project.name}` : "\uD504\uB85C\uC81D\uD2B8 \uBBF8\uC120\uD0DD";
       } else {
         display.textContent = "\uD504\uB85C\uC81D\uD2B8 \uBBF8\uC120\uD0DD";
       }
-    }
-    /**
-     * 프로젝트 선택/생성 모달 표시
-     */
-    async showProjectModal() {
-      if (this.modalElement) {
-        this.modalElement.remove();
+    };
+    const showProjectModal = async () => {
+      if (modalElement) {
+        modalElement.remove();
       }
-      this.modalElement = document.createElement("div");
-      this.modalElement.className = "modal project-modal";
-      this.modalElement.style.cssText = `
+      modalElement = document.createElement("div");
+      modalElement.className = "modal project-modal";
+      modalElement.style.cssText = `
             position: fixed;
             top: 0;
             left: 0;
@@ -3609,43 +3516,40 @@
                 </form>
             </div>
         `;
-      this.modalElement.appendChild(modalContent);
-      document.body.appendChild(this.modalElement);
-      this.addStyles();
-      this.setupModalEventListeners();
-      await this.loadProjectList();
-    }
-    /**
-     * 모달 이벤트 리스너 설정
-     */
-    setupModalEventListeners() {
-      if (!this.modalElement) return;
-      const tabButtons = this.modalElement.querySelectorAll(".tab-btn");
+      modalElement.appendChild(modalContent);
+      document.body.appendChild(modalElement);
+      addStyles();
+      setupModalEventListeners();
+      await loadProjectList();
+    };
+    const setupModalEventListeners = () => {
+      if (!modalElement) return;
+      const tabButtons = modalElement.querySelectorAll(".tab-btn");
       tabButtons.forEach((btn) => {
         btn.addEventListener("click", (e) => {
           const target = e.target;
           const tabName = target.dataset.tab;
           tabButtons.forEach((b) => b.classList.remove("active"));
-          this.modalElement.querySelectorAll(".tab-content").forEach((content) => {
+          modalElement.querySelectorAll(".tab-content").forEach((content) => {
             content.style.display = "none";
           });
           target.classList.add("active");
-          const tabContent = this.modalElement.querySelector(`#${tabName}-tab`);
+          const tabContent = modalElement.querySelector(`#${tabName}-tab`);
           if (tabContent) {
             tabContent.style.display = "block";
           }
         });
       });
-      const createForm = this.modalElement.querySelector("#create-project-form");
+      const createForm = modalElement.querySelector("#create-project-form");
       if (createForm) {
         createForm.addEventListener("submit", async (e) => {
           e.preventDefault();
-          await this.createProject();
+          await createProject();
         });
       }
-      const togglePasswordBtn = this.modalElement.querySelector("#toggle-password");
-      const passwordInput = this.modalElement.querySelector("#project-password");
-      const eyeIcon = this.modalElement.querySelector("#password-eye-icon");
+      const togglePasswordBtn = modalElement.querySelector("#toggle-password");
+      const passwordInput = modalElement.querySelector("#project-password");
+      const eyeIcon = modalElement.querySelector("#password-eye-icon");
       if (togglePasswordBtn && passwordInput && eyeIcon) {
         togglePasswordBtn.addEventListener("click", () => {
           const isPassword = passwordInput.type === "password";
@@ -3664,15 +3568,12 @@
           }
         });
       }
-    }
-    /**
-     * 프로젝트 목록 로드
-     */
-    async loadProjectList() {
+    };
+    const loadProjectList = async () => {
       const listContainer = document.getElementById("project-list");
       if (!listContainer) return;
       try {
-        this.currentProjects = await window.postgresApi.getProjects();
+        currentProjects = await window.postgresApi.getProjects();
         let recentProjects = JSON.parse(localStorage.getItem("recentProjectsWithNames") || "[]");
         if (recentProjects.length === 0) {
           const oldRecentIds = JSON.parse(localStorage.getItem("recentProjects") || "[]");
@@ -3684,7 +3585,7 @@
             }));
           }
         }
-        if (this.currentProjects.length === 0 && recentProjects.length === 0) {
+        if (currentProjects.length === 0 && recentProjects.length === 0) {
           listContainer.innerHTML = "<p>\uC0AC\uC6A9 \uAC00\uB2A5\uD55C \uD504\uB85C\uC81D\uD2B8\uAC00 \uC5C6\uC2B5\uB2C8\uB2E4. \uC0C8 \uD504\uB85C\uC81D\uD2B8\uB97C \uC0DD\uC131\uD574\uC8FC\uC138\uC694.</p>";
           return;
         }
@@ -3692,7 +3593,7 @@
         if (recentProjects.length > 0) {
           html += "<h4>\uCD5C\uADFC \uC0AC\uC6A9\uD55C \uD504\uB85C\uC81D\uD2B8</h4>";
           recentProjects.forEach((project) => {
-            const publicProject = this.currentProjects.find((p) => p.id === project.id);
+            const publicProject = currentProjects.find((p) => p.id === project.id);
             const projectName = project.name || publicProject?.name || "\uC774\uB984 \uC5C6\uC74C";
             const isPrivate = !publicProject;
             html += `
@@ -3706,9 +3607,9 @@
                     `;
           });
         }
-        if (this.currentProjects.length > 0) {
+        if (currentProjects.length > 0) {
           html += "<h4>\uACF5\uAC1C \uD504\uB85C\uC81D\uD2B8</h4>";
-          this.currentProjects.forEach((project) => {
+          currentProjects.forEach((project) => {
             html += `
                         <div class="project-item" data-project-id="${project.id}">
                             <div class="project-info">
@@ -3729,7 +3630,7 @@
             if (projectItem) {
               const projectId = projectItem.getAttribute("data-project-id");
               if (projectId) {
-                await this.selectProject(projectId);
+                await selectProject(projectId);
               }
             }
           });
@@ -3738,22 +3639,19 @@
         console.error("\uD504\uB85C\uC81D\uD2B8 \uBAA9\uB85D \uB85C\uB4DC \uC2E4\uD328:", error);
         listContainer.innerHTML = "<p>\uD504\uB85C\uC81D\uD2B8 \uBAA9\uB85D\uC744 \uBD88\uB7EC\uC624\uB294\uB370 \uC2E4\uD328\uD588\uC2B5\uB2C8\uB2E4.</p>";
       }
-    }
-    /**
-     * 프로젝트 선택
-     */
-    async selectProject(projectId, skipUrlUpdate = false) {
+    };
+    const selectProject = async (projectId, skipUrlUpdate = false) => {
       try {
         const result = await window.postgresApi.authenticateProject(projectId);
         if (result.success) {
           let recentProjects = JSON.parse(localStorage.getItem("recentProjects") || "[]");
           recentProjects = [projectId, ...recentProjects.filter((id) => id !== projectId)].slice(0, 5);
           localStorage.setItem("recentProjects", JSON.stringify(recentProjects));
-          if (this.modalElement) {
-            this.modalElement.remove();
-            this.modalElement = null;
+          if (modalElement) {
+            modalElement.remove();
+            modalElement = null;
           }
-          this.updateProjectDisplay();
+          updateProjectDisplay();
           if (!skipUrlUpdate) {
             const newUrl = `${window.location.origin}/?project=${projectId}`;
             window.history.pushState({ projectId }, "", newUrl);
@@ -3763,14 +3661,14 @@
         }
       } catch (error) {
         if (error.message.includes("\uBE44\uBC00\uBC88\uD638")) {
-          const password = await this.showPasswordModal(projectId);
+          const password = await showPasswordModal(projectId);
           if (password) {
             try {
               const result = await window.postgresApi.authenticateProject(projectId, password);
               if (result.success) {
-                const projectName = result.project?.name || this.currentProjects.find((p) => p.id === projectId)?.name || "\uC774\uB984 \uC5C6\uC74C";
-                if (!this.currentProjects.find((p) => p.id === projectId)) {
-                  this.currentProjects.push({
+                const projectName = result.project?.name || currentProjects.find((p) => p.id === projectId)?.name || "\uC774\uB984 \uC5C6\uC74C";
+                if (!currentProjects.find((p) => p.id === projectId)) {
+                  currentProjects.push({
                     id: projectId,
                     name: projectName,
                     description: result.project?.description || "",
@@ -3786,11 +3684,11 @@
                 };
                 recentProjects = [projectInfo, ...recentProjects.filter((p) => p.id !== projectId)].slice(0, 5);
                 localStorage.setItem("recentProjectsWithNames", JSON.stringify(recentProjects));
-                if (this.modalElement) {
-                  this.modalElement.remove();
-                  this.modalElement = null;
+                if (modalElement) {
+                  modalElement.remove();
+                  modalElement = null;
                 }
-                this.updateProjectDisplay();
+                updateProjectDisplay();
                 if (!skipUrlUpdate) {
                   const newUrl = `${window.location.origin}/?project=${projectId}`;
                   window.history.pushState({ projectId }, "", newUrl);
@@ -3813,11 +3711,8 @@
           alert(`\uD504\uB85C\uC81D\uD2B8 \uC120\uD0DD \uC2E4\uD328: ${error.message}`);
         }
       }
-    }
-    /**
-     * 프로젝트 생성
-     */
-    async createProject() {
+    };
+    const createProject = async () => {
       const nameInput = document.getElementById("project-name");
       const descInput = document.getElementById("project-description");
       const passwordInput = document.getElementById("project-password");
@@ -3851,28 +3746,25 @@ URL\uC744 \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBCF5\uC0AC\uD558\uC2DC\uACA0\uC2B5\uB
               prompt("\uC544\uB798 URL\uC744 \uBCF5\uC0AC\uD558\uC138\uC694:", accessUrl);
             }
           }
-          if (this.modalElement) {
-            this.modalElement.remove();
-            this.modalElement = null;
+          if (modalElement) {
+            modalElement.remove();
+            modalElement = null;
           }
-          this.updateProjectDisplay();
+          updateProjectDisplay();
           window.location.href = accessUrl;
         }
       } catch (error) {
         alert(`\uD504\uB85C\uC81D\uD2B8 \uC0DD\uC131 \uC2E4\uD328: ${error.message}`);
       }
-    }
-    /**
-     * 비밀번호 입력 모달 표시
-     */
-    async showPasswordModal(projectId) {
+    };
+    const showPasswordModal = async (projectId) => {
       return new Promise((resolve) => {
-        if (this.passwordModalElement) {
-          this.passwordModalElement.remove();
+        if (passwordModalElement) {
+          passwordModalElement.remove();
         }
-        this.passwordModalElement = document.createElement("div");
-        this.passwordModalElement.className = "modal password-prompt-modal";
-        this.passwordModalElement.style.cssText = `
+        passwordModalElement = document.createElement("div");
+        passwordModalElement.className = "modal password-prompt-modal";
+        passwordModalElement.style.cssText = `
                 position: fixed;
                 top: 0;
                 left: 0;
@@ -3892,7 +3784,7 @@ URL\uC744 \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBCF5\uC0AC\uD558\uC2DC\uACA0\uC2B5\uB
                 width: 400px;
                 max-width: 90%;
             `;
-        const project = this.currentProjects.find((p) => p.id === projectId);
+        const project = currentProjects.find((p) => p.id === projectId);
         const projectName = project?.name || projectId;
         modalContent.innerHTML = `
                 <h3 style="margin-top: 0;">\uD504\uB85C\uC81D\uD2B8 \uBE44\uBC00\uBC88\uD638 \uC785\uB825</h3>
@@ -3940,8 +3832,8 @@ URL\uC744 \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBCF5\uC0AC\uD558\uC2DC\uACA0\uC2B5\uB
                     ">\uD655\uC778</button>
                 </div>
             `;
-        this.passwordModalElement.appendChild(modalContent);
-        document.body.appendChild(this.passwordModalElement);
+        passwordModalElement.appendChild(modalContent);
+        document.body.appendChild(passwordModalElement);
         const passwordInput = document.getElementById("password-input");
         const toggleBtn = document.getElementById("toggle-password-visibility");
         const eyeIcon = document.getElementById("pwd-eye-icon");
@@ -3966,37 +3858,34 @@ URL\uC744 \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBCF5\uC0AC\uD558\uC2DC\uACA0\uC2B5\uB
           }
         });
         cancelBtn?.addEventListener("click", () => {
-          if (this.passwordModalElement) {
-            this.passwordModalElement.remove();
-            this.passwordModalElement = null;
+          if (passwordModalElement) {
+            passwordModalElement.remove();
+            passwordModalElement = null;
           }
           resolve(null);
         });
         confirmBtn?.addEventListener("click", () => {
           const password = passwordInput.value;
-          if (this.passwordModalElement) {
-            this.passwordModalElement.remove();
-            this.passwordModalElement = null;
+          if (passwordModalElement) {
+            passwordModalElement.remove();
+            passwordModalElement = null;
           }
           resolve(password);
         });
         passwordInput.addEventListener("keypress", (e) => {
           if (e.key === "Enter") {
             const password = passwordInput.value;
-            if (this.passwordModalElement) {
-              this.passwordModalElement.remove();
-              this.passwordModalElement = null;
+            if (passwordModalElement) {
+              passwordModalElement.remove();
+              passwordModalElement = null;
             }
             resolve(password);
           }
         });
         passwordInput.focus();
       });
-    }
-    /**
-     * 스타일 추가
-     */
-    addStyles() {
+    };
+    const addStyles = () => {
       if (document.getElementById("project-manager-styles")) return;
       const style = document.createElement("style");
       style.id = "project-manager-styles";
@@ -4119,341 +4008,57 @@ URL\uC744 \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBCF5\uC0AC\uD558\uC2DC\uACA0\uC2B5\uB
             }
         `;
       document.head.appendChild(style);
-    }
+    };
+    const init = () => {
+      const urlParams = new URLSearchParams(window.location.search);
+      const projectIdFromUrl = urlParams.get("project");
+      if (projectIdFromUrl) {
+        selectProjectFromUrl(projectIdFromUrl);
+      } else {
+        showProjectModal();
+      }
+      addProjectSwitchButton();
+      window.addEventListener("popstate", () => {
+        const urlParams2 = new URLSearchParams(window.location.search);
+        const projectId = urlParams2.get("project");
+        if (projectId) {
+          selectProjectFromUrl(projectId);
+        } else {
+          showProjectModal();
+        }
+      });
+    };
+    init();
+    return {
+      showProjectModal
+      // 필요한 경우 다른 public 메서드도 노출 가능
+    };
   };
-  var projectManager = new ProjectManager();
+  var projectManager = createProjectManager();
   window.projectManager = projectManager;
-  var CanvasStorage = class {
-    constructor() {
-      this.baseUrl = "/api/postgres";
-      this.initialized = false;
-      // 캐싱 메커니즘 추가
-      this.cache = {};
-      this.cacheTimeout = 5e3;
-      // 5초 캐시 유효 기간
-      // 디바운스를 위한 속성
-      this.pendingSaves = {};
-      this.saveDebounceTimer = null;
-      this.apiCallCount = 0;
-    }
-    // API 호출 횟수 추적
-    /**
-     * 데이터베이스 초기화
-     */
-    async initDB() {
-      if (this.initialized) {
-        return;
-      }
-      try {
-        const response = await fetch(`${this.baseUrl}/initialize`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          }
-        });
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-        const result = await response.json();
-        console.log("PostgreSQL \uD14C\uC774\uBE14 \uCD08\uAE30\uD654:", result.message);
-        this.initialized = true;
-      } catch (error) {
-        console.error("\uB370\uC774\uD130\uBCA0\uC774\uC2A4 \uCD08\uAE30\uD654 \uC2E4\uD328:", error);
-        throw error;
-      }
-    }
-    /**
-     * 노트 저장
-     */
-    async saveNote(note) {
-      try {
-        await this.initDB();
-        const dbNote = {
-          id: note.id,
-          task_id: note.taskId || note.id,
-          title: note.title,
-          content: note.content,
-          color: note.color,
-          bg_color: note.bgColor,
-          x: note.x,
-          y: note.y,
-          width: note.width,
-          height: note.height,
-          z_index: note.zIndex,
-          font_size: note.fontSize || 1,
-          scroll_offset: note.scrollOffset || 0,
-          is_markdown: note.isMarkdown || false,
-          tags: note.tags || [],
-          created_at: note.createdAt || (/* @__PURE__ */ new Date()).toISOString(),
-          updated_at: (/* @__PURE__ */ new Date()).toISOString()
-        };
-        const response = await fetch(`${this.baseUrl}/notes`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify(dbNote)
-        });
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-      } catch (error) {
-        console.error("\uB178\uD2B8 \uC800\uC7A5 \uC2E4\uD328:", error);
-        throw error;
-      }
-    }
-    /**
-     * 노트 삭제
-     */
-    async deleteNote(id) {
-      try {
-        await this.initDB();
-        const response = await fetch(`${this.baseUrl}/notes/${id}`, {
-          method: "DELETE",
-          headers: {
-            "Content-Type": "application/json"
-          }
-        });
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-      } catch (error) {
-        console.error("\uB178\uD2B8 \uC0AD\uC81C \uC2E4\uD328:", error);
-        throw error;
-      }
-    }
-    /**
-     * 모든 노트 가져오기
-     */
-    async getAllNotes() {
-      if (this.cache.notes && Date.now() - this.cache.notes.timestamp < this.cacheTimeout) {
-        console.log("[Cache] \uB178\uD2B8 \uB370\uC774\uD130 \uCE90\uC2DC\uC5D0\uC11C \uBC18\uD658");
-        return this.cache.notes.data;
-      }
-      try {
-        await this.initDB();
-        this.apiCallCount++;
-        console.log(`[API Call #${this.apiCallCount}] GET /api/postgres/notes`);
-        const response = await fetch(`${this.baseUrl}/notes`, {
-          method: "GET",
-          headers: {
-            "Content-Type": "application/json"
-          }
-        });
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-        const data = await response.json();
-        const notes = data.map((dbNote) => ({
-          id: dbNote.id,
-          taskId: dbNote.task_id,
-          title: dbNote.title,
-          content: dbNote.content,
-          color: dbNote.color,
-          bgColor: dbNote.bg_color,
-          x: dbNote.x,
-          y: dbNote.y,
-          width: dbNote.width,
-          height: dbNote.height,
-          zIndex: dbNote.z_index,
-          fontSize: dbNote.font_size,
-          scrollOffset: dbNote.scroll_offset,
-          isMarkdown: dbNote.is_markdown,
-          tags: dbNote.tags || [],
-          createdAt: dbNote.created_at,
-          updatedAt: dbNote.updated_at
-        }));
-        this.cache.notes = { data: notes, timestamp: Date.now() };
-        return notes;
-      } catch (error) {
-        console.error("\uB178\uD2B8 \uAC00\uC838\uC624\uAE30 \uC2E4\uD328:", error);
-        return [];
-      }
-    }
-    /**
-     * 연결선 저장
-     */
-    async saveConnection(connection) {
-      try {
-        await this.initDB();
-        const dbConnection = {
-          source_id: connection.sourceId,
-          target_id: connection.targetId,
-          type: connection.type || "relation",
-          label: connection.label || null,
-          created_at: connection.createdAt || (/* @__PURE__ */ new Date()).toISOString(),
-          updated_at: (/* @__PURE__ */ new Date()).toISOString()
-        };
-        const response = await fetch(`${this.baseUrl}/connections`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify(dbConnection)
-        });
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-      } catch (error) {
-        console.error("\uC5F0\uACB0\uC120 \uC800\uC7A5 \uC2E4\uD328:", error);
-        throw error;
-      }
-    }
-    /**
-     * 연결선 삭제
-     */
-    async deleteConnection(sourceId, targetId) {
-      try {
-        await this.initDB();
-        const response = await fetch(`${this.baseUrl}/connections/${sourceId}/${targetId}`, {
-          method: "DELETE",
-          headers: {
-            "Content-Type": "application/json"
-          }
-        });
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-      } catch (error) {
-        console.error("\uC5F0\uACB0\uC120 \uC0AD\uC81C \uC2E4\uD328:", error);
-        throw error;
-      }
-    }
-    /**
-     * 모든 연결선 가져오기
-     */
-    async getAllConnections() {
-      if (this.cache.connections && Date.now() - this.cache.connections.timestamp < this.cacheTimeout) {
-        console.log("[Cache] \uC5F0\uACB0\uC120 \uB370\uC774\uD130 \uCE90\uC2DC\uC5D0\uC11C \uBC18\uD658");
-        return this.cache.connections.data;
-      }
-      try {
-        await this.initDB();
-        this.apiCallCount++;
-        console.log(`[API Call #${this.apiCallCount}] GET /api/postgres/connections`);
-        const response = await fetch(`${this.baseUrl}/connections`, {
-          method: "GET",
-          headers: {
-            "Content-Type": "application/json"
-          }
-        });
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-        const data = await response.json();
-        const connections = data.map((dbConn) => ({
-          id: dbConn.id,
-          sourceId: dbConn.source_id,
-          targetId: dbConn.target_id,
-          type: dbConn.type,
-          label: dbConn.label,
-          createdAt: dbConn.created_at,
-          updatedAt: dbConn.updated_at
-        }));
-        this.cache.connections = { data: connections, timestamp: Date.now() };
-        return connections;
-      } catch (error) {
-        console.error("\uC5F0\uACB0\uC120 \uAC00\uC838\uC624\uAE30 \uC2E4\uD328:", error);
-        return [];
-      }
-    }
-    /**
-     * Canvas 상태 저장
-     */
-    async saveCanvasState(state) {
-      try {
-        await this.initDB();
-        const dbState = {
-          id: "default",
-          zoom: state.zoom,
-          pan_x: state.panX,
-          pan_y: state.panY,
-          last_modified: (/* @__PURE__ */ new Date()).toISOString()
-        };
-        const response = await fetch(`${this.baseUrl}/canvas-state`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify(dbState)
-        });
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-      } catch (error) {
-        console.error("Canvas \uC0C1\uD0DC \uC800\uC7A5 \uC2E4\uD328:", error);
-        throw error;
-      }
-    }
-    /**
-     * Canvas 상태 로드
-     */
-    async loadCanvasState() {
-      if (this.cache.state && Date.now() - this.cache.state.timestamp < this.cacheTimeout) {
-        console.log("[Cache] Canvas \uC0C1\uD0DC \uCE90\uC2DC\uC5D0\uC11C \uBC18\uD658");
-        return this.cache.state.data;
-      }
-      try {
-        await this.initDB();
-        this.apiCallCount++;
-        console.log(`[API Call #${this.apiCallCount}] GET /api/postgres/canvas-state/default`);
-        const response = await fetch(`${this.baseUrl}/canvas-state/default`, {
-          method: "GET",
-          headers: {
-            "Content-Type": "application/json"
-          }
-        });
-        if (!response.ok) {
-          if (response.status === 404) {
-            this.cache.state = { data: null, timestamp: Date.now() };
-            return null;
-          }
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-        const data = await response.json();
-        const state = {
-          zoom: data.zoom,
-          panX: data.pan_x,
-          panY: data.pan_y,
-          lastModified: data.last_modified
-        };
-        this.cache.state = { data: state, timestamp: Date.now() };
-        return state;
-      } catch (error) {
-        console.error("Canvas \uC0C1\uD0DC \uB85C\uB4DC \uC2E4\uD328:", error);
-        return null;
-      }
-    }
-    /**
-     * 전체 Canvas 데이터 저장 (디바운스 적용)
-     */
-    async saveAllCanvasData(notes, connections, state) {
-      this.pendingSaves.notes = notes;
-      this.pendingSaves.connections = connections;
-      this.pendingSaves.state = state;
-      this.cache.notes = { data: notes, timestamp: Date.now() };
-      this.cache.connections = { data: connections, timestamp: Date.now() };
-      this.cache.state = { data: state, timestamp: Date.now() };
-      this.debouncedSave();
-    }
-    /**
-     * 디바운스된 저장 실행
-     */
-    debouncedSave() {
-      if (this.saveDebounceTimer !== null) {
-        clearTimeout(this.saveDebounceTimer);
+  var createCanvasStorage = () => {
+    const baseUrl = "/api/postgres";
+    let initialized = false;
+    let cache = {};
+    const cacheTimeout = 5e3;
+    let pendingSaves = {};
+    let saveDebounceTimer = null;
+    let apiCallCount = 0;
+    const debouncedSave = () => {
+      if (saveDebounceTimer !== null) {
+        clearTimeout(saveDebounceTimer);
       }
       console.log("[Save] \uC800\uC7A5 \uC791\uC5C5 \uB300\uAE30 \uC911... (300ms \uB514\uBC14\uC6B4\uC2A4)");
-      this.saveDebounceTimer = window.setTimeout(async () => {
+      saveDebounceTimer = window.setTimeout(async () => {
         try {
-          await this.initDB();
-          const { notes, connections, state } = this.pendingSaves;
+          await canvasStorageInstance.initDB();
+          const { notes, connections, state } = pendingSaves;
           if (!notes || !connections || !state) {
             console.warn("[Save] \uC800\uC7A5\uD560 \uB370\uC774\uD130\uAC00 \uC5C6\uC2B5\uB2C8\uB2E4.");
             return;
           }
-          this.apiCallCount += 3;
-          console.log(`[API Batch Save #${this.apiCallCount - 2}, #${this.apiCallCount - 1}, #${this.apiCallCount}] \uBCD1\uB82C \uC800\uC7A5 \uC2DC\uC791`);
+          apiCallCount += 3;
+          console.log(`[API Batch Save #${apiCallCount - 2}, #${apiCallCount - 1}, #${apiCallCount}] \uBCD1\uB82C \uC800\uC7A5 \uC2DC\uC791`);
           const notesPayload = notes.map((note) => ({
             id: note.id,
             task_id: note.taskId || note.id,
@@ -4489,127 +4094,431 @@ URL\uC744 \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBCF5\uC0AC\uD558\uC2DC\uACA0\uC2B5\uB
             last_modified: (/* @__PURE__ */ new Date()).toISOString()
           };
           await Promise.all([
-            fetch(`${this.baseUrl}/notes/batch`, {
+            fetch(`${baseUrl}/notes/batch`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify(notesPayload)
             }),
-            fetch(`${this.baseUrl}/connections/batch`, {
+            fetch(`${baseUrl}/connections/batch`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify(connectionsPayload)
             }),
-            fetch(`${this.baseUrl}/canvas-state`, {
+            fetch(`${baseUrl}/canvas-state`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify(statePayload)
             })
           ]);
           console.log("[Save] Canvas \uB370\uC774\uD130 \uC800\uC7A5 \uC644\uB8CC");
-          this.pendingSaves = {};
+          pendingSaves = {};
           if (typeof notifyCanvasUpdate === "function") {
             notifyCanvasUpdate();
           }
         } catch (error) {
           console.error("[Save] Canvas \uB370\uC774\uD130 \uC800\uC7A5 \uC2E4\uD328:", error);
-          this.invalidateCache();
+          canvasStorageInstance.invalidateCache();
           throw error;
         }
       }, 300);
-    }
-    /**
-     * 전체 Canvas 데이터 로드
-     */
-    async loadAllCanvasData() {
-      if (this.cache.allData && Date.now() - this.cache.allData.timestamp < this.cacheTimeout) {
-        console.log("[Cache] \uC804\uCCB4 Canvas \uB370\uC774\uD130 \uCE90\uC2DC\uC5D0\uC11C \uBC18\uD658");
-        return this.cache.allData.data;
+    };
+    const canvasStorageInstance = {
+      /**
+       * 데이터베이스 초기화
+       */
+      initDB: async () => {
+        if (initialized) {
+          return;
+        }
+        try {
+          const response = await fetch(`${baseUrl}/initialize`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json"
+            }
+          });
+          if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+          const result = await response.json();
+          console.log("PostgreSQL \uD14C\uC774\uBE14 \uCD08\uAE30\uD654:", result.message);
+          initialized = true;
+        } catch (error) {
+          console.error("\uB370\uC774\uD130\uBCA0\uC774\uC2A4 \uCD08\uAE30\uD654 \uC2E4\uD328:", error);
+          throw error;
+        }
+      },
+      /**
+       * 노트 저장
+       */
+      saveNote: async (note) => {
+        try {
+          await canvasStorageInstance.initDB();
+          const dbNote = {
+            id: note.id,
+            task_id: note.taskId || note.id,
+            title: note.title,
+            content: note.content,
+            color: note.color,
+            bg_color: note.bgColor,
+            x: note.x,
+            y: note.y,
+            width: note.width,
+            height: note.height,
+            z_index: note.zIndex,
+            font_size: note.fontSize || 1,
+            scroll_offset: note.scrollOffset || 0,
+            is_markdown: note.isMarkdown || false,
+            tags: note.tags || [],
+            created_at: note.createdAt || (/* @__PURE__ */ new Date()).toISOString(),
+            updated_at: (/* @__PURE__ */ new Date()).toISOString()
+          };
+          const response = await fetch(`${baseUrl}/notes`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify(dbNote)
+          });
+          if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+        } catch (error) {
+          console.error("\uB178\uD2B8 \uC800\uC7A5 \uC2E4\uD328:", error);
+          throw error;
+        }
+      },
+      /**
+       * 노트 삭제
+       */
+      deleteNote: async (id) => {
+        try {
+          await canvasStorageInstance.initDB();
+          const response = await fetch(`${baseUrl}/notes/${id}`, {
+            method: "DELETE",
+            headers: {
+              "Content-Type": "application/json"
+            }
+          });
+          if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+        } catch (error) {
+          console.error("\uB178\uD2B8 \uC0AD\uC81C \uC2E4\uD328:", error);
+          throw error;
+        }
+      },
+      /**
+       * 모든 노트 가져오기
+       */
+      getAllNotes: async () => {
+        if (cache.notes && Date.now() - cache.notes.timestamp < cacheTimeout) {
+          console.log("[Cache] \uB178\uD2B8 \uB370\uC774\uD130 \uCE90\uC2DC\uC5D0\uC11C \uBC18\uD658");
+          return cache.notes.data;
+        }
+        try {
+          await canvasStorageInstance.initDB();
+          apiCallCount++;
+          console.log(`[API Call #${apiCallCount}] GET /api/postgres/notes`);
+          const response = await fetch(`${baseUrl}/notes`, {
+            method: "GET",
+            headers: {
+              "Content-Type": "application/json"
+            }
+          });
+          if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+          const data = await response.json();
+          const notes = data.map((dbNote) => ({
+            id: dbNote.id,
+            taskId: dbNote.task_id,
+            title: dbNote.title,
+            content: dbNote.content,
+            color: dbNote.color,
+            bgColor: dbNote.bg_color,
+            x: dbNote.x,
+            y: dbNote.y,
+            width: dbNote.width,
+            height: dbNote.height,
+            zIndex: dbNote.z_index,
+            fontSize: dbNote.font_size,
+            scrollOffset: dbNote.scroll_offset,
+            isMarkdown: dbNote.is_markdown,
+            tags: dbNote.tags || [],
+            createdAt: dbNote.created_at,
+            updatedAt: dbNote.updated_at
+          }));
+          cache.notes = { data: notes, timestamp: Date.now() };
+          return notes;
+        } catch (error) {
+          console.error("\uB178\uD2B8 \uAC00\uC838\uC624\uAE30 \uC2E4\uD328:", error);
+          return [];
+        }
+      },
+      /**
+       * 연결선 저장
+       */
+      saveConnection: async (connection) => {
+        try {
+          await canvasStorageInstance.initDB();
+          const dbConnection = {
+            source_id: connection.sourceId,
+            target_id: connection.targetId,
+            type: connection.type || "relation",
+            label: connection.label || null,
+            created_at: connection.createdAt || (/* @__PURE__ */ new Date()).toISOString(),
+            updated_at: (/* @__PURE__ */ new Date()).toISOString()
+          };
+          const response = await fetch(`${baseUrl}/connections`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify(dbConnection)
+          });
+          if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+        } catch (error) {
+          console.error("\uC5F0\uACB0\uC120 \uC800\uC7A5 \uC2E4\uD328:", error);
+          throw error;
+        }
+      },
+      /**
+       * 연결선 삭제
+       */
+      deleteConnection: async (sourceId, targetId) => {
+        try {
+          await canvasStorageInstance.initDB();
+          const response = await fetch(`${baseUrl}/connections/${sourceId}/${targetId}`, {
+            method: "DELETE",
+            headers: {
+              "Content-Type": "application/json"
+            }
+          });
+          if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+        } catch (error) {
+          console.error("\uC5F0\uACB0\uC120 \uC0AD\uC81C \uC2E4\uD328:", error);
+          throw error;
+        }
+      },
+      /**
+       * 모든 연결선 가져오기
+       */
+      getAllConnections: async () => {
+        if (cache.connections && Date.now() - cache.connections.timestamp < cacheTimeout) {
+          console.log("[Cache] \uC5F0\uACB0\uC120 \uB370\uC774\uD130 \uCE90\uC2DC\uC5D0\uC11C \uBC18\uD658");
+          return cache.connections.data;
+        }
+        try {
+          await canvasStorageInstance.initDB();
+          apiCallCount++;
+          console.log(`[API Call #${apiCallCount}] GET /api/postgres/connections`);
+          const response = await fetch(`${baseUrl}/connections`, {
+            method: "GET",
+            headers: {
+              "Content-Type": "application/json"
+            }
+          });
+          if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+          const data = await response.json();
+          const connections = data.map((dbConn) => ({
+            id: dbConn.id,
+            sourceId: dbConn.source_id,
+            targetId: dbConn.target_id,
+            type: dbConn.type,
+            label: dbConn.label,
+            createdAt: dbConn.created_at,
+            updatedAt: dbConn.updated_at
+          }));
+          cache.connections = { data: connections, timestamp: Date.now() };
+          return connections;
+        } catch (error) {
+          console.error("\uC5F0\uACB0\uC120 \uAC00\uC838\uC624\uAE30 \uC2E4\uD328:", error);
+          return [];
+        }
+      },
+      /**
+       * Canvas 상태 저장
+       */
+      saveCanvasState: async (state) => {
+        try {
+          await canvasStorageInstance.initDB();
+          const dbState = {
+            id: "default",
+            zoom: state.zoom,
+            pan_x: state.panX,
+            pan_y: state.panY,
+            last_modified: (/* @__PURE__ */ new Date()).toISOString()
+          };
+          const response = await fetch(`${baseUrl}/canvas-state`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify(dbState)
+          });
+          if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+        } catch (error) {
+          console.error("Canvas \uC0C1\uD0DC \uC800\uC7A5 \uC2E4\uD328:", error);
+          throw error;
+        }
+      },
+      /**
+       * Canvas 상태 로드
+       */
+      loadCanvasState: async () => {
+        if (cache.state && Date.now() - cache.state.timestamp < cacheTimeout) {
+          console.log("[Cache] Canvas \uC0C1\uD0DC \uCE90\uC2DC\uC5D0\uC11C \uBC18\uD658");
+          return cache.state.data;
+        }
+        try {
+          await canvasStorageInstance.initDB();
+          apiCallCount++;
+          console.log(`[API Call #${apiCallCount}] GET /api/postgres/canvas-state/default`);
+          const response = await fetch(`${baseUrl}/canvas-state/default`, {
+            method: "GET",
+            headers: {
+              "Content-Type": "application/json"
+            }
+          });
+          if (!response.ok) {
+            if (response.status === 404) {
+              cache.state = { data: null, timestamp: Date.now() };
+              return null;
+            }
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+          const data = await response.json();
+          const state = {
+            zoom: data.zoom,
+            panX: data.pan_x,
+            panY: data.pan_y,
+            lastModified: data.last_modified
+          };
+          cache.state = { data: state, timestamp: Date.now() };
+          return state;
+        } catch (error) {
+          console.error("Canvas \uC0C1\uD0DC \uB85C\uB4DC \uC2E4\uD328:", error);
+          return null;
+        }
+      },
+      /**
+       * 전체 Canvas 데이터 저장 (디바운스 적용)
+       */
+      saveAllCanvasData: async (notes, connections, state) => {
+        pendingSaves.notes = notes;
+        pendingSaves.connections = connections;
+        pendingSaves.state = state;
+        cache.notes = { data: notes, timestamp: Date.now() };
+        cache.connections = { data: connections, timestamp: Date.now() };
+        cache.state = { data: state, timestamp: Date.now() };
+        debouncedSave();
+      },
+      /**
+       * 전체 Canvas 데이터 로드
+       */
+      loadAllCanvasData: async () => {
+        if (cache.allData && Date.now() - cache.allData.timestamp < cacheTimeout) {
+          console.log("[Cache] \uC804\uCCB4 Canvas \uB370\uC774\uD130 \uCE90\uC2DC\uC5D0\uC11C \uBC18\uD658");
+          return cache.allData.data;
+        }
+        try {
+          await canvasStorageInstance.initDB();
+          console.log("[Load] Canvas \uB370\uC774\uD130 \uB85C\uB4DC \uC2DC\uC791");
+          const [notes, connections, state] = await Promise.all([
+            canvasStorageInstance.getAllNotes(),
+            canvasStorageInstance.getAllConnections(),
+            canvasStorageInstance.loadCanvasState()
+          ]);
+          const result = { notes, connections, state };
+          console.log("[Load] Canvas \uB370\uC774\uD130 \uB85C\uB4DC \uC644\uB8CC:", {
+            notesCount: notes.length,
+            connectionsCount: connections.length,
+            hasState: !!state,
+            totalApiCalls: apiCallCount
+          });
+          cache.allData = { data: result, timestamp: Date.now() };
+          return result;
+        } catch (error) {
+          console.error("[Load] Canvas \uB370\uC774\uD130 \uB85C\uB4DC \uC2E4\uD328:", error);
+          return { notes: [], connections: [], state: null };
+        }
+      },
+      /**
+       * JSON으로 내보내기
+       */
+      exportToJSON: async () => {
+        const data = await canvasStorageInstance.loadAllCanvasData();
+        return JSON.stringify(data, null, 2);
+      },
+      /**
+       * JSON에서 가져오기
+       */
+      importFromJSON: async (json) => {
+        try {
+          const data = JSON.parse(json);
+          if (!data.notes || !Array.isArray(data.notes)) {
+            throw new Error("Invalid JSON: notes array missing");
+          }
+          if (!data.connections || !Array.isArray(data.connections)) {
+            throw new Error("Invalid JSON: connections array missing");
+          }
+          const existingNotes = await canvasStorageInstance.getAllNotes();
+          for (const note of existingNotes) {
+            await canvasStorageInstance.deleteNote(note.id);
+          }
+          const existingConnections = await canvasStorageInstance.getAllConnections();
+          for (const conn of existingConnections) {
+            await canvasStorageInstance.deleteConnection(conn.sourceId, conn.targetId);
+          }
+          await canvasStorageInstance.saveAllCanvasData(
+            data.notes,
+            data.connections,
+            data.state || { zoom: 1, panX: 0, panY: 0 }
+          );
+          console.log("JSON \uAC00\uC838\uC624\uAE30 \uC644\uB8CC");
+        } catch (error) {
+          console.error("JSON \uAC00\uC838\uC624\uAE30 \uC2E4\uD328:", error);
+          throw error;
+        }
+      },
+      /**
+       * 캐시 무효화
+       */
+      invalidateCache: () => {
+        console.log("[Cache] \uCE90\uC2DC \uBB34\uD6A8\uD654");
+        cache = {};
+      },
+      /**
+       * 캐시 강제 새로고침
+       */
+      refreshCache: async () => {
+        console.log("[Cache] \uCE90\uC2DC \uAC15\uC81C \uC0C8\uB85C\uACE0\uCE68");
+        canvasStorageInstance.invalidateCache();
+        await canvasStorageInstance.loadAllCanvasData();
+      },
+      /**
+       * API 호출 통계 초기화
+       */
+      resetApiCallCount: () => {
+        console.log(`[Stats] \uCD1D API \uD638\uCD9C \uD69F\uC218: ${apiCallCount}`);
+        apiCallCount = 0;
       }
-      try {
-        await this.initDB();
-        console.log("[Load] Canvas \uB370\uC774\uD130 \uB85C\uB4DC \uC2DC\uC791");
-        const [notes, connections, state] = await Promise.all([
-          this.getAllNotes(),
-          this.getAllConnections(),
-          this.loadCanvasState()
-        ]);
-        const result = { notes, connections, state };
-        console.log("[Load] Canvas \uB370\uC774\uD130 \uB85C\uB4DC \uC644\uB8CC:", {
-          notesCount: notes.length,
-          connectionsCount: connections.length,
-          hasState: !!state,
-          totalApiCalls: this.apiCallCount
-        });
-        this.cache.allData = { data: result, timestamp: Date.now() };
-        return result;
-      } catch (error) {
-        console.error("[Load] Canvas \uB370\uC774\uD130 \uB85C\uB4DC \uC2E4\uD328:", error);
-        return { notes: [], connections: [], state: null };
-      }
-    }
-    /**
-     * JSON으로 내보내기
-     */
-    async exportToJSON() {
-      const data = await this.loadAllCanvasData();
-      return JSON.stringify(data, null, 2);
-    }
-    /**
-     * JSON에서 가져오기
-     */
-    async importFromJSON(json) {
-      try {
-        const data = JSON.parse(json);
-        if (!data.notes || !Array.isArray(data.notes)) {
-          throw new Error("Invalid JSON: notes array missing");
-        }
-        if (!data.connections || !Array.isArray(data.connections)) {
-          throw new Error("Invalid JSON: connections array missing");
-        }
-        const existingNotes = await this.getAllNotes();
-        for (const note of existingNotes) {
-          await this.deleteNote(note.id);
-        }
-        const existingConnections = await this.getAllConnections();
-        for (const conn of existingConnections) {
-          await this.deleteConnection(conn.sourceId, conn.targetId);
-        }
-        await this.saveAllCanvasData(
-          data.notes,
-          data.connections,
-          data.state || { zoom: 1, panX: 0, panY: 0 }
-        );
-        console.log("JSON \uAC00\uC838\uC624\uAE30 \uC644\uB8CC");
-      } catch (error) {
-        console.error("JSON \uAC00\uC838\uC624\uAE30 \uC2E4\uD328:", error);
-        throw error;
-      }
-    }
-    /**
-     * 캐시 무효화
-     */
-    invalidateCache() {
-      console.log("[Cache] \uCE90\uC2DC \uBB34\uD6A8\uD654");
-      this.cache = {};
-    }
-    /**
-     * 캐시 강제 새로고침
-     */
-    async refreshCache() {
-      console.log("[Cache] \uCE90\uC2DC \uAC15\uC81C \uC0C8\uB85C\uACE0\uCE68");
-      this.invalidateCache();
-      await this.loadAllCanvasData();
-    }
-    /**
-     * API 호출 통계 초기화
-     */
-    resetApiCallCount() {
-      console.log(`[Stats] \uCD1D API \uD638\uCD9C \uD69F\uC218: ${this.apiCallCount}`);
-      this.apiCallCount = 0;
-    }
+    };
+    return canvasStorageInstance;
   };
-  var canvasStorage = new CanvasStorage();
-  window.canvasStorage = canvasStorage;
+  var canvasStorage = createCanvasStorage();
+  if (typeof window !== "undefined") {
+    window.canvasStorage = canvasStorage;
+  }
   var currentView = "gantt";
   var canvasNotes = [];
   var canvasConnections = [];
@@ -6494,224 +6403,222 @@ URL\uC744 \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBCF5\uC0AC\uD558\uC2DC\uACA0\uC2B5\uB
     window.renderCanvas = renderCanvas;
     window.currentView = currentView;
   }
-  var PhoenixSocketManager = class {
-    constructor() {
-      this.socket = null;
-      this.channel = null;
-      this.projectId = null;
-      this.callbacks = {};
-      this.isConnecting = false;
-      console.log("[PhoenixSocket] Manager initialized");
-    }
-    /**
-     * Initialize socket connection
-     */
-    connect() {
-      if (this.socket && this.socket.isConnected()) {
-        console.log("[PhoenixSocket] Already connected");
-        return;
-      }
-      if (this.isConnecting) {
-        console.log("[PhoenixSocket] Connection already in progress");
-        return;
-      }
-      this.isConnecting = true;
-      const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-      const host = window.location.host || "localhost:4000";
-      const socketUrl = `${protocol}//${host}/socket`;
-      console.log("[PhoenixSocket] Connecting to:", socketUrl);
-      this.socket = new window.Phoenix.Socket(socketUrl, {
-        params: {
-          token: window.localStorage.getItem("userToken") || null
-        },
-        reconnectAfterMs: (tries) => {
-          return Math.min(1e3 * Math.pow(2, tries - 1), 1e4);
-        },
-        heartbeatIntervalMs: 3e4,
-        logger: (kind, msg, data) => {
-          console.log(`[Phoenix ${kind}]`, msg, data);
-        }
-      });
-      this.socket.connect();
-      this.socket.onOpen(() => {
-        console.log("[PhoenixSocket] Connection established");
-        this.isConnecting = false;
-      });
-      this.socket.onClose(() => {
-        console.log("[PhoenixSocket] Connection closed");
-        this.isConnecting = false;
-      });
-      this.socket.onError((error) => {
-        console.error("[PhoenixSocket] Connection error:", error);
-        this.isConnecting = false;
-      });
-    }
-    /**
-     * Join a project channel
-     */
-    joinProject(projectId, callbacks) {
-      return new Promise((resolve, reject) => {
-        if (!this.socket) {
-          reject(new Error("Socket not connected"));
-          return;
-        }
-        if (this.channel) {
-          this.leaveChannel();
-        }
-        this.projectId = projectId;
-        this.callbacks = callbacks || {};
-        console.log(`[PhoenixSocket] Joining project channel: project:${projectId}`);
-        this.channel = this.socket.channel(`project:${projectId}`, {});
-        this.setupChannelListeners();
-        this.channel.join().receive("ok", (resp) => {
-          console.log("[PhoenixSocket] Joined project channel successfully", resp);
-          resolve();
-        }).receive("error", (resp) => {
-          console.error("[PhoenixSocket] Unable to join project channel", resp);
-          reject(new Error(resp.reason || "Failed to join channel"));
-        }).receive("timeout", () => {
-          console.error("[PhoenixSocket] Timeout joining project channel");
-          reject(new Error("Timeout joining channel"));
-        });
-      });
-    }
-    /**
-     * Setup channel event listeners
-     */
-    setupChannelListeners() {
-      if (!this.channel) return;
-      this.channel.on("task:created", (payload) => {
+  var createPhoenixSocketManager = () => {
+    let socket = null;
+    let channel = null;
+    let projectId = null;
+    let callbacks = {};
+    let isConnecting2 = false;
+    const setupChannelListeners = () => {
+      if (!channel) return;
+      channel.on("task:created", (payload) => {
         console.log("[PhoenixSocket] Received task:created", payload);
-        if (this.callbacks.onTaskCreated) {
-          this.callbacks.onTaskCreated(payload);
+        if (callbacks.onTaskCreated) {
+          callbacks.onTaskCreated(payload);
         }
       });
-      this.channel.on("task:updated", (payload) => {
+      channel.on("task:updated", (payload) => {
         console.log("[PhoenixSocket] Received task:updated", payload);
-        if (this.callbacks.onTaskUpdated) {
-          this.callbacks.onTaskUpdated(payload);
+        if (callbacks.onTaskUpdated) {
+          callbacks.onTaskUpdated(payload);
         }
       });
-      this.channel.on("task:deleted", (payload) => {
+      channel.on("task:deleted", (payload) => {
         console.log("[PhoenixSocket] Received task:deleted", payload);
-        if (this.callbacks.onTaskDeleted) {
-          this.callbacks.onTaskDeleted(payload);
+        if (callbacks.onTaskDeleted) {
+          callbacks.onTaskDeleted(payload);
         }
       });
-      this.channel.on("tasks:reordered", (payload) => {
+      channel.on("tasks:reordered", (payload) => {
         console.log("[PhoenixSocket] Received tasks:reordered", payload);
-        if (this.callbacks.onTasksReordered) {
-          this.callbacks.onTasksReordered(payload);
+        if (callbacks.onTasksReordered) {
+          callbacks.onTasksReordered(payload);
         }
       });
-      this.channel.on("canvas:note:updated", (payload) => {
+      channel.on("canvas:note:updated", (payload) => {
         console.log("[PhoenixSocket] Received canvas:note:updated", payload);
-        if (this.callbacks.onCanvasNoteUpdated) {
-          this.callbacks.onCanvasNoteUpdated(payload);
+        if (callbacks.onCanvasNoteUpdated) {
+          callbacks.onCanvasNoteUpdated(payload);
         }
       });
-      this.channel.on("canvas:note:deleted", (payload) => {
+      channel.on("canvas:note:deleted", (payload) => {
         console.log("[PhoenixSocket] Received canvas:note:deleted", payload);
-        if (this.callbacks.onCanvasNoteDeleted) {
-          this.callbacks.onCanvasNoteDeleted(payload);
+        if (callbacks.onCanvasNoteDeleted) {
+          callbacks.onCanvasNoteDeleted(payload);
         }
       });
-    }
-    /**
-     * Send an event to the channel
-     */
-    push(event, payload) {
-      return new Promise((resolve, reject) => {
-        if (!this.channel) {
-          reject(new Error("Not connected to any channel"));
+    };
+    console.log("[PhoenixSocket] Manager initialized");
+    return {
+      /**
+       * Initialize socket connection
+       */
+      connect: () => {
+        if (socket && socket.isConnected()) {
+          console.log("[PhoenixSocket] Already connected");
           return;
         }
-        console.log(`[PhoenixSocket] Pushing event: ${event}`, payload);
-        this.channel.push(event, payload).receive("ok", (resp) => {
-          console.log(`[PhoenixSocket] Event ${event} acknowledged`, resp);
-          resolve(resp);
-        }).receive("error", (resp) => {
-          console.error(`[PhoenixSocket] Event ${event} failed`, resp);
-          reject(new Error(resp.reason || "Failed to send event"));
-        }).receive("timeout", () => {
-          console.error(`[PhoenixSocket] Event ${event} timeout`);
-          reject(new Error("Event timeout"));
+        if (isConnecting2) {
+          console.log("[PhoenixSocket] Connection already in progress");
+          return;
+        }
+        isConnecting2 = true;
+        const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+        const host = window.location.host || "localhost:4000";
+        const socketUrl = `${protocol}//${host}/socket`;
+        console.log("[PhoenixSocket] Connecting to:", socketUrl);
+        socket = new window.Phoenix.Socket(socketUrl, {
+          params: {
+            token: window.localStorage.getItem("userToken") || null
+          },
+          reconnectAfterMs: (tries) => {
+            return Math.min(1e3 * Math.pow(2, tries - 1), 1e4);
+          },
+          heartbeatIntervalMs: 3e4,
+          logger: (kind, msg, data) => {
+            console.log(`[Phoenix ${kind}]`, msg, data);
+          }
         });
-      });
-    }
-    /**
-     * Broadcast task created event
-     */
-    broadcastTaskCreated(task) {
-      return this.push("task:create", { task });
-    }
-    /**
-     * Broadcast task updated event
-     */
-    broadcastTaskUpdated(task) {
-      return this.push("task:update", { task });
-    }
-    /**
-     * Broadcast task deleted event
-     */
-    broadcastTaskDeleted(taskId) {
-      return this.push("task:delete", { taskId });
-    }
-    /**
-     * Broadcast tasks reordered event
-     */
-    broadcastTasksReordered(tasks2) {
-      return this.push("tasks:reorder", { tasks: tasks2 });
-    }
-    /**
-     * Leave the current channel
-     */
-    leaveChannel() {
-      if (this.channel) {
-        console.log("[PhoenixSocket] Leaving channel");
-        this.channel.leave();
-        this.channel = null;
-        this.projectId = null;
+        socket.connect();
+        socket.onOpen(() => {
+          console.log("[PhoenixSocket] Connection established");
+          isConnecting2 = false;
+        });
+        socket.onClose(() => {
+          console.log("[PhoenixSocket] Connection closed");
+          isConnecting2 = false;
+        });
+        socket.onError((error) => {
+          console.error("[PhoenixSocket] Connection error:", error);
+          isConnecting2 = false;
+        });
+      },
+      /**
+       * Join a project channel
+       */
+      joinProject: (pId, cb) => {
+        return new Promise((resolve, reject) => {
+          if (!socket) {
+            reject(new Error("Socket not connected"));
+            return;
+          }
+          if (channel) {
+            phoenixSocketInstance.leaveChannel();
+          }
+          projectId = pId;
+          callbacks = cb || {};
+          console.log(`[PhoenixSocket] Joining project channel: project:${pId}`);
+          channel = socket.channel(`project:${pId}`, {});
+          setupChannelListeners();
+          channel.join().receive("ok", (resp) => {
+            console.log("[PhoenixSocket] Joined project channel successfully", resp);
+            resolve();
+          }).receive("error", (resp) => {
+            console.error("[PhoenixSocket] Unable to join project channel", resp);
+            reject(new Error(resp.reason || "Failed to join channel"));
+          }).receive("timeout", () => {
+            console.error("[PhoenixSocket] Timeout joining project channel");
+            reject(new Error("Timeout joining channel"));
+          });
+        });
+      },
+      /**
+       * Send an event to the channel
+       */
+      push: (event, payload) => {
+        return new Promise((resolve, reject) => {
+          if (!channel) {
+            reject(new Error("Not connected to any channel"));
+            return;
+          }
+          console.log(`[PhoenixSocket] Pushing event: ${event}`, payload);
+          channel.push(event, payload).receive("ok", (resp) => {
+            console.log(`[PhoenixSocket] Event ${event} acknowledged`, resp);
+            resolve(resp);
+          }).receive("error", (resp) => {
+            console.error(`[PhoenixSocket] Event ${event} failed`, resp);
+            reject(new Error(resp.reason || "Failed to send event"));
+          }).receive("timeout", () => {
+            console.error(`[PhoenixSocket] Event ${event} timeout`);
+            reject(new Error("Event timeout"));
+          });
+        });
+      },
+      /**
+       * Broadcast task created event
+       */
+      broadcastTaskCreated: (task) => {
+        return phoenixSocketInstance.push("task:create", { task });
+      },
+      /**
+       * Broadcast task updated event
+       */
+      broadcastTaskUpdated: (task) => {
+        return phoenixSocketInstance.push("task:update", { task });
+      },
+      /**
+       * Broadcast task deleted event
+       */
+      broadcastTaskDeleted: (taskId) => {
+        return phoenixSocketInstance.push("task:delete", { taskId });
+      },
+      /**
+       * Broadcast tasks reordered event
+       */
+      broadcastTasksReordered: (tasks2) => {
+        return phoenixSocketInstance.push("tasks:reorder", { tasks: tasks2 });
+      },
+      /**
+       * Leave the current channel
+       */
+      leaveChannel: () => {
+        if (channel) {
+          console.log("[PhoenixSocket] Leaving channel");
+          channel.leave();
+          channel = null;
+          projectId = null;
+        }
+      },
+      /**
+       * Disconnect the socket
+       */
+      disconnect: () => {
+        phoenixSocketInstance.leaveChannel();
+        if (socket) {
+          console.log("[PhoenixSocket] Disconnecting socket");
+          socket.disconnect();
+          socket = null;
+        }
+        isConnecting2 = false;
+      },
+      /**
+       * Check if connected to socket
+       */
+      isConnected: () => {
+        return socket !== null && socket.isConnected();
+      },
+      /**
+       * Check if joined to a project channel
+       */
+      isInChannel: () => {
+        return channel !== null && channel.state === "joined";
+      },
+      /**
+       * Get current project ID
+       */
+      getCurrentProjectId: () => {
+        return projectId;
+      },
+      /**
+       * Update callbacks
+       */
+      updateCallbacks: (cb) => {
+        callbacks = { ...callbacks, ...cb };
       }
-    }
-    /**
-     * Disconnect the socket
-     */
-    disconnect() {
-      this.leaveChannel();
-      if (this.socket) {
-        console.log("[PhoenixSocket] Disconnecting socket");
-        this.socket.disconnect();
-        this.socket = null;
-      }
-      this.isConnecting = false;
-    }
-    /**
-     * Check if connected to socket
-     */
-    isConnected() {
-      return this.socket !== null && this.socket.isConnected();
-    }
-    /**
-     * Check if joined to a project channel
-     */
-    isInChannel() {
-      return this.channel !== null && this.channel.state === "joined";
-    }
-    /**
-     * Get current project ID
-     */
-    getCurrentProjectId() {
-      return this.projectId;
-    }
-    /**
-     * Update callbacks
-     */
-    updateCallbacks(callbacks) {
-      this.callbacks = { ...this.callbacks, ...callbacks };
-    }
+    };
   };
-  var phoenixSocket = new PhoenixSocketManager();
+  var phoenixSocketInstance = createPhoenixSocketManager();
+  var phoenixSocket = phoenixSocketInstance;
   if (typeof window !== "undefined") {
     window.phoenixSocket = phoenixSocket;
   }
