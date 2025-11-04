@@ -3480,7 +3480,7 @@
       const currentProjectId = window.postgresApi.getCurrentProject();
       if (currentProjectId) {
         const project = this.currentProjects.find((p) => p.id === currentProjectId);
-        display.textContent = project ? `\uD504\uB85C\uC81D\uD2B8: ${project.name}` : `\uD504\uB85C\uC81D\uD2B8 ID: ${currentProjectId}`;
+        display.textContent = project ? `${project.name}` : "\uD504\uB85C\uC81D\uD2B8 \uBBF8\uC120\uD0DD";
       } else {
         display.textContent = "\uD504\uB85C\uC81D\uD2B8 \uBBF8\uC120\uD0DD";
       }
@@ -3768,10 +3768,20 @@
             try {
               const result = await window.postgresApi.authenticateProject(projectId, password);
               if (result.success) {
+                const projectName = result.project?.name || this.currentProjects.find((p) => p.id === projectId)?.name || "\uC774\uB984 \uC5C6\uC74C";
+                if (!this.currentProjects.find((p) => p.id === projectId)) {
+                  this.currentProjects.push({
+                    id: projectId,
+                    name: projectName,
+                    description: result.project?.description || "",
+                    is_public: result.project?.is_public || false,
+                    created_at: result.project?.created_at || (/* @__PURE__ */ new Date()).toISOString()
+                  });
+                }
                 let recentProjects = JSON.parse(localStorage.getItem("recentProjectsWithNames") || "[]");
                 const projectInfo = {
                   id: projectId,
-                  name: result.project?.name || this.currentProjects.find((p) => p.id === projectId)?.name || "\uC774\uB984 \uC5C6\uC74C",
+                  name: projectName,
                   lastAccessed: (/* @__PURE__ */ new Date()).toISOString()
                 };
                 recentProjects = [projectInfo, ...recentProjects.filter((p) => p.id !== projectId)].slice(0, 5);
