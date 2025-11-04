@@ -8,6 +8,7 @@ defmodule GanttPhoenix.Projects.Project do
   schema "projects" do
     field :name, :string
     field :description, :string
+    field :password, :string, virtual: true
     field :password_hash, :string
     field :is_public, :boolean, default: false
 

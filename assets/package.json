@@ -4,7 +4,9 @@
   "description": "",
   "main": "tailwind.config.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "build:bundle": "node esbuild.config.js",
+    "build:bundle:min": "node esbuild.config.js --minify"
   },
   "keywords": [],
   "author": "",
@@ -13,6 +15,7 @@
     "phoenix": "^1.8.1"
   },
   "devDependencies": {
+    "esbuild": "^0.25.12",
     "typescript": "^5.9.3"
   }
 }

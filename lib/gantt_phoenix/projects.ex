@@ -56,7 +56,7 @@ defmodule GanttPhoenix.Projects do
   """
   def create_project(attrs \\ %{}) do
     %Project{}
-    |> Project.changeset(attrs)
+    |> Project.registration_changeset(attrs)
     |> Repo.insert()
   end
 

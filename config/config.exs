@@ -27,7 +27,7 @@ config :esbuild,
   version: "0.17.11",
   default: [
     args:
-      ~w(ts/*.ts --outdir=../priv/static/assets/js --target=es2020 --format=iife --loader:.ts=ts),
+      ~w(js/app.bundle.js --outfile=../priv/static/assets/js/app.bundle.js --allow-overwrite),
     cd: Path.expand("../assets", __DIR__),
     env: %{"NODE_PATH" => Path.expand("../deps", __DIR__)}
   ]

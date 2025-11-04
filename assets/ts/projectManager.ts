@@ -175,7 +175,21 @@ class ProjectManager {
                         <textarea id="project-description" rows="3"></textarea>
                     </div>
                     <div class="form-group">
-                        <label for="project-password">비밀번호 (선택사항)</label>
+                        <label for="project-password">
+                            비밀번호 (선택사항)
+                            <span style="
+                                display: inline-block;
+                                margin-left: 8px;
+                                padding: 2px 8px;
+                                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                                color: white;
+                                font-size: 11px;
+                                font-weight: 600;
+                                border-radius: 12px;
+                                text-transform: uppercase;
+                                letter-spacing: 0.5px;
+                            ">Premium</span>
+                        </label>
                         <div style="position: relative;">
                             <input type="password" id="project-password" placeholder="프로젝트 보호를 위한 비밀번호" style="padding-right: 40px;">
                             <button type="button" id="toggle-password" style="
@@ -196,6 +210,26 @@ class ProjectManager {
                                     <path d="M2 2l16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
                                 </svg>
                             </button>
+                        </div>
+                        <div style="
+                            margin-top: 8px;
+                            padding: 12px;
+                            background: linear-gradient(135deg, #667eea15 0%, #764ba215 100%);
+                            border-left: 3px solid #667eea;
+                            border-radius: 4px;
+                        ">
+                            <div style="display: flex; align-items: start; gap: 8px;">
+                                <svg width="18" height="18" viewBox="0 0 20 20" fill="#667eea" style="flex-shrink: 0; margin-top: 1px;">
+                                    <path d="M10 0C4.48 0 0 4.48 0 10s4.48 10 10 10 10-4.48 10-10S15.52 0 10 0zm1 15H9v-2h2v2zm0-4H9V5h2v6z"/>
+                                </svg>
+                                <div style="font-size: 13px; line-height: 1.5; color: #4a5568;">
+                                    <strong style="color: #667eea; font-weight: 600;">🔐 프리미엄 보안 기능</strong>
+                                    <p style="margin: 4px 0 0 0; color: #666;">
+                                        비밀번호를 설정하면 프로젝트가 안전하게 보호됩니다.
+                                        <span style="color: #667eea; font-weight: 500;">고급 암호화 및 보안 스토리지</span> 비용이 발생할 수 있습니다.
+                                    </p>
+                                </div>
+                            </div>
                         </div>
                     </div>
                     <div class="form-group">
