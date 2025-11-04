@@ -1,4 +1,5 @@
 /// <reference path="types.ts" />
+/// <reference path="syncManager.ts" />
 
 /* ========================================================================
  * 작업 선택 관련 함수들 (Task Selection Functions)
@@ -153,6 +154,11 @@ async function deleteSelectedTask(): Promise<void> {
         await loadTasksOrder();
         renderGantt();
 
+        // 실시간 동기화: 작업 삭제 이벤트 브로드캐스트
+        if (typeof broadcastTaskChange === 'function') {
+            broadcastTaskChange('deleted', taskToDelete.id);
+        }
+
     } catch (error) {
         // 오류 로깅 및 사용자에게 알림
         console.error("Error deleting item via API:", error);
@@ -211,8 +217,13 @@ async function deleteTaskAndChildren(taskId: string): Promise<void> {
         
         if (selectedTaskId === taskId) selectedTaskId = null;
 
-        await loadTasksOrder(); 
+        await loadTasksOrder();
         renderGantt();
+
+        // 실시간 동기화: 작업 삭제 이벤트 브로드캐스트
+        if (typeof broadcastTaskChange === 'function') {
+            broadcastTaskChange('deleted', taskId);
+        }
 
     } catch (error) {
         console.error("Error deleting item and children via API:", error);
@@ -637,6 +648,11 @@ async function addTask(parentId: string | null = null, type: 'task' | 'group' = 
     // 변경사항 저장 및 UI 업데이트
     await saveTasksOrder();
     renderGantt();
+
+    // 실시간 동기화: 작업 생성 이벤트 브로드캐스트
+    if (typeof broadcastTaskChange === 'function') {
+        broadcastTaskChange('created', newTask);
+    }
 }
 
 /**

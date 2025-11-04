@@ -13,6 +13,8 @@
     <link phx-track-static rel="stylesheet" href={~p"/assets/app.css"} />
     <!-- Marked.js for Markdown parsing -->
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <!-- Phoenix.js for WebSocket -->
+    <script src="https://cdn.jsdelivr.net/npm/phoenix@1.7.10/priv/static/phoenix.min.js"></script>
   </head>
   <body>
     <%= @inner_content %>
@@ -32,7 +34,10 @@
     <script src={~p"/assets/js/projectManager.js"}></script>
     <script src={~p"/assets/js/canvasStorage.js"}></script>
     <script src={~p"/assets/js/canvas.js"}></script>
+    <script src={~p"/assets/js/phoenix_socket.js"}></script>
     <script src={~p"/assets/js/syncManager.js"}></script>
+    <script src={~p"/assets/js/realtimeSync.js"}></script>
+    <script src={~p"/assets/js/realtimeSyncPatch.js"}></script>
     <script src={~p"/assets/js/main.js"}></script>
   </body>
 </html>

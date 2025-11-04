@@ -242,3 +242,15 @@ interface CanvasElement {
     /** 수정 시간 */
     updatedAt?: string;
 }
+
+/**
+ * 전역 함수 선언 (다른 모듈에서 사용되는 함수들)
+ */
+declare function initRealtimeSync(projectId: string): Promise<void>;
+declare function broadcastTaskChange(eventType: 'created' | 'updated' | 'deleted' | 'reordered', data?: any): void;
+declare function handleTaskDeletion(taskId: string): Promise<void>;
+declare function syncTaskToCanvas(task: Task): Promise<void>;
+declare function notifyCanvasUpdate(): void;
+declare function loadTasksOrder(): Promise<void>;
+declare function renderGantt(): void;
+declare function renderCanvas(): void;

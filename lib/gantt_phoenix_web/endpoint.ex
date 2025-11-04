@@ -12,6 +12,7 @@ defmodule GanttPhoenixWeb.Endpoint do
   ]
 
   socket "/live", Phoenix.LiveView.Socket, websocket: [connect_info: [session: @session_options]]
+  socket "/socket", GanttPhoenixWeb.UserSocket, websocket: [connect_info: [session: @session_options]], longpoll: false
 
   # Serve at "/" the static files from "priv/static" directory.
   #

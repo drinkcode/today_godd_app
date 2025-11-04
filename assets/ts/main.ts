@@ -1,5 +1,6 @@
 /// <reference path="types.ts" />
 /// <reference path="projectManager.ts" />
+/// <reference path="syncManager.ts" />
 
 /**
  * 메인 진입점 모듈
@@ -17,19 +18,28 @@
 async function initializeApp(): Promise<void> {
     // 작업 기본 속성 설정
     setDefaultTaskProperties();
-    
+
     // 저장된 작업 데이터 로드
-    await loadTasksOrder(); 
-    
+    await loadTasksOrder();
+
     // 저장된 작업 목록 너비 복원
     const savedTaskListWidth: string | null = localStorage.getItem('ganttTaskListWidth');
     if (savedTaskListWidth) {
         (taskListPanel as HTMLElement).style.width = savedTaskListWidth;
     }
-    
+
+    // 현재 프로젝트 ID 가져오기 및 실시간 동기화 초기화
+    const projectId = (window as any).postgresApi?.getCurrentProject();
+    if (projectId && typeof initRealtimeSync === 'function') {
+        console.log('[Main] Initializing realtime sync for project:', projectId);
+        initRealtimeSync(projectId).catch((error) => {
+            console.error('[Main] Failed to initialize realtime sync:', error);
+        });
+    }
+
     // 개발용 대량 데이터 버튼 (필요시 주석 해제)
     // addMassiveDummyDataButton();
-    
+
     // 간트 차트 렌더링
     renderGantt();
 }

@@ -1,0 +1,526 @@
+/// <reference path="types.ts" />
+/**
+ * Canvas 저장소 클래스
+ */
+class CanvasStorage {
+    constructor() {
+        this.baseUrl = '/api/postgres';
+        this.initialized = false;
+        // 캐싱 메커니즘 추가
+        this.cache = {};
+        this.cacheTimeout = 5000; // 5초 캐시 유효 기간
+        // 디바운스를 위한 속성
+        this.pendingSaves = {};
+        this.saveDebounceTimer = null;
+        this.apiCallCount = 0; // API 호출 횟수 추적
+    }
+    /**
+     * 데이터베이스 초기화
+     */
+    async initDB() {
+        if (this.initialized) {
+            return;
+        }
+        try {
+            const response = await fetch(`${this.baseUrl}/initialize`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                }
+            });
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            const result = await response.json();
+            console.log('PostgreSQL 테이블 초기화:', result.message);
+            this.initialized = true;
+        }
+        catch (error) {
+            console.error('데이터베이스 초기화 실패:', error);
+            throw error;
+        }
+    }
+    /**
+     * 노트 저장
+     */
+    async saveNote(note) {
+        try {
+            await this.initDB();
+            const dbNote = {
+                id: note.id,
+                task_id: note.taskId || note.id,
+                title: note.title,
+                content: note.content,
+                color: note.color,
+                bg_color: note.bgColor,
+                x: note.x,
+                y: note.y,
+                width: note.width,
+                height: note.height,
+                z_index: note.zIndex,
+                font_size: note.fontSize || 1,
+                scroll_offset: note.scrollOffset || 0,
+                is_markdown: note.isMarkdown || false,
+                tags: note.tags || [],
+                created_at: note.createdAt || new Date().toISOString(),
+                updated_at: new Date().toISOString()
+            };
+            const response = await fetch(`${this.baseUrl}/notes`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(dbNote)
+            });
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+        }
+        catch (error) {
+            console.error('노트 저장 실패:', error);
+            throw error;
+        }
+    }
+    /**
+     * 노트 삭제
+     */
+    async deleteNote(id) {
+        try {
+            await this.initDB();
+            const response = await fetch(`${this.baseUrl}/notes/${id}`, {
+                method: 'DELETE',
+                headers: {
+                    'Content-Type': 'application/json',
+                }
+            });
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+        }
+        catch (error) {
+            console.error('노트 삭제 실패:', error);
+            throw error;
+        }
+    }
+    /**
+     * 모든 노트 가져오기
+     */
+    async getAllNotes() {
+        // 캐시 확인
+        if (this.cache.notes && Date.now() - this.cache.notes.timestamp < this.cacheTimeout) {
+            console.log('[Cache] 노트 데이터 캐시에서 반환');
+            return this.cache.notes.data;
+        }
+        try {
+            await this.initDB();
+            this.apiCallCount++;
+            console.log(`[API Call #${this.apiCallCount}] GET /api/postgres/notes`);
+            const response = await fetch(`${this.baseUrl}/notes`, {
+                method: 'GET',
+                headers: {
+                    'Content-Type': 'application/json',
+                }
+            });
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            const data = await response.json();
+            const notes = data.map((dbNote) => ({
+                id: dbNote.id,
+                taskId: dbNote.task_id,
+                title: dbNote.title,
+                content: dbNote.content,
+                color: dbNote.color,
+                bgColor: dbNote.bg_color,
+                x: dbNote.x,
+                y: dbNote.y,
+                width: dbNote.width,
+                height: dbNote.height,
+                zIndex: dbNote.z_index,
+                fontSize: dbNote.font_size,
+                scrollOffset: dbNote.scroll_offset,
+                isMarkdown: dbNote.is_markdown,
+                tags: dbNote.tags || [],
+                createdAt: dbNote.created_at,
+                updatedAt: dbNote.updated_at
+            }));
+            // 캐시 업데이트
+            this.cache.notes = { data: notes, timestamp: Date.now() };
+            return notes;
+        }
+        catch (error) {
+            console.error('노트 가져오기 실패:', error);
+            return [];
+        }
+    }
+    /**
+     * 연결선 저장
+     */
+    async saveConnection(connection) {
+        try {
+            await this.initDB();
+            const dbConnection = {
+                source_id: connection.sourceId,
+                target_id: connection.targetId,
+                type: connection.type || 'relation',
+                label: connection.label || null,
+                created_at: connection.createdAt || new Date().toISOString(),
+                updated_at: new Date().toISOString()
+            };
+            const response = await fetch(`${this.baseUrl}/connections`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(dbConnection)
+            });
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+        }
+        catch (error) {
+            console.error('연결선 저장 실패:', error);
+            throw error;
+        }
+    }
+    /**
+     * 연결선 삭제
+     */
+    async deleteConnection(sourceId, targetId) {
+        try {
+            await this.initDB();
+            const response = await fetch(`${this.baseUrl}/connections/${sourceId}/${targetId}`, {
+                method: 'DELETE',
+                headers: {
+                    'Content-Type': 'application/json',
+                }
+            });
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+        }
+        catch (error) {
+            console.error('연결선 삭제 실패:', error);
+            throw error;
+        }
+    }
+    /**
+     * 모든 연결선 가져오기
+     */
+    async getAllConnections() {
+        // 캐시 확인
+        if (this.cache.connections && Date.now() - this.cache.connections.timestamp < this.cacheTimeout) {
+            console.log('[Cache] 연결선 데이터 캐시에서 반환');
+            return this.cache.connections.data;
+        }
+        try {
+            await this.initDB();
+            this.apiCallCount++;
+            console.log(`[API Call #${this.apiCallCount}] GET /api/postgres/connections`);
+            const response = await fetch(`${this.baseUrl}/connections`, {
+                method: 'GET',
+                headers: {
+                    'Content-Type': 'application/json',
+                }
+            });
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            const data = await response.json();
+            const connections = data.map((dbConn) => ({
+                id: dbConn.id,
+                sourceId: dbConn.source_id,
+                targetId: dbConn.target_id,
+                type: dbConn.type,
+                label: dbConn.label,
+                createdAt: dbConn.created_at,
+                updatedAt: dbConn.updated_at
+            }));
+            // 캐시 업데이트
+            this.cache.connections = { data: connections, timestamp: Date.now() };
+            return connections;
+        }
+        catch (error) {
+            console.error('연결선 가져오기 실패:', error);
+            return [];
+        }
+    }
+    /**
+     * Canvas 상태 저장
+     */
+    async saveCanvasState(state) {
+        try {
+            await this.initDB();
+            const dbState = {
+                id: 'default',
+                zoom: state.zoom,
+                pan_x: state.panX,
+                pan_y: state.panY,
+                last_modified: new Date().toISOString()
+            };
+            const response = await fetch(`${this.baseUrl}/canvas-state`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(dbState)
+            });
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+        }
+        catch (error) {
+            console.error('Canvas 상태 저장 실패:', error);
+            throw error;
+        }
+    }
+    /**
+     * Canvas 상태 로드
+     */
+    async loadCanvasState() {
+        // 캐시 확인
+        if (this.cache.state && Date.now() - this.cache.state.timestamp < this.cacheTimeout) {
+            console.log('[Cache] Canvas 상태 캐시에서 반환');
+            return this.cache.state.data;
+        }
+        try {
+            await this.initDB();
+            this.apiCallCount++;
+            console.log(`[API Call #${this.apiCallCount}] GET /api/postgres/canvas-state/default`);
+            const response = await fetch(`${this.baseUrl}/canvas-state/default`, {
+                method: 'GET',
+                headers: {
+                    'Content-Type': 'application/json',
+                }
+            });
+            if (!response.ok) {
+                if (response.status === 404) {
+                    // 캐시에도 null 저장
+                    this.cache.state = { data: null, timestamp: Date.now() };
+                    return null;
+                }
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            const data = await response.json();
+            const state = {
+                zoom: data.zoom,
+                panX: data.pan_x,
+                panY: data.pan_y,
+                lastModified: data.last_modified
+            };
+            // 캐시 업데이트
+            this.cache.state = { data: state, timestamp: Date.now() };
+            return state;
+        }
+        catch (error) {
+            console.error('Canvas 상태 로드 실패:', error);
+            return null;
+        }
+    }
+    /**
+     * 전체 Canvas 데이터 저장 (디바운스 적용)
+     */
+    async saveAllCanvasData(notes, connections, state) {
+        // 대기 중인 저장 작업 업데이트
+        this.pendingSaves.notes = notes;
+        this.pendingSaves.connections = connections;
+        this.pendingSaves.state = state;
+        // 캐시 즉시 업데이트 (낙관적 업데이트)
+        this.cache.notes = { data: notes, timestamp: Date.now() };
+        this.cache.connections = { data: connections, timestamp: Date.now() };
+        this.cache.state = { data: state, timestamp: Date.now() };
+        // 디바운스된 저장 실행
+        this.debouncedSave();
+    }
+    /**
+     * 디바운스된 저장 실행
+     */
+    debouncedSave() {
+        // 이전 타이머 취소
+        if (this.saveDebounceTimer !== null) {
+            clearTimeout(this.saveDebounceTimer);
+        }
+        console.log('[Save] 저장 작업 대기 중... (300ms 디바운스)');
+        // 300ms 후 저장 실행
+        this.saveDebounceTimer = window.setTimeout(async () => {
+            try {
+                await this.initDB();
+                const { notes, connections, state } = this.pendingSaves;
+                if (!notes || !connections || !state) {
+                    console.warn('[Save] 저장할 데이터가 없습니다.');
+                    return;
+                }
+                this.apiCallCount += 3; // 3개의 API 호출 예정
+                console.log(`[API Batch Save #${this.apiCallCount - 2}, #${this.apiCallCount - 1}, #${this.apiCallCount}] 병렬 저장 시작`);
+                // 노트 준비
+                const notesPayload = notes.map(note => ({
+                    id: note.id,
+                    task_id: note.taskId || note.id,
+                    title: note.title,
+                    content: note.content,
+                    color: note.color,
+                    bg_color: note.bgColor,
+                    x: note.x,
+                    y: note.y,
+                    width: note.width,
+                    height: note.height,
+                    z_index: note.zIndex,
+                    font_size: note.fontSize || 1,
+                    scroll_offset: note.scrollOffset || 0,
+                    is_markdown: note.isMarkdown || false,
+                    tags: note.tags || [],
+                    created_at: note.createdAt || new Date().toISOString(),
+                    updated_at: new Date().toISOString()
+                }));
+                // 연결선 준비
+                const connectionsPayload = connections.map(conn => ({
+                    source_id: conn.sourceId,
+                    target_id: conn.targetId,
+                    type: conn.type || 'relation',
+                    label: conn.label || null,
+                    created_at: conn.createdAt || new Date().toISOString(),
+                    updated_at: new Date().toISOString()
+                }));
+                // 상태 준비
+                const statePayload = {
+                    id: 'default',
+                    zoom: state.zoom,
+                    pan_x: state.panX,
+                    pan_y: state.panY,
+                    last_modified: new Date().toISOString()
+                };
+                // 병렬로 모든 데이터 저장
+                await Promise.all([
+                    fetch(`${this.baseUrl}/notes/batch`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(notesPayload)
+                    }),
+                    fetch(`${this.baseUrl}/connections/batch`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(connectionsPayload)
+                    }),
+                    fetch(`${this.baseUrl}/canvas-state`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(statePayload)
+                    })
+                ]);
+                console.log('[Save] Canvas 데이터 저장 완료');
+                // 저장 완료 후 대기 중인 저장 작업 초기화
+                this.pendingSaves = {};
+                // 다른 탭에 변경사항 알림
+                if (typeof notifyCanvasUpdate === 'function') {
+                    notifyCanvasUpdate();
+                }
+            }
+            catch (error) {
+                console.error('[Save] Canvas 데이터 저장 실패:', error);
+                // 저장 실패 시 캐시 무효화
+                this.invalidateCache();
+                throw error;
+            }
+        }, 300);
+    }
+    /**
+     * 전체 Canvas 데이터 로드
+     */
+    async loadAllCanvasData() {
+        // 전체 데이터 캐시 확인
+        if (this.cache.allData && Date.now() - this.cache.allData.timestamp < this.cacheTimeout) {
+            console.log('[Cache] 전체 Canvas 데이터 캐시에서 반환');
+            return this.cache.allData.data;
+        }
+        try {
+            await this.initDB();
+            console.log('[Load] Canvas 데이터 로드 시작');
+            // 병렬로 데이터 로드
+            const [notes, connections, state] = await Promise.all([
+                this.getAllNotes(),
+                this.getAllConnections(),
+                this.loadCanvasState()
+            ]);
+            const result = { notes, connections, state };
+            console.log('[Load] Canvas 데이터 로드 완료:', {
+                notesCount: notes.length,
+                connectionsCount: connections.length,
+                hasState: !!state,
+                totalApiCalls: this.apiCallCount
+            });
+            // 전체 데이터 캐시 업데이트
+            this.cache.allData = { data: result, timestamp: Date.now() };
+            return result;
+        }
+        catch (error) {
+            console.error('[Load] Canvas 데이터 로드 실패:', error);
+            // 오류 시 빈 데이터 반환
+            return { notes: [], connections: [], state: null };
+        }
+    }
+    /**
+     * JSON으로 내보내기
+     */
+    async exportToJSON() {
+        const data = await this.loadAllCanvasData();
+        return JSON.stringify(data, null, 2);
+    }
+    /**
+     * JSON에서 가져오기
+     */
+    async importFromJSON(json) {
+        try {
+            const data = JSON.parse(json);
+            // 데이터 검증
+            if (!data.notes || !Array.isArray(data.notes)) {
+                throw new Error('Invalid JSON: notes array missing');
+            }
+            if (!data.connections || !Array.isArray(data.connections)) {
+                throw new Error('Invalid JSON: connections array missing');
+            }
+            // 기존 데이터 모두 삭제
+            const existingNotes = await this.getAllNotes();
+            for (const note of existingNotes) {
+                await this.deleteNote(note.id);
+            }
+            const existingConnections = await this.getAllConnections();
+            for (const conn of existingConnections) {
+                await this.deleteConnection(conn.sourceId, conn.targetId);
+            }
+            // 새 데이터 저장
+            await this.saveAllCanvasData(data.notes, data.connections, data.state || { zoom: 1, panX: 0, panY: 0 });
+            console.log('JSON 가져오기 완료');
+        }
+        catch (error) {
+            console.error('JSON 가져오기 실패:', error);
+            throw error;
+        }
+    }
+    /**
+     * 캐시 무효화
+     */
+    invalidateCache() {
+        console.log('[Cache] 캐시 무효화');
+        this.cache = {};
+    }
+    /**
+     * 캐시 강제 새로고침
+     */
+    async refreshCache() {
+        console.log('[Cache] 캐시 강제 새로고침');
+        this.invalidateCache();
+        await this.loadAllCanvasData();
+    }
+    /**
+     * API 호출 통계 초기화
+     */
+    resetApiCallCount() {
+        console.log(`[Stats] 총 API 호출 횟수: ${this.apiCallCount}`);
+        this.apiCallCount = 0;
+    }
+}
+// 싱글톤 인스턴스
+const canvasStorage = new CanvasStorage();
+// 전역 스코프에 노출 (디버깅 및 API 접근용)
+window.canvasStorage = canvasStorage;
+//# sourceMappingURL=canvasStorage.js.map

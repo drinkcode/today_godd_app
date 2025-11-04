@@ -831,12 +831,17 @@ async function groupToggleButtonClickHandler(this: Element, e: Event): Promise<v
     if (groupTask && groupTask.isGroup) {
         // 그룹 상태 토글
         groupTask.isCollapsed = !groupTask.isCollapsed;
-        
+
         // 베이스라인 위치 업데이트
         updateBaselineAfterGroupToggle(tasks);
-        
+
         // 변경사항 저장 및 다시 렌더링
         await saveTasksOrder();
         renderGantt();
     }
+}
+
+// 전역 노출 (다른 모듈에서 접근 가능)
+if (typeof window !== 'undefined') {
+    (window as any).renderGantt = renderGantt;
 }

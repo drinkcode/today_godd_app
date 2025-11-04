@@ -27,9 +27,12 @@ defmodule GanttPhoenixWeb.ProjectController do
       end
 
     with {:ok, %Project{} = project} <- Projects.create_project(project_params) do
-      # Store project ID in session
+      # Store project ID in session (최대 10개, 중복 제거)
+      authorized = get_session(conn, :authorized_projects) || []
+      authorized = [project.id | Enum.reject(authorized, &(&1 == project.id))] |> Enum.take(10)
+
       conn
-      |> put_session(:authorized_projects, [project.id | get_session(conn, :authorized_projects) || []])
+      |> put_session(:authorized_projects, authorized)
       |> put_status(:created)
       |> json(%{success: true, project: project})
     end
@@ -50,8 +53,12 @@ defmodule GanttPhoenixWeb.ProjectController do
   def auth(conn, %{"id" => id, "password" => password}) do
     case Projects.authenticate_project(id, password) do
       {:ok, project} ->
+        # Store project ID in session (최대 10개, 중복 제거)
+        authorized = get_session(conn, :authorized_projects) || []
+        authorized = [id | Enum.reject(authorized, &(&1 == id))] |> Enum.take(10)
+
         conn
-        |> put_session(:authorized_projects, [id | get_session(conn, :authorized_projects) || []])
+        |> put_session(:authorized_projects, authorized)
         |> json(%{success: true, project: project})
 
       {:error, :invalid_password} ->
@@ -71,8 +78,12 @@ defmodule GanttPhoenixWeb.ProjectController do
     try do
       case Projects.get_project!(id) do
         %{password_hash: nil} = project ->
+          # Store project ID in session (최대 10개, 중복 제거)
+          authorized = get_session(conn, :authorized_projects) || []
+          authorized = [id | Enum.reject(authorized, &(&1 == id))] |> Enum.take(10)
+
           conn
-          |> put_session(:authorized_projects, [id | get_session(conn, :authorized_projects) || []])
+          |> put_session(:authorized_projects, authorized)
           |> json(%{success: true, project: project})
 
         _project ->

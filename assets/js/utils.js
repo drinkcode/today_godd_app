@@ -1,0 +1,660 @@
+/// <reference path="types.ts" />
+// ====================================
+// 날짜 관련 유틸리티 함수
+// Date Manipulation Utilities
+// ====================================
+/**
+ * 두 날짜 간의 일 수 차이를 계산합니다.
+ * @param date1 - 시작 날짜 (문자열 또는 Date 객체)
+ * @param date2 - 종료 날짜 (문자열 또는 Date 객체)
+ * @returns 두 날짜 간의 일 수 차이
+ */
+function dateDiffInDays(date1, date2) {
+    const d1 = new Date(date1);
+    const d2 = new Date(date2);
+    d1.setHours(0, 0, 0, 0);
+    d2.setHours(0, 0, 0, 0);
+    const diffTime = d2.getTime() - d1.getTime();
+    return Math.round(diffTime / (1000 * 60 * 60 * 24));
+}
+/**
+ * 특정 날짜에 일 수를 더한 새로운 날짜를 반환합니다.
+ * @param date - 기준 날짜 (문자열 또는 Date 객체)
+ * @param days - 더할 일 수
+ * @returns 일 수가 더해진 새로운 Date 객체
+ */
+function addDaysToDate(date, days) {
+    const result = new Date(date);
+    result.setDate(result.getDate() + days);
+    return result;
+}
+/**
+ * Date 객체를 YYYY-MM-DD 형식의 문자열로 변환합니다.
+ * @param date - 변환할 Date 객체
+ * @returns YYYY-MM-DD 형식의 날짜 문자열
+ */
+function formatDate(date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+}
+/**
+ * 오늘 날짜를 반환합니다.
+ * @returns 오늘 날짜의 Date 객체
+ */
+function getTodayDate() {
+    return new Date();
+}
+/**
+ * 특정 날짜가 주어진 범위 내에 있는지 확인합니다.
+ * @param date - 확인할 날짜
+ * @param startDate - 범위 시작 날짜
+ * @param endDate - 범위 종료 날짜
+ * @returns 날짜가 범위 내에 있으면 true, 아니면 false
+ */
+function isDateInRange(date, startDate, endDate) {
+    return date >= startDate && date <= endDate;
+}
+/**
+ * 주어진 날짜를 범위 내의 가장 가까운 날짜로 제한합니다.
+ * @param date - 제한할 날짜
+ * @param startDate - 범위 시작 날짜
+ * @param endDate - 범위 종료 날짜
+ * @returns 범위 내로 제한된 날짜
+ */
+function getClosestDateInRange(date, startDate, endDate) {
+    if (date < startDate)
+        return new Date(startDate);
+    if (date > endDate)
+        return new Date(endDate);
+    return new Date(date);
+}
+// ====================================
+// 작업 계층 구조 관리 함수
+// Task Hierarchy Management Functions
+// ====================================
+/**
+ * 작업의 계층 깊이를 계산합니다.
+ * 루트 작업은 깊이 0, 각 하위 레벨마다 1씩 증가합니다.
+ * @param taskId - 작업 ID
+ * @param allTasksMap - 모든 작업의 Map (ID -> Task)
+ * @returns 작업의 계층 깊이 (최대 20으로 제한)
+ */
+function getTaskDepth(taskId, allTasksMap) {
+    let depth = 0;
+    let currentId = taskId;
+    while (currentId) {
+        const currentTask = allTasksMap.get(currentId);
+        if (!currentTask || !currentTask.parentId)
+            break;
+        depth++;
+        currentId = currentTask.parentId;
+        if (depth > 20)
+            break; // 무한 루프 방지를 위한 최대 깊이 제한 
+    }
+    return depth;
+}
+/**
+ * 작업이 실제로 화면에 표시되는지 확인합니다.
+ * 상위 그룹이 접혀있으면 하위 작업은 보이지 않습니다.
+ * @param taskId - 확인할 작업 ID
+ * @param allTasksMap - 모든 작업의 Map (ID -> Task)
+ * @returns 작업이 표시되면 true, 숨겨져 있으면 false
+ */
+function isTaskEffectivelyVisible(taskId, allTasksMap) {
+    let currentId = taskId;
+    while (currentId) {
+        const task = allTasksMap.get(currentId);
+        if (!task)
+            return false; // 작업을 찾을 수 없으면 보이지 않는 것으로 간주 
+        if (task.isGroup && task.isCollapsed && task.id !== taskId) { // 상위 그룹이 접혀있으면 
+            return false;
+        }
+        currentId = task.parentId;
+    }
+    return true;
+}
+/**
+ * 작업 배열을 계층 구조에 맞게 재정렬합니다.
+ * 부모 작업 바로 다음에 자식 작업들이 오도록 정렬합니다.
+ * @param taskArray - 정렬할 작업 배열
+ * @returns 계층 구조에 맞게 정렬된 작업 배열
+ */
+function reorderTasksForHierarchy(taskArray) {
+    if (!taskArray || taskArray.length <= 1)
+        return taskArray;
+    // 각 작업에 children 배열을 추가하여 트리 구조 생성
+    const taskMap = new Map(taskArray.map(task => [task.id, { ...task, children: [] }]));
+    const roots = []; // 루트 레벨 작업들
+    // 부모-자식 관계를 설정하고 루트 노드 찾기
+    for (const node of taskMap.values()) {
+        if (node.parentId && taskMap.has(node.parentId)) {
+            const parentNode = taskMap.get(node.parentId);
+            if (parentNode && parentNode.isGroup) {
+                parentNode.children.push(node);
+            }
+            else {
+                roots.push(node); // 부모가 그룹이 아니면 루트로 처리
+            }
+        }
+        else {
+            roots.push(node); // 부모가 없으면 루트
+        }
+    }
+    // 원래 순서를 유지하기 위한 맵
+    const originalOrderMap = new Map(taskArray.map((task, index) => [task.id, index]));
+    const flatList = []; // 최종 정렬된 배열
+    /**
+     * 트리 구조를 평탄화하여 계층 순서대로 배열로 만듭니다.
+     * @param nodes - 평탄화할 노드 배열
+     */
+    function flatten(nodes) {
+        if (!nodes || nodes.length === 0)
+            return;
+        // 같은 레벨의 작업들은 원래 순서 유지
+        nodes.sort((a, b) => {
+            const orderA = originalOrderMap.get(a.id) ?? Infinity;
+            const orderB = originalOrderMap.get(b.id) ?? Infinity;
+            return orderA - orderB;
+        });
+        for (const node of nodes) {
+            // 원본 작업 객체를 찾아서 추가 (children 속성 없는 원본)
+            const originalTask = taskArray.find(t => t.id === node.id);
+            if (originalTask) {
+                flatList.push(originalTask);
+            }
+            if (node.isGroup && node.children.length > 0) {
+                flatten(node.children);
+            }
+        }
+    }
+    flatten(roots);
+    // 누락된 작업이 있으면 추가 (안전장치)
+    const addedIds = new Set(flatList.map(task => task.id));
+    for (const task of taskArray) {
+        if (!addedIds.has(task.id)) {
+            flatList.push(task);
+        }
+    }
+    // 중복 제거
+    const uniqueIds = new Set();
+    return flatList.filter(task => {
+        if (uniqueIds.has(task.id))
+            return false;
+        uniqueIds.add(task.id);
+        return true;
+    });
+}
+// ====================================
+// 드래그 앤 드롭 관련 함수
+// Drag and Drop Related Functions
+// ====================================
+/**
+ * 드래그된 작업과 그 하위 작업들을 포함한 전체 블록을 가져옵니다.
+ * @param draggedItem - 드래그된 작업
+ * @param allTasks - 모든 작업 배열
+ * @returns 이동할 작업 블록 배열
+ */
+function getBlockToMove(draggedItem, allTasks) {
+    const tasksMap = new Map(allTasks.map(task => [task.id, task]));
+    const block = []; // 이동할 작업들
+    const queue = [draggedItem.id]; // BFS 탐색 큐
+    const visited = new Set(); // 방문한 작업 추적
+    while (queue.length > 0) {
+        const currentId = queue.shift();
+        if (!currentId || visited.has(currentId))
+            continue;
+        visited.add(currentId);
+        const currentTask = tasksMap.get(currentId);
+        if (currentTask) {
+            block.push(currentTask);
+            if (currentTask.isGroup) {
+                // 그룹인 경우 모든 자식을 큐에 추가
+                allTasks.forEach(child => {
+                    if (child.parentId === currentId) {
+                        queue.push(child.id);
+                    }
+                });
+            }
+        }
+    }
+    return block;
+}
+/**
+ * 작업이 이동할 수 있는 범위를 계산합니다.
+ * 자식 작업은 부모 그룹 내에서만 이동 가능합니다.
+ * @param taskToConstrain - 이동 제약을 확인할 작업
+ * @param allTasks - 모든 작업 배열
+ * @returns 최소/최대 드롭 인덱스를 포함한 경계 정보
+ */
+function getTaskMovementBoundaries(taskToConstrain, allTasks) {
+    // 루트 작업이거나 그룹인 경우 제한 없음
+    if (!taskToConstrain.parentId || taskToConstrain.isGroup) {
+        return { minDropIndex: 0, maxDropIndex: allTasks.length };
+    }
+    const tasksMap = new Map(allTasks.map((task, index) => [task.id, { task, index }]));
+    const parentId = taskToConstrain.parentId; // 부모 그룹 ID
+    const parentEntry = tasksMap.get(parentId);
+    if (!parentEntry || !parentEntry.task.isGroup) {
+        console.warn("Task's parent for boundary check not found or not a group:", taskToConstrain);
+        return { minDropIndex: 0, maxDropIndex: allTasks.length };
+    }
+    const minDropIndex = parentEntry.index + 1; // 부모 바로 다음 위치
+    const parentBlock = getBlockToMove(parentEntry.task, allTasks);
+    let maxDropIndex;
+    if (parentBlock.length > 0) {
+        const lastElementOfParentBlock = parentBlock[parentBlock.length - 1];
+        const lastElementEntry = tasksMap.get(lastElementOfParentBlock.id);
+        if (lastElementEntry) {
+            maxDropIndex = lastElementEntry.index + 1;
+        }
+        else {
+            maxDropIndex = minDropIndex;
+        }
+    }
+    else {
+        maxDropIndex = minDropIndex;
+    }
+    return { minDropIndex, maxDropIndex };
+}
+/**
+ * 시각적 드롭 인덱스를 실제 배열 인덱스로 변환합니다.
+ * 접힌 그룹의 자식들은 건너뛰고 계산합니다.
+ * @param visualDropIndex - 화면에 보이는 위치 기준 인덱스
+ * @param currentTasks - 현재 작업 배열
+ * @param tasksMap - 작업 Map
+ * @returns 실제 배열 인덱스
+ */
+function getActualIndexInTasksArray(visualDropIndex, currentTasks, tasksMap) {
+    let countOfVisibleItemsSoFar = 0; // 지금까지 본 보이는 항목 수
+    for (let i = 0; i < currentTasks.length; i++) {
+        if (isTaskEffectivelyVisible(currentTasks[i].id, tasksMap)) {
+            if (countOfVisibleItemsSoFar === visualDropIndex) {
+                return i; // 목표 위치 찾음 
+            }
+            countOfVisibleItemsSoFar++;
+        }
+    }
+    if (visualDropIndex === countOfVisibleItemsSoFar) { // 마지막 위치에 드롭 
+        if (countOfVisibleItemsSoFar === 0)
+            return 0;
+        let lastVisibleTaskActualIndex = -1;
+        for (let i = 0; i < currentTasks.length; i++) {
+            if (isTaskEffectivelyVisible(currentTasks[i].id, tasksMap)) {
+                lastVisibleTaskActualIndex = i;
+            }
+        }
+        if (lastVisibleTaskActualIndex !== -1) {
+            return lastVisibleTaskActualIndex + 1;
+        }
+        else {
+            return 0;
+        }
+    }
+    return currentTasks.length; // 기본값: 배열 끝 
+}
+// ====================================
+// 그룹 관리 함수
+// Group Management Functions
+// ====================================
+/**
+ * 그룹의 시작/종료 날짜를 하위 작업들을 기반으로 계산합니다.
+ * @param groupId - 그룹 ID
+ * @param allTasks - 모든 작업 배열
+ * @returns 계산된 시작/종료 날짜
+ */
+function calculateGroupDates(groupId, allTasks) {
+    // 그룹의 직접 하위 작업들 중 날짜가 있는 일반 작업들만 필터링
+    const childTasks = allTasks.filter(task => task.parentId === groupId &&
+        !task.isGroup &&
+        task.start &&
+        task.end);
+    if (childTasks.length === 0) {
+        // 하위 작업이 없으면 기본값 사용
+        const defaultValues = getDefaultValues();
+        let startDate;
+        if (defaultValues.useCurrentDateAsDefault) {
+            startDate = new Date();
+        }
+        else if (defaultValues.defaultStartDate) {
+            startDate = new Date(defaultValues.defaultStartDate);
+        }
+        else {
+            startDate = new Date();
+        }
+        const endDate = addDaysToDate(startDate, (defaultValues.taskDuration || 1) - 1);
+        return {
+            start: formatDate(startDate),
+            end: formatDate(endDate)
+        };
+    }
+    // 가장 이른 시작일과 가장 늦은 종료일 찾기
+    let earliestStart = new Date(childTasks[0].start);
+    let latestEnd = new Date(childTasks[0].end);
+    childTasks.forEach(task => {
+        const startDate = new Date(task.start);
+        const endDate = new Date(task.end);
+        if (startDate < earliestStart) {
+            earliestStart = startDate;
+        }
+        if (endDate > latestEnd) {
+            latestEnd = endDate;
+        }
+    });
+    // 중첩된 하위 그룹도 확인
+    const childGroups = allTasks.filter(task => task.parentId === groupId && task.isGroup);
+    childGroups.forEach(childGroup => {
+        const childGroupDates = calculateGroupDates(childGroup.id, allTasks);
+        const childStart = new Date(childGroupDates.start);
+        const childEnd = new Date(childGroupDates.end);
+        if (childStart < earliestStart) {
+            earliestStart = childStart;
+        }
+        if (childEnd > latestEnd) {
+            latestEnd = childEnd;
+        }
+    });
+    return {
+        start: formatDate(earliestStart),
+        end: formatDate(latestEnd)
+    };
+}
+/**
+ * 모든 그룹의 날짜를 하위 작업들을 기반으로 업데이트합니다.
+ * @param tasks - 작업 배열
+ */
+function updateAllGroupDates(tasks) {
+    // 모든 그룹 찾기
+    const groups = tasks.filter(task => task.isGroup);
+    // 각 그룹의 날짜 업데이트
+    groups.forEach(group => {
+        const dates = calculateGroupDates(group.id, tasks);
+        group.start = dates.start;
+        group.end = dates.end;
+    });
+}
+/**
+ * 그룹과 모든 하위 작업들을 지정된 일 수만큼 이동합니다.
+ * @param groupId - 이동할 그룹 ID
+ * @param daysDelta - 이동할 일 수 (양수: 미래, 음수: 과거)
+ * @param allTasks - 모든 작업 배열
+ */
+function moveGroupAndChildren(groupId, daysDelta, allTasks) {
+    // 중첩된 모든 하위 작업 가져오기 (BFS 사용)
+    const tasksToMove = [];
+    const queue = [groupId];
+    const visited = new Set();
+    while (queue.length > 0) {
+        const currentId = queue.shift();
+        if (visited.has(currentId))
+            continue;
+        visited.add(currentId);
+        const currentTask = allTasks.find(t => t.id === currentId);
+        if (currentTask) {
+            tasksToMove.push(currentTask);
+            // 모든 자식을 큐에 추가
+            allTasks.forEach(task => {
+                if (task.parentId === currentId) {
+                    queue.push(task.id);
+                }
+            });
+        }
+    }
+    // 모든 작업의 날짜 이동
+    tasksToMove.forEach(task => {
+        if (task.start && task.end) {
+            const newStart = addDaysToDate(task.start, daysDelta);
+            const newEnd = addDaysToDate(task.end, daysDelta);
+            task.start = formatDate(newStart);
+            task.end = formatDate(newEnd);
+        }
+    });
+}
+// ====================================
+// 기준선 관련 함수
+// Baseline Related Functions
+// ====================================
+/**
+ * 현재 기준선 위치를 로컬 스토리지에 저장합니다.
+ */
+function saveBaselinePosition() {
+    if (baselinePosition !== null || baselineTaskId !== null) {
+        const baselineData = {
+            position: baselinePosition,
+            taskId: baselineTaskId
+        };
+        localStorage.setItem('ganttBaselineData', JSON.stringify(baselineData));
+    }
+    else {
+        localStorage.removeItem('ganttBaselineData');
+    }
+}
+/**
+ * 로컬 스토리지에서 기준선 위치를 불러옵니다.
+ */
+function loadBaselinePosition() {
+    const saved = localStorage.getItem('ganttBaselineData');
+    if (saved) {
+        try {
+            const baselineData = JSON.parse(saved);
+            baselinePosition = baselineData.position;
+            baselineTaskId = baselineData.taskId || null;
+        }
+        catch (e) {
+            // 구 버전 데이터 형식 지원
+            const oldSaved = localStorage.getItem('ganttBaselinePosition');
+            if (oldSaved !== null) {
+                baselinePosition = parseInt(oldSaved, 10);
+                baselineTaskId = null;
+            }
+        }
+    }
+}
+/**
+ * 기준선 위치를 설정하고 저장합니다.
+ * @param position - 설정할 기준선 위치 (null이면 제거)
+ */
+function setBaselinePosition(position) {
+    baselinePosition = position;
+    saveBaselinePosition();
+    renderGantt();
+}
+/**
+ * 기준선 설정 모드를 토글합니다.
+ * UI 요소들의 상태도 함께 업데이트합니다.
+ */
+function toggleBaselineMode() {
+    isBaselineMode = !isBaselineMode;
+    const button = document.getElementById('baselineToggleButton');
+    const timelineGrid = document.getElementById('timelineGrid');
+    if (button) {
+        if (isBaselineMode) {
+            button.classList.add('baseline-mode-active');
+            button.textContent = '기준선 설정 중...';
+        }
+        else {
+            button.classList.remove('baseline-mode-active');
+            button.textContent = '기준선 설정';
+        }
+    }
+    if (timelineGrid) {
+        if (isBaselineMode) {
+            timelineGrid.classList.add('baseline-mode');
+        }
+        else {
+            timelineGrid.classList.remove('baseline-mode');
+        }
+    }
+}
+/**
+ * 설정된 기준선을 제거합니다.
+ * 사용자 확인 후 제거를 진행합니다.
+ */
+function removeBaseline() {
+    if (baselinePosition !== null || baselineTaskId !== null) {
+        if (confirm('기준선을 제거하시겠습니까?')) {
+            baselineTaskId = null;
+            setBaselinePosition(null);
+        }
+    }
+    else {
+        alert('설정된 기준선이 없습니다.');
+    }
+}
+/**
+ * 접힌 그룹을 고려하여 기준선의 현재 시각적 위치를 계산합니다.
+ * @param allTasks - 모든 작업 배열
+ * @returns 시각적 위치 (null이면 기준선 제거)
+ */
+function calculateBaselineVisualPosition(allTasks) {
+    if (!baselineTaskId && (baselinePosition === null || baselinePosition < 0)) {
+        return null;
+    }
+    // 렌더링과 동일한 방식으로 작업을 계층 구조에 따라 재정렬
+    const reorderedTasks = reorderTasksForHierarchy(allTasks);
+    const tasksMap = new Map(reorderedTasks.map(task => [task.id, task]));
+    // 접힌 그룹을 고려하여 현재 보이는 작업들만 가져오기
+    const visibleTasks = reorderedTasks.filter(task => isTaskEffectivelyVisible(task.id, tasksMap));
+    if (baselineTaskId) {
+        // 기준선 작업의 시각적 위치 찾기
+        const baselineTaskIndex = visibleTasks.findIndex(task => task.id === baselineTaskId);
+        if (baselineTaskIndex !== -1) {
+            return baselineTaskIndex;
+        }
+        // 기준선 작업이 보이지 않으면 (접힘) 가장 가까운 보이는 위치 찾기
+        const baselineTaskInAllTasks = reorderedTasks.find(task => task.id === baselineTaskId);
+        if (baselineTaskInAllTasks) {
+            // 이 작업을 포함하는 부모 그룹 찾기
+            let parentId = baselineTaskInAllTasks.parentId;
+            while (parentId) {
+                const parentTask = tasksMap.get(parentId);
+                if (parentTask && parentTask.isGroup && parentTask.isCollapsed) {
+                    // 접힌 부모 그룹의 시각적 위치 찾기
+                    const parentIndex = visibleTasks.findIndex(task => task.id === parentId);
+                    if (parentIndex !== -1) {
+                        return parentIndex + 1; // 접힌 그룹 다음 위치
+                    }
+                }
+                parentId = parentTask?.parentId || null;
+            }
+        }
+        // 기준선 작업을 찾을 수 없으면 null 반환 (기준선 제거 필요)
+        return null;
+    }
+    else {
+        // 저장된 위치 사용, 단 보이는 작업 범위 내로 제한
+        const storedPosition = baselinePosition || 0;
+        return Math.min(storedPosition, visibleTasks.length);
+    }
+}
+/**
+ * 그룹 접기/펼치기 상태 변경 시 기준선 위치를 업데이트합니다.
+ * @param allTasks - 모든 작업 배열
+ */
+function updateBaselineAfterGroupToggle(allTasks) {
+    if (baselineTaskId || (baselinePosition !== null && baselinePosition >= 0)) {
+        const newPosition = calculateBaselineVisualPosition(allTasks);
+        if (newPosition !== null) {
+            // 저장/렌더링 루프를 트리거하지 않고 기준선 위치 업데이트
+            baselinePosition = newPosition;
+        }
+        else {
+            // 작업에 더 이상 접근할 수 없으면 기준선 제거
+            baselineTaskId = null;
+            baselinePosition = null;
+        }
+    }
+}
+// ====================================
+// YouTube 파싱 관련 함수
+// YouTube Parsing Functions
+// ====================================
+/**
+ * YouTube URL을 파싱하여 비디오 ID 추출
+ * @param url YouTube URL
+ * @returns 비디오 ID 또는 null
+ */
+function parseYouTubeUrl(url) {
+    // YouTube URL 패턴들
+    const patterns = [
+        // https://www.youtube.com/watch?v=VIDEO_ID
+        /(?:https?:\/\/)?(?:www\.)?youtube\.com\/watch\?v=([a-zA-Z0-9_-]{11})/,
+        // https://youtu.be/VIDEO_ID
+        /(?:https?:\/\/)?youtu\.be\/([a-zA-Z0-9_-]{11})/,
+        // https://www.youtube.com/embed/VIDEO_ID
+        /(?:https?:\/\/)?(?:www\.)?youtube\.com\/embed\/([a-zA-Z0-9_-]{11})/,
+        // https://www.youtube.com/v/VIDEO_ID
+        /(?:https?:\/\/)?(?:www\.)?youtube\.com\/v\/([a-zA-Z0-9_-]{11})/,
+        // https://www.youtube.com/shorts/VIDEO_ID
+        /(?:https?:\/\/)?(?:www\.)?youtube\.com\/shorts\/([a-zA-Z0-9_-]{11})/,
+        // https://youtube.com/shorts/VIDEO_ID (www 없는 경우)
+        /(?:https?:\/\/)?youtube\.com\/shorts\/([a-zA-Z0-9_-]{11})/
+    ];
+    for (const pattern of patterns) {
+        const match = url.match(pattern);
+        if (match && match[1]) {
+            return match[1];
+        }
+    }
+    return null;
+}
+/**
+ * 텍스트에서 YouTube 링크를 찾아 임베드로 변환
+ * @param text 원본 텍스트
+ * @returns YouTube 임베드가 포함된 HTML
+ */
+function convertYouTubeLinks(text) {
+    // YouTube URL 찾기 (줄 단위로 처리)
+    const lines = text.split('\n');
+    const processedLines = lines.map(line => {
+        // 전체 줄이 YouTube URL인 경우만 임베드로 변환
+        const trimmedLine = line.trim();
+        const videoId = parseYouTubeUrl(trimmedLine);
+        if (videoId && trimmedLine.match(/^https?:\/\/(www\.)?(youtube\.com|youtu\.be|youtube\.com\/shorts)/)) {
+            // 임베드 HTML 생성
+            return `<div class="youtube-embed-container">
+                <iframe 
+                    src="https://www.youtube.com/embed/${videoId}" 
+                    frameborder="0" 
+                    allowfullscreen
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture">
+                </iframe>
+            </div>`;
+        }
+        return line;
+    });
+    return processedLines.join('\n');
+}
+// ====================================
+// 데이터 검증 및 정리 함수
+// Data Validation and Cleanup Functions
+// ====================================
+/**
+ * 자기 자신을 참조하는 작업을 감지하고 수정합니다.
+ * @param tasks - 검증할 작업 배열
+ * @returns 순환 참조가 제거되고 재정렬된 작업 배열
+ */
+function fixSelfReferencingTasks(tasks) {
+    const selfReferencingTasks = [];
+    const normalTasks = [];
+    let hasCircularReference = false;
+    tasks.forEach(task => {
+        // 자기 자신을 parentId로 참조하는 경우
+        if (task.parentId && task.parentId === task.id) {
+            console.warn(`Task "${task.name}" (ID: ${task.id}) has self-reference. Removing parentId.`);
+            task.parentId = null;
+            hasCircularReference = true;
+            selfReferencingTasks.push(task);
+        }
+        else {
+            normalTasks.push(task);
+        }
+    });
+    if (hasCircularReference) {
+        console.log('Fixed self-referencing tasks and moved them to the top');
+    }
+    // 자기 참조 작업들을 최상단에 배치
+    return [...selfReferencingTasks, ...normalTasks];
+}
+//# sourceMappingURL=utils.js.map

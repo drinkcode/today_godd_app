@@ -2820,3 +2820,9 @@ async function deleteCanvasElement(element: SVGElement): Promise<void> {
         console.error('Canvas 요소 삭제 실패:', error);
     }
 }
+
+// 전역 노출 (다른 모듈에서 접근 가능)
+if (typeof window !== 'undefined') {
+    (window as any).renderCanvas = renderCanvas;
+    (window as any).currentView = currentView;
+}

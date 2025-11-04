@@ -1,10 +1,11 @@
 /// <reference path="types.ts" />
+/// <reference path="syncManager.ts" />
 
 // ============================================================================
 // 📋 데이터 관리 모듈
-// 
+//
 // 이 모듈은 Gantt 차트 애플리케이션의 핵심 데이터 관리 기능을 담당합니다.
-// 
+//
 // 주요 기능:
 // - API 통신 (데이터 로드/저장)
 // - 더미 데이터 생성 (테스트용)
@@ -12,6 +13,7 @@
 // - 기본값 관리
 // - 자동 백업 시스템
 // - 외부 API 제공 (프로그래밍 방식 접근)
+// - 실시간 동기화 (WebSocket 브로드캐스트)
 // ============================================================================
 
 // ============================================================================
@@ -262,6 +264,11 @@ async function saveTasksOrder(): Promise<void> {
         }
         localStorage.setItem(`ganttTimelineStart_${projectId}`, currentTimelineStartDate.toISOString().split('T')[0]);
         localStorage.setItem(`ganttTimelineEnd_${projectId}`, currentTimelineEndDate.toISOString().split('T')[0]);
+
+        // 실시간 동기화: 작업 순서 변경 이벤트 브로드캐스트
+        if (typeof broadcastTaskChange === 'function') {
+            broadcastTaskChange('reordered', tasks);
+        }
 
     } catch (error) {
         console.error("Error saving tasks to API (in catch block):", error);
@@ -829,4 +836,9 @@ if (typeof window !== 'undefined') {
     } else {
         startAutoBackup();
     }
+
+    // 전역 노출 (다른 모듈에서 접근 가능)
+    (window as any).tasks = tasks;
+    (window as any).loadTasksOrder = loadTasksOrder;
+    (window as any).saveTasksOrder = saveTasksOrder;
 }
