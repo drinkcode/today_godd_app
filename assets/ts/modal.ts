@@ -67,6 +67,7 @@ function openEditTaskModal(taskId: string): void {
     const taskDatesGroupElement = document.getElementById('editTaskDatesGroup') as HTMLElement;
     const taskEndGroupElement = document.getElementById('editTaskEndGroup') as HTMLElement;
     const pinToTodayCheckbox = document.getElementById('editPinToToday') as HTMLInputElement;
+    const pinToTopCheckbox = document.getElementById('editPinToTop') as HTMLInputElement;
     
     // 모달 제목 설정
     modalTitle.textContent = task.isGroup ? '그룹 편집' : '작업 편집';
@@ -95,6 +96,11 @@ function openEditTaskModal(taskId: string): void {
     // pinToToday 체크박스 설정
     if (pinToTodayCheckbox) {
         pinToTodayCheckbox.checked = task.pinToToday || false;
+    }
+
+    // pinToTop 체크박스 설정
+    if (pinToTopCheckbox) {
+        pinToTopCheckbox.checked = task.pinToTop || false;
     }
     
     // 색상 변경 이벤트 핸들러
@@ -185,6 +191,8 @@ async function saveTaskChanges(): Promise<void> {
     const taskColor = (document.getElementById('editTaskColor') as HTMLInputElement).value;
     const pinToTodayCheckbox = (document.getElementById('editPinToToday') as HTMLInputElement);
     const pinToToday = pinToTodayCheckbox ? pinToTodayCheckbox.checked : false;
+    const pinToTopCheckbox = (document.getElementById('editPinToTop') as HTMLInputElement);
+    const pinToTop = pinToTopCheckbox ? pinToTopCheckbox.checked : false;
     
     // 전체 화면 모드인 경우 전체 화면 텍스트 영역에서 값 가져오기
     if (isFullscreenMode) {
@@ -231,6 +239,7 @@ async function saveTaskChanges(): Promise<void> {
     taskToUpdate.description = taskDescription;
     taskToUpdate.color = taskColor;
     taskToUpdate.pinToToday = pinToToday;
+    taskToUpdate.pinToTop = pinToTop;
 
     // 작업(그룹이 아닌 경우)의 날짜 업데이트
     if (!taskToUpdate.isGroup) {

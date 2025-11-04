@@ -184,7 +184,7 @@ function reorderTasksForHierarchy(taskArray: Task[]): Task[] {
     }
     
     flatten(roots);
-    
+
     // 누락된 작업이 있으면 추가 (안전장치)
     const addedIds: Set<string> = new Set(flatList.map(task => task.id));
     for (const task of taskArray) {
@@ -192,14 +192,29 @@ function reorderTasksForHierarchy(taskArray: Task[]): Task[] {
             flatList.push(task);
         }
     }
-    
+
     // 중복 제거
     const uniqueIds: Set<string> = new Set();
-    return flatList.filter(task => {
+    const uniqueList = flatList.filter(task => {
         if (uniqueIds.has(task.id)) return false;
         uniqueIds.add(task.id);
         return true;
     });
+
+    // pinToTop이 true인 작업/그룹을 최상단으로 이동
+    const pinnedTasks: Task[] = [];
+    const unpinnedTasks: Task[] = [];
+
+    for (const task of uniqueList) {
+        if (task.pinToTop) {
+            pinnedTasks.push(task);
+        } else {
+            unpinnedTasks.push(task);
+        }
+    }
+
+    // pinToTop 작업들을 최상단에 배치
+    return [...pinnedTasks, ...unpinnedTasks];
 }
 
 // ====================================

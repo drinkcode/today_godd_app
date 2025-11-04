@@ -39,6 +39,9 @@ interface Task {
 
     /** 항상 오늘 날짜로 고정할지 여부 */
     pinToToday?: boolean;
+
+    /** 최상단에 고정할지 여부 */
+    pinToTop?: boolean;
 }
 
 /**

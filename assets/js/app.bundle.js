@@ -113,11 +113,21 @@
       }
     }
     const uniqueIds = /* @__PURE__ */ new Set();
-    return flatList.filter((task) => {
+    const uniqueList = flatList.filter((task) => {
       if (uniqueIds.has(task.id)) return false;
       uniqueIds.add(task.id);
       return true;
     });
+    const pinnedTasks = [];
+    const unpinnedTasks = [];
+    for (const task of uniqueList) {
+      if (task.pinToTop) {
+        pinnedTasks.push(task);
+      } else {
+        unpinnedTasks.push(task);
+      }
+    }
+    return [...pinnedTasks, ...unpinnedTasks];
   }
   function calculateGroupDates(groupId, allTasks) {
     const childTasks = allTasks.filter(
@@ -452,6 +462,12 @@
       }
       if (typeof task.isGroup === "undefined") {
         task.isGroup = false;
+      }
+      if (typeof task.pinToTop === "undefined") {
+        task.pinToTop = false;
+      }
+      if (typeof task.pinToToday === "undefined") {
+        task.pinToToday = false;
       }
       validTasks.push(task);
     }
@@ -1416,6 +1432,7 @@
     const taskDatesGroupElement = document.getElementById("editTaskDatesGroup");
     const taskEndGroupElement = document.getElementById("editTaskEndGroup");
     const pinToTodayCheckbox = document.getElementById("editPinToToday");
+    const pinToTopCheckbox = document.getElementById("editPinToTop");
     modalTitle.textContent = task.isGroup ? "\uADF8\uB8F9 \uD3B8\uC9D1" : "\uC791\uC5C5 \uD3B8\uC9D1";
     taskIdInput.value = task.id;
     taskNameInput.value = task.name;
@@ -1434,6 +1451,9 @@
     colorPreviewElement.style.backgroundColor = taskColorInput.value;
     if (pinToTodayCheckbox) {
       pinToTodayCheckbox.checked = task.pinToToday || false;
+    }
+    if (pinToTopCheckbox) {
+      pinToTopCheckbox.checked = task.pinToTop || false;
     }
     taskColorInput.oninput = function() {
       colorPreviewElement.style.backgroundColor = this.value;
@@ -1486,6 +1506,8 @@
     const taskColor = document.getElementById("editTaskColor").value;
     const pinToTodayCheckbox = document.getElementById("editPinToToday");
     const pinToToday = pinToTodayCheckbox ? pinToTodayCheckbox.checked : false;
+    const pinToTopCheckbox = document.getElementById("editPinToTop");
+    const pinToTop = pinToTopCheckbox ? pinToTopCheckbox.checked : false;
     if (isFullscreenMode) {
       const fullscreenDescription = document.getElementById("fullscreenDescription");
       if (fullscreenDescription) {
@@ -1522,6 +1544,7 @@
     taskToUpdate.description = taskDescription;
     taskToUpdate.color = taskColor;
     taskToUpdate.pinToToday = pinToToday;
+    taskToUpdate.pinToTop = pinToTop;
     if (!taskToUpdate.isGroup) {
       taskToUpdate.start = taskStartDate;
       taskToUpdate.end = taskEndDate;

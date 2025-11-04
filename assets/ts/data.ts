@@ -341,7 +341,13 @@ function validateAndCleanupTasks(tasksArray: Task[]): Task[] {
         if (typeof task.isGroup === 'undefined') {
             task.isGroup = false; // 기본값은 일반 작업
         }
-        
+        if (typeof task.pinToTop === 'undefined') {
+            task.pinToTop = false; // 기본값은 고정하지 않음
+        }
+        if (typeof task.pinToToday === 'undefined') {
+            task.pinToToday = false; // 기본값은 오늘 날짜로 고정하지 않음
+        }
+
         validTasks.push(task);
     }
     
