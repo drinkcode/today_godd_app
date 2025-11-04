@@ -273,25 +273,32 @@ function handleTaskListScroll(): void {
  */
 function renderVisibleTasks(): void {
     const tasksMap: Map<string, Task> = new Map(allTasksReordered.map(task => [task.id, task]));
-    
+
     // 현재 스크롤 위치와 뷰포트 높이 계산
-    const scrollTop: number = timelineScrollable.scrollTop;
-    const scrollHeight: number = timelineScrollable.clientHeight;
-    
+    // 모바일: taskListScrollable을 우선 사용, 데스크톱: timelineScrollable 사용
+    const taskListScroll = taskListScrollable.scrollTop;
+    const timelineScroll = timelineScrollable.scrollTop;
+    const taskListHeight = taskListScrollable.clientHeight;
+    const timelineHeight = timelineScrollable.clientHeight;
+
+    // 둘 중 하나라도 보이는 것을 사용 (모바일 대응)
+    const scrollTop: number = Math.max(taskListScroll, timelineScroll);
+    const scrollHeight: number = Math.max(taskListHeight, timelineHeight);
+
     // 가시적인 작업의 인덱스 범위 계산 (버퍼 포함)
     const startIndex: number = Math.floor(scrollTop / ROW_HEIGHT) - BUFFER_SIZE;
     const endIndex: number = Math.ceil((scrollTop + scrollHeight) / ROW_HEIGHT) + BUFFER_SIZE;
-    
+
     // 인덱스 범위를 유효한 범위로 제한
     visibleTasksStartIndex = Math.max(0, startIndex);
     visibleTasksEndIndex = Math.min(visibleTasksCache.length - 1, endIndex);
-    
+
     // 작업 목록 항목 렌더링
     renderTaskListItems(visibleTasksCache, visibleTasksStartIndex, visibleTasksEndIndex, tasksMap);
-    
+
     // 작업 바 렌더링
     renderTaskBars(visibleTasksCache, visibleTasksStartIndex, visibleTasksEndIndex, tasksMap);
-    
+
     // 이벤트 리스너 재설정 (새로 렌더링된 요소들에 대해)
     // 외부 파일(tasks.ts, dragdrop.ts)에서 정의된 함수들
     addEventListenersToGroupItems();      // 그룹 항목 클릭 이벤트

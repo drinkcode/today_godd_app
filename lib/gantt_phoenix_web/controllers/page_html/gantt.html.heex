@@ -1,3 +1,9 @@
+<!-- Mobile View Toggle Tabs (Hidden on Desktop) -->
+<div class="view-tabs" id="viewTabs">
+    <button class="view-tab active" id="taskListTab">작업 목록</button>
+    <button class="view-tab" id="timelineTab">타임라인</button>
+</div>
+
 <div class="controls-panel" id="ganttControlsPanel">
     <div class="controls-panel-left">
         <label for="startDateInput">시작일:</label>
@@ -16,7 +22,7 @@
 </div>
 
 <div class="gantt-container" id="ganttContainer">
-    <div class="task-list-panel" id="taskListPanel">
+    <div class="task-list-panel active" id="taskListPanel">
         <div class="task-list-header task-list-menu">작업 이름</div>
         <div class="task-list-scrollable" id="taskListScrollable"></div>
     </div>

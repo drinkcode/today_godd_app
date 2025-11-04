@@ -28,6 +28,7 @@ const tsFiles = [
   'ts/projectManager.ts',
   'ts/phoenix_socket.ts',
   'ts/syncManager.ts',
+  'ts/mobileView.ts',
   'ts/main.ts'
 ];
 

@@ -60,6 +60,12 @@ const createProjectManager = () => {
         projectDisplay.style.cssText = 'margin-left: 10px; font-weight: bold;';
         header.appendChild(projectDisplay);
 
+        // 모바일 프로젝트 버튼 연결
+        const mobileProjectBtn = document.getElementById('project-switch-btn-mobile');
+        if (mobileProjectBtn) {
+            mobileProjectBtn.onclick = () => showProjectModal();
+        }
+
         updateProjectDisplay();
     };
 
@@ -68,14 +74,19 @@ const createProjectManager = () => {
      */
     const updateProjectDisplay = (): void => {
         const display = document.getElementById('current-project-display');
-        if (!display) return;
+        const mobileDisplay = document.getElementById('current-project-display-mobile');
 
         const currentProjectId = (window as any).postgresApi.getCurrentProject();
-        if (currentProjectId) {
-            const project = currentProjects.find(p => p.id === currentProjectId);
-            display.textContent = project ? `${project.name}` : '프로젝트 미선택';
-        } else {
-            display.textContent = '프로젝트 미선택';
+        const projectText = currentProjectId
+            ? (currentProjects.find(p => p.id === currentProjectId)?.name || '프로젝트 미선택')
+            : '프로젝트 미선택';
+
+        if (display) {
+            display.textContent = projectText;
+        }
+
+        if (mobileDisplay) {
+            mobileDisplay.textContent = projectText;
         }
     };
     
@@ -390,10 +401,32 @@ const createProjectManager = () => {
             const result = await (window as any).postgresApi.authenticateProject(projectId);
 
             if (result.success) {
-                // 최근 사용한 프로젝트 목록 업데이트
-                let recentProjects = JSON.parse(localStorage.getItem('recentProjects') || '[]');
-                recentProjects = [projectId, ...recentProjects.filter((id: string) => id !== projectId)].slice(0, 5);
-                localStorage.setItem('recentProjects', JSON.stringify(recentProjects));
+                // 프로젝트 정보를 currentProjects에 추가 (없는 경우)
+                const projectName = result.project?.name || currentProjects.find(p => p.id === projectId)?.name || '이름 없음';
+                if (!currentProjects.find(p => p.id === projectId) && result.project) {
+                    currentProjects.push({
+                        id: projectId,
+                        name: projectName,
+                        description: result.project?.description || '',
+                        is_public: result.project?.is_public || false,
+                        created_at: result.project?.created_at || new Date().toISOString()
+                    });
+                }
+
+                // 최근 사용한 프로젝트 목록 업데이트 (이름 포함)
+                let recentProjects = JSON.parse(localStorage.getItem('recentProjectsWithNames') || '[]');
+                const projectInfo = {
+                    id: projectId,
+                    name: projectName,
+                    lastAccessed: new Date().toISOString()
+                };
+                recentProjects = [projectInfo, ...recentProjects.filter((p: any) => p.id !== projectId)].slice(0, 5);
+                localStorage.setItem('recentProjectsWithNames', JSON.stringify(recentProjects));
+
+                // 구버전 호환성을 위한 기존 형식도 유지
+                let oldRecentProjects = JSON.parse(localStorage.getItem('recentProjects') || '[]');
+                oldRecentProjects = [projectId, ...oldRecentProjects.filter((id: string) => id !== projectId)].slice(0, 5);
+                localStorage.setItem('recentProjects', JSON.stringify(oldRecentProjects));
 
                 // 모달 닫기
                 if (modalElement) {

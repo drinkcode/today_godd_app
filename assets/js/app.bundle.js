@@ -798,6 +798,25 @@
       alert(`Error deleting item: ${error.message}`);
     }
   }
+  var lastTapTime = 0;
+  var lastTapTarget = null;
+  var DOUBLE_TAP_DELAY = 300;
+  function addDoubleTapHandler(element, callback) {
+    element.addEventListener("touchend", function(e) {
+      const touchEvent = e;
+      const currentTime = (/* @__PURE__ */ new Date()).getTime();
+      const tapInterval = currentTime - lastTapTime;
+      if (tapInterval < DOUBLE_TAP_DELAY && tapInterval > 0 && lastTapTarget === element) {
+        touchEvent.preventDefault();
+        callback(touchEvent);
+        lastTapTime = 0;
+        lastTapTarget = null;
+      } else {
+        lastTapTime = currentTime;
+        lastTapTarget = element;
+      }
+    });
+  }
   function enableTaskSelection() {
     taskListPanel.querySelectorAll(".task-item:not(.task-group)").forEach((item) => {
       item.addEventListener("click", function(e) {
@@ -813,6 +832,14 @@
           const taskId = this.dataset.taskId || "";
           openEditTaskModal(taskId);
           mouseEvent.stopPropagation();
+        }
+      });
+      addDoubleTapHandler(item, function(e) {
+        const target = e.target;
+        if (!target.classList.contains("task-item-action-btn") && !target.closest(".task-item-action-btn")) {
+          const taskId = item.dataset.taskId || "";
+          openEditTaskModal(taskId);
+          e.stopPropagation();
         }
       });
     });
@@ -833,6 +860,14 @@
           mouseEvent.stopPropagation();
         }
       });
+      addDoubleTapHandler(bar, function(e) {
+        const target = e.target;
+        if (!target.classList.contains("task-bar-resizer")) {
+          const taskId = bar.dataset.taskId || "";
+          openEditTaskModal(taskId);
+          e.stopPropagation();
+        }
+      });
     });
     taskListPanel.querySelectorAll(".task-item.task-group").forEach((groupItem) => {
       groupItem.addEventListener("dblclick", function(e) {
@@ -841,6 +876,14 @@
           const taskId = this.dataset.taskId || "";
           openEditTaskModal(taskId);
           mouseEvent.stopPropagation();
+        }
+      });
+      addDoubleTapHandler(groupItem, function(e) {
+        const target = e.target;
+        if (!target.classList.contains("group-toggle") && !target.closest(".group-toggle") && !target.classList.contains("task-item-action-btn") && !target.closest(".task-item-action-btn")) {
+          const taskId = groupItem.dataset.taskId || "";
+          openEditTaskModal(taskId);
+          e.stopPropagation();
         }
       });
     });
@@ -1870,8 +1913,12 @@
   }
   function renderVisibleTasks() {
     const tasksMap = new Map(allTasksReordered.map((task) => [task.id, task]));
-    const scrollTop = timelineScrollable.scrollTop;
-    const scrollHeight = timelineScrollable.clientHeight;
+    const taskListScroll = taskListScrollable.scrollTop;
+    const timelineScroll = timelineScrollable.scrollTop;
+    const taskListHeight = taskListScrollable.clientHeight;
+    const timelineHeight = timelineScrollable.clientHeight;
+    const scrollTop = Math.max(taskListScroll, timelineScroll);
+    const scrollHeight = Math.max(taskListHeight, timelineHeight);
     const startIndex = Math.floor(scrollTop / ROW_HEIGHT) - BUFFER_SIZE;
     const endIndex = Math.ceil((scrollTop + scrollHeight) / ROW_HEIGHT) + BUFFER_SIZE;
     visibleTasksStartIndex = Math.max(0, startIndex);
@@ -2660,6 +2707,25 @@
         }
       };
     }
+    const deleteSelectedButton = document.getElementById("deleteSelectedButton");
+    if (deleteSelectedButton) {
+      deleteSelectedButton.onclick = async () => {
+        if (!selectedTaskId) {
+          alert("\uC0AD\uC81C\uD560 \uC791\uC5C5 \uB610\uB294 \uADF8\uB8F9\uC744 \uBA3C\uC800 \uC120\uD0DD\uD574\uC8FC\uC138\uC694.");
+          return;
+        }
+        const taskToDelete = tasks.find((t) => t.id === selectedTaskId);
+        if (!taskToDelete) {
+          alert("\uC120\uD0DD\uD55C \uD56D\uBAA9\uC744 \uCC3E\uC744 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4.");
+          return;
+        }
+        const itemType = taskToDelete.type === "group" ? "\uADF8\uB8F9" : "\uC791\uC5C5";
+        const confirmMessage = `"${taskToDelete.name}" ${itemType}\uC744(\uB97C) \uC0AD\uC81C\uD558\uC2DC\uACA0\uC2B5\uB2C8\uAE4C?${taskToDelete.type === "group" ? "\n(\uD558\uC704 \uD56D\uBAA9\uB3C4 \uBAA8\uB450 \uC0AD\uC81C\uB429\uB2C8\uB2E4)" : ""}`;
+        if (confirm(confirmMessage)) {
+          await deleteSelectedTask();
+        }
+      };
+    }
     const setDefaultValuesButton = document.getElementById("setDefaultValuesButton");
     if (setDefaultValuesButton) {
       setDefaultValuesButton.addEventListener("click", () => {
@@ -2958,17 +3024,22 @@
       projectDisplay.id = "current-project-display";
       projectDisplay.style.cssText = "margin-left: 10px; font-weight: bold;";
       header.appendChild(projectDisplay);
+      const mobileProjectBtn = document.getElementById("project-switch-btn-mobile");
+      if (mobileProjectBtn) {
+        mobileProjectBtn.onclick = () => showProjectModal();
+      }
       updateProjectDisplay();
     };
     const updateProjectDisplay = () => {
       const display = document.getElementById("current-project-display");
-      if (!display) return;
+      const mobileDisplay = document.getElementById("current-project-display-mobile");
       const currentProjectId = window.postgresApi.getCurrentProject();
-      if (currentProjectId) {
-        const project = currentProjects.find((p) => p.id === currentProjectId);
-        display.textContent = project ? `${project.name}` : "\uD504\uB85C\uC81D\uD2B8 \uBBF8\uC120\uD0DD";
-      } else {
-        display.textContent = "\uD504\uB85C\uC81D\uD2B8 \uBBF8\uC120\uD0DD";
+      const projectText = currentProjectId ? currentProjects.find((p) => p.id === currentProjectId)?.name || "\uD504\uB85C\uC81D\uD2B8 \uBBF8\uC120\uD0DD" : "\uD504\uB85C\uC81D\uD2B8 \uBBF8\uC120\uD0DD";
+      if (display) {
+        display.textContent = projectText;
+      }
+      if (mobileDisplay) {
+        mobileDisplay.textContent = projectText;
       }
     };
     const showProjectModal = async () => {
@@ -3220,9 +3291,27 @@
       try {
         const result = await window.postgresApi.authenticateProject(projectId);
         if (result.success) {
-          let recentProjects = JSON.parse(localStorage.getItem("recentProjects") || "[]");
-          recentProjects = [projectId, ...recentProjects.filter((id) => id !== projectId)].slice(0, 5);
-          localStorage.setItem("recentProjects", JSON.stringify(recentProjects));
+          const projectName = result.project?.name || currentProjects.find((p) => p.id === projectId)?.name || "\uC774\uB984 \uC5C6\uC74C";
+          if (!currentProjects.find((p) => p.id === projectId) && result.project) {
+            currentProjects.push({
+              id: projectId,
+              name: projectName,
+              description: result.project?.description || "",
+              is_public: result.project?.is_public || false,
+              created_at: result.project?.created_at || (/* @__PURE__ */ new Date()).toISOString()
+            });
+          }
+          let recentProjects = JSON.parse(localStorage.getItem("recentProjectsWithNames") || "[]");
+          const projectInfo = {
+            id: projectId,
+            name: projectName,
+            lastAccessed: (/* @__PURE__ */ new Date()).toISOString()
+          };
+          recentProjects = [projectInfo, ...recentProjects.filter((p) => p.id !== projectId)].slice(0, 5);
+          localStorage.setItem("recentProjectsWithNames", JSON.stringify(recentProjects));
+          let oldRecentProjects = JSON.parse(localStorage.getItem("recentProjects") || "[]");
+          oldRecentProjects = [projectId, ...oldRecentProjects.filter((id) => id !== projectId)].slice(0, 5);
+          localStorage.setItem("recentProjects", JSON.stringify(oldRecentProjects));
           if (modalElement) {
             modalElement.remove();
             modalElement = null;
@@ -3932,6 +4021,35 @@ URL\uC744 \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBCF5\uC0AC\uD558\uC2DC\uACA0\uC2B5\uB
   window.initRealtimeSync = initRealtimeSync;
   window.broadcastTaskChange = broadcastTaskChange;
   window.handleTaskDeletion = handleTaskDeletion;
+  function initMobileViewToggle() {
+    const taskListTab = document.getElementById("taskListTab");
+    const timelineTab = document.getElementById("timelineTab");
+    const taskListPanel2 = document.getElementById("taskListPanel");
+    const timelinePanel = document.getElementById("timelinePanel");
+    if (!taskListTab || !timelineTab || !taskListPanel2 || !timelinePanel) {
+      console.warn("[MobileView] \uD544\uC218 \uC694\uC18C\uB97C \uCC3E\uC744 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4");
+      return;
+    }
+    taskListTab.addEventListener("click", () => {
+      taskListTab.classList.add("active");
+      timelineTab.classList.remove("active");
+      taskListPanel2.classList.add("active");
+      timelinePanel.classList.remove("active");
+      console.log("[MobileView] \uC791\uC5C5 \uBAA9\uB85D \uBDF0 \uD65C\uC131\uD654");
+    });
+    timelineTab.addEventListener("click", () => {
+      timelineTab.classList.add("active");
+      taskListTab.classList.remove("active");
+      timelinePanel.classList.add("active");
+      taskListPanel2.classList.remove("active");
+      console.log("[MobileView] \uD0C0\uC784\uB77C\uC778 \uBDF0 \uD65C\uC131\uD654");
+    });
+    console.log("[MobileView] \uBAA8\uBC14\uC77C \uBDF0 \uC804\uD658 \uCD08\uAE30\uD654 \uC644\uB8CC");
+  }
+  document.addEventListener("DOMContentLoaded", () => {
+    initMobileViewToggle();
+  });
+  window.initMobileViewToggle = initMobileViewToggle;
   async function initializeApp() {
     setDefaultTaskProperties();
     await loadTasksOrder();

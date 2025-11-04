@@ -27,6 +27,30 @@ document.addEventListener('DOMContentLoaded', function() {
         };
     }
 
+    // 선택 항목 삭제 버튼 설정
+    const deleteSelectedButton = document.getElementById('deleteSelectedButton') as HTMLButtonElement;
+    if (deleteSelectedButton) {
+        deleteSelectedButton.onclick = async () => {
+            if (!selectedTaskId) {
+                alert('삭제할 작업 또는 그룹을 먼저 선택해주세요.');
+                return;
+            }
+
+            const taskToDelete = tasks.find(t => t.id === selectedTaskId);
+            if (!taskToDelete) {
+                alert('선택한 항목을 찾을 수 없습니다.');
+                return;
+            }
+
+            const itemType = taskToDelete.type === 'group' ? '그룹' : '작업';
+            const confirmMessage = `"${taskToDelete.name}" ${itemType}을(를) 삭제하시겠습니까?${taskToDelete.type === 'group' ? '\n(하위 항목도 모두 삭제됩니다)' : ''}`;
+
+            if (confirm(confirmMessage)) {
+                await deleteSelectedTask();
+            }
+        };
+    }
+
     // 기본값 설정 버튼 설정
     const setDefaultValuesButton = document.getElementById('setDefaultValuesButton') as HTMLButtonElement;
     if (setDefaultValuesButton) {

@@ -226,9 +226,45 @@ async function deleteTaskAndChildren(taskId: string): Promise<void> {
  * ======================================================================== */
 
 /**
+ * 모바일 더블탭 감지를 위한 변수들
+ */
+let lastTapTime: number = 0;
+let lastTapTarget: Element | null = null;
+const DOUBLE_TAP_DELAY: number = 300; // 더블탭 인식 시간 (밀리초)
+
+/**
+ * 모바일 더블탭 이벤트 핸들러
+ * @param {Element} element - 더블탭을 감지할 요소
+ * @param {Function} callback - 더블탭 시 실행할 콜백 함수
+ */
+function addDoubleTapHandler(element: Element, callback: (e: TouchEvent) => void): void {
+    element.addEventListener('touchend', function(e: Event) {
+        const touchEvent = e as TouchEvent;
+        const currentTime = new Date().getTime();
+        const tapInterval = currentTime - lastTapTime;
+
+        // 동일한 요소를 짧은 시간 내에 두 번 터치한 경우
+        if (tapInterval < DOUBLE_TAP_DELAY && tapInterval > 0 && lastTapTarget === element) {
+            // 더블탭으로 인식
+            touchEvent.preventDefault(); // 기본 동작 방지 (확대 등)
+            callback(touchEvent);
+
+            // 초기화
+            lastTapTime = 0;
+            lastTapTarget = null;
+        } else {
+            // 첫 번째 탭 기록
+            lastTapTime = currentTime;
+            lastTapTarget = element;
+        }
+    });
+}
+
+/**
  * 작업 선택 기능을 활성화하고 관련 이벤트 핸들러를 설정합니다.
  * @description 작업 목록과 타임라인의 작업 항목에 클릭, 더블클릭 이벤트를 설정하고,
  *              베이스라인 모드에서의 클릭 처리를 추가합니다.
+ *              모바일에서는 더블탭으로 편집 모달을 열 수 있습니다.
  */
 function enableTaskSelection(): void {
     // 일반 작업 항목에 대한 이벤트 핸들러 설정
@@ -237,25 +273,38 @@ function enableTaskSelection(): void {
         item.addEventListener('click', function(this: Element, e: Event) {
             const mouseEvent = e as MouseEvent;
             // 액션 버튼 클릭이 아닌 경우에만 작업 선택
-            if (!mouseEvent.target || 
-                !(mouseEvent.target as HTMLElement).classList.contains('task-item-action-btn') && 
+            if (!mouseEvent.target ||
+                !(mouseEvent.target as HTMLElement).classList.contains('task-item-action-btn') &&
                 !(mouseEvent.target as HTMLElement).closest('.task-item-action-btn')) {
                 const taskId: string = (this as HTMLElement).dataset.taskId || '';
                 selectTask(taskId);
             }
         });
-        
-        // 더블클릭 이벤트: 작업 편집 모달 열기
+
+        // 더블클릭 이벤트: 작업 편집 모달 열기 (데스크톱)
         item.addEventListener('dblclick', function(this: Element, e: Event) {
             const mouseEvent = e as MouseEvent;
-            
+
             // 액션 버튼이 아닌 영역을 더블클릭한 경우에만 편집 모달 열기
-            if (!mouseEvent.target || 
+            if (!mouseEvent.target ||
                 (!(mouseEvent.target as HTMLElement).classList.contains('task-item-action-btn') &&
                 !(mouseEvent.target as HTMLElement).closest('.task-item-action-btn'))) {
                 const taskId: string = (this as HTMLElement).dataset.taskId || '';
                 openEditTaskModal(taskId);
                 mouseEvent.stopPropagation();
+            }
+        });
+
+        // 더블탭 이벤트: 작업 편집 모달 열기 (모바일)
+        addDoubleTapHandler(item, function(e: TouchEvent) {
+            const target = e.target as HTMLElement;
+
+            // 액션 버튼이 아닌 영역을 더블탭한 경우에만 편집 모달 열기
+            if (!target.classList.contains('task-item-action-btn') &&
+                !target.closest('.task-item-action-btn')) {
+                const taskId: string = (item as HTMLElement).dataset.taskId || '';
+                openEditTaskModal(taskId);
+                e.stopPropagation();
             }
         });
     });
@@ -272,11 +321,11 @@ function enableTaskSelection(): void {
                 mouseEvent.stopPropagation();
             }
         });
-        
-        // 더블클릭 이벤트: 작업 편집 모달 열기
+
+        // 더블클릭 이벤트: 작업 편집 모달 열기 (데스크톱)
         bar.addEventListener('dblclick', function(this: Element, e: Event) {
             const mouseEvent = e as MouseEvent;
-            
+
             // 리사이저가 아닌 영역을 더블클릭한 경우에만 편집 모달 열기
             if (!mouseEvent.target || !(mouseEvent.target as HTMLElement).classList.contains('task-bar-resizer')) {
                 const taskId: string = (this as HTMLElement).dataset.taskId || '';
@@ -284,13 +333,26 @@ function enableTaskSelection(): void {
                 mouseEvent.stopPropagation();
             }
         });
+
+        // 더블탭 이벤트: 작업 편집 모달 열기 (모바일)
+        addDoubleTapHandler(bar, function(e: TouchEvent) {
+            const target = e.target as HTMLElement;
+
+            // 리사이저가 아닌 영역을 더블탭한 경우에만 편집 모달 열기
+            if (!target.classList.contains('task-bar-resizer')) {
+                const taskId: string = (bar as HTMLElement).dataset.taskId || '';
+                openEditTaskModal(taskId);
+                e.stopPropagation();
+            }
+        });
     });
     
     // 그룹 항목에 대한 더블클릭 이벤트 핸들러 설정
     (taskListPanel as HTMLElement).querySelectorAll('.task-item.task-group').forEach(groupItem => {
+        // 더블클릭 이벤트: 그룹 편집 모달 열기 (데스크톱)
         groupItem.addEventListener('dblclick', function(this: Element, e: Event) {
             const mouseEvent = e as MouseEvent;
-            
+
             // 토글 버튼이나 액션 버튼이 아닌 영역을 더블클릭한 경우에만 편집 모달 열기
             if (!mouseEvent.target ||
                 (!(mouseEvent.target as HTMLElement).classList.contains('group-toggle') &&
@@ -300,6 +362,21 @@ function enableTaskSelection(): void {
                 const taskId: string = (this as HTMLElement).dataset.taskId || '';
                 openEditTaskModal(taskId);
                 mouseEvent.stopPropagation();
+            }
+        });
+
+        // 더블탭 이벤트: 그룹 편집 모달 열기 (모바일)
+        addDoubleTapHandler(groupItem, function(e: TouchEvent) {
+            const target = e.target as HTMLElement;
+
+            // 토글 버튼이나 액션 버튼이 아닌 영역을 더블탭한 경우에만 편집 모달 열기
+            if (!target.classList.contains('group-toggle') &&
+                !target.closest('.group-toggle') &&
+                !target.classList.contains('task-item-action-btn') &&
+                !target.closest('.task-item-action-btn')) {
+                const taskId: string = (groupItem as HTMLElement).dataset.taskId || '';
+                openEditTaskModal(taskId);
+                e.stopPropagation();
             }
         });
     });
