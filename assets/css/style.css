@@ -1468,6 +1468,34 @@ body {
     box-shadow: 0 0 0 2px rgba(67, 97, 238, 0.1);
 }
 
+/* Checkbox label styling */
+.checkbox-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    margin-bottom: 4px;
+}
+
+.checkbox-label input[type="checkbox"] {
+    width: auto;
+    margin: 0;
+    cursor: pointer;
+}
+
+.checkbox-label span {
+    font-weight: 500;
+    color: #555;
+}
+
+.help-text {
+    display: block;
+    font-size: 12px;
+    color: #888;
+    margin-top: -10px;
+    margin-bottom: 8px;
+}
+
 .color-preview {
     display: inline-block;
     width: 24px;

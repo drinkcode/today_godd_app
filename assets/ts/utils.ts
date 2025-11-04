@@ -337,9 +337,17 @@ function calculateGroupDates(groupId: string, allTasks: Task[]): { start: string
     );
     
     if (childTasks.length === 0) {
-        // 하위 작업이 없으면 기본값 사용
+        // 하위 작업이 없으면 그룹의 기존 날짜 유지 (없으면 undefined 반환)
+        const group = allTasks.find(task => task.id === groupId);
+        if (group && group.start && group.end) {
+            return {
+                start: group.start,
+                end: group.end
+            };
+        }
+
+        // 기존 날짜가 없으면 기본값 사용
         const defaultValues = getDefaultValues();
-        
         let startDate: Date;
         if (defaultValues.useCurrentDateAsDefault) {
             startDate = new Date();
@@ -348,7 +356,7 @@ function calculateGroupDates(groupId: string, allTasks: Task[]): { start: string
         } else {
             startDate = new Date();
         }
-        
+
         const endDate = addDaysToDate(startDate, (defaultValues.taskDuration || 1) - 1);
         return {
             start: formatDate(startDate),

@@ -36,6 +36,9 @@ interface Task {
     
     /** 작업 설명 (마크다운 지원) */
     description?: string;
+
+    /** 항상 오늘 날짜로 고정할지 여부 */
+    pinToToday?: boolean;
 }
 
 /**

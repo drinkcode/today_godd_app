@@ -77,9 +77,21 @@ function renderGantt(): void {
     renderGanttCallCount++;
 
     try {
+        // pinToToday가 활성화된 작업/그룹의 날짜를 오늘로 업데이트
+        const today = formatDate(new Date());
+        tasks.forEach(task => {
+            if (task.pinToToday) {
+                const defaultValues = getDefaultValues();
+                const duration = defaultValues.taskDuration || 1;
+                const endDate = addDaysToDate(new Date(), duration - 1);
+                task.start = today;
+                task.end = formatDate(endDate);
+            }
+        });
+
         // 렌더링 전에 모든 그룹의 날짜를 업데이트
         updateAllGroupDates(tasks);
-        
+
         // 작업을 계층 구조에 따라 재정렬
         allTasksReordered = reorderTasksForHierarchy(tasks); 
         const tasksMap: Map<string, Task> = new Map(allTasksReordered.map(task => [task.id, task]));

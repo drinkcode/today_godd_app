@@ -124,6 +124,13 @@
       (task) => task.parentId === groupId && !task.isGroup && task.start && task.end
     );
     if (childTasks.length === 0) {
+      const group = allTasks.find((task) => task.id === groupId);
+      if (group && group.start && group.end) {
+        return {
+          start: group.start,
+          end: group.end
+        };
+      }
       const defaultValues = getDefaultValues();
       let startDate;
       if (defaultValues.useCurrentDateAsDefault) {
@@ -1408,6 +1415,7 @@
     const colorPreviewElement = document.getElementById("colorPreview");
     const taskDatesGroupElement = document.getElementById("editTaskDatesGroup");
     const taskEndGroupElement = document.getElementById("editTaskEndGroup");
+    const pinToTodayCheckbox = document.getElementById("editPinToToday");
     modalTitle.textContent = task.isGroup ? "\uADF8\uB8F9 \uD3B8\uC9D1" : "\uC791\uC5C5 \uD3B8\uC9D1";
     taskIdInput.value = task.id;
     taskNameInput.value = task.name;
@@ -1424,6 +1432,9 @@
     const defaultColors = getDefaultValues();
     taskColorInput.value = task.color || (task.isGroup ? defaultColors.groupColor : defaultColors.taskColor);
     colorPreviewElement.style.backgroundColor = taskColorInput.value;
+    if (pinToTodayCheckbox) {
+      pinToTodayCheckbox.checked = task.pinToToday || false;
+    }
     taskColorInput.oninput = function() {
       colorPreviewElement.style.backgroundColor = this.value;
     };
@@ -1473,6 +1484,8 @@
     const taskEndDate = document.getElementById("editTaskEnd").value;
     const taskDescription = document.getElementById("editTaskDescription").value;
     const taskColor = document.getElementById("editTaskColor").value;
+    const pinToTodayCheckbox = document.getElementById("editPinToToday");
+    const pinToToday = pinToTodayCheckbox ? pinToTodayCheckbox.checked : false;
     if (isFullscreenMode) {
       const fullscreenDescription = document.getElementById("fullscreenDescription");
       if (fullscreenDescription) {
@@ -1508,6 +1521,7 @@
     taskToUpdate.name = taskName;
     taskToUpdate.description = taskDescription;
     taskToUpdate.color = taskColor;
+    taskToUpdate.pinToToday = pinToToday;
     if (!taskToUpdate.isGroup) {
       taskToUpdate.start = taskStartDate;
       taskToUpdate.end = taskEndDate;
@@ -1805,6 +1819,16 @@
     isRenderingGantt = true;
     renderGanttCallCount++;
     try {
+      const today = formatDate(/* @__PURE__ */ new Date());
+      tasks.forEach((task) => {
+        if (task.pinToToday) {
+          const defaultValues = getDefaultValues();
+          const duration = defaultValues.taskDuration || 1;
+          const endDate = addDaysToDate(/* @__PURE__ */ new Date(), duration - 1);
+          task.start = today;
+          task.end = formatDate(endDate);
+        }
+      });
       updateAllGroupDates(tasks);
       allTasksReordered = reorderTasksForHierarchy(tasks);
       const tasksMap = new Map(allTasksReordered.map((task) => [task.id, task]));

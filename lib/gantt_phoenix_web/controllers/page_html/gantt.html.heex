@@ -1,3 +1,11 @@
+<!-- Project Info Panel (Mobile Only, above tabs) -->
+<div class="project-info-panel" id="projectInfoPanel">
+    <div class="project-info-content">
+        <span id="current-project-display-mobile">프로젝트 미선택</span>
+    </div>
+    <button class="btn btn-secondary" id="project-switch-btn-mobile">🗂️ 프로젝트</button>
+</div>
+
 <!-- Mobile View Toggle Tabs (Hidden on Desktop) -->
 <div class="view-tabs" id="viewTabs">
     <button class="view-tab active" id="taskListTab">작업 목록</button>
@@ -15,6 +23,7 @@
         <button id="toggleTaskNameBtn">작업명 위치 변경</button>
         <button id="addRootTaskButton" style="margin-left: 10px;">최상위 작업 추가</button>
         <button id="addRootGroupButton">최상위 그룹 추가</button>
+        <button id="deleteSelectedButton">선택 항목 삭제</button>
         <button id="setDefaultValuesButton">초기값 설정</button>
         <button id="baselineToggleButton" style="margin-left: 10px;">기준선 설정</button>
         <button id="baselineRemoveButton">기준선 제거</button>
@@ -86,6 +95,13 @@
             <div class="form-group" id="editTaskEndGroup">
                 <label for="editTaskEnd">종료일</label>
                 <input type="date" id="editTaskEnd">
+            </div>
+            <div class="form-group">
+                <label class="checkbox-label">
+                    <input type="checkbox" id="editPinToToday">
+                    <span>항상 오늘 날짜로 고정</span>
+                </label>
+                <small class="help-text">활성화하면 이 작업/그룹의 날짜가 항상 오늘로 자동 업데이트됩니다</small>
             </div>
             <div class="form-group">
                 <label for="editTaskDescription">내용</label>
