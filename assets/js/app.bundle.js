@@ -1406,8 +1406,19 @@
       // 단일 \n으로 줄바꿈 활성화
       gfm: true,
       // GitHub Flavored Markdown 활성화
-      sanitize: false
+      sanitize: false,
       // HTML 태그 허용 (YouTube 임베드를 위해)
+      highlight: function(code, lang) {
+        const hljs = window.hljs;
+        if (hljs && lang && hljs.getLanguage(lang)) {
+          try {
+            return hljs.highlight(code, { language: lang }).value;
+          } catch (err) {
+            console.error("Highlight.js error:", err);
+          }
+        }
+        return code;
+      }
     });
   }
   function openEditTaskModal(taskId) {
@@ -1594,8 +1605,19 @@
         // 단일 \n으로 줄바꿈 활성화
         gfm: true,
         // GitHub Flavored Markdown 활성화
-        sanitize: false
+        sanitize: false,
         // HTML 태그 허용 (YouTube 임베드를 위해)
+        highlight: function(code, lang) {
+          const hljs = window.hljs;
+          if (hljs && lang && hljs.getLanguage(lang)) {
+            try {
+              return hljs.highlight(code, { language: lang }).value;
+            } catch (err) {
+              console.error("Highlight.js error:", err);
+            }
+          }
+          return code;
+        }
       });
     }
     isMarkdownMode = false;
@@ -1605,8 +1627,22 @@
       isMarkdownMode = !isMarkdownMode;
       if (isMarkdownMode) {
         let contentWithYouTube = convertYouTubeLinks(textarea.value || "");
+        contentWithYouTube = contentWithYouTube.replace(/\n\n(\n+)/g, function(match) {
+          const extraNewlines = match.length - 2;
+          let result = "\n\n";
+          for (let i = 0; i < extraNewlines; i++) {
+            result += "&nbsp;\n\n";
+          }
+          return result;
+        });
         let markdownHtml = window.marked.parse(contentWithYouTube);
         preview.innerHTML = markdownHtml;
+        const hljs = window.hljs;
+        if (hljs) {
+          preview.querySelectorAll("pre code").forEach((block) => {
+            hljs.highlightElement(block);
+          });
+        }
         textarea.style.display = "none";
         preview.style.display = "block";
         toggleBtn.title = "\uD3B8\uC9D1 \uBAA8\uB4DC (Ctrl+E)";
@@ -1672,8 +1708,22 @@
         const originalPreview = document.getElementById("editTaskDescriptionPreview");
         if (isMarkdownMode && originalPreview) {
           let contentWithYouTube = convertYouTubeLinks(textarea.value || "");
+          contentWithYouTube = contentWithYouTube.replace(/\n\n(\n+)/g, function(match) {
+            const extraNewlines = match.length - 2;
+            let result = "\n\n";
+            for (let i = 0; i < extraNewlines; i++) {
+              result += "&nbsp;\n\n";
+            }
+            return result;
+          });
           let markdownHtml = window.marked.parse(contentWithYouTube);
           originalPreview.innerHTML = markdownHtml;
+          const hljs = window.hljs;
+          if (hljs) {
+            originalPreview.querySelectorAll("pre code").forEach((block) => {
+              hljs.highlightElement(block);
+            });
+          }
           const computedStyle = window.getComputedStyle(textarea);
           originalPreview.style.height = computedStyle.height;
           originalPreview.style.minHeight = computedStyle.minHeight;

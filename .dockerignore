@@ -1,0 +1,58 @@
+# Dependencies
+deps/
+_build/
+assets/node_modules/
+assets/js/app.bundle.js
+assets/js/app.bundle.js.map
+assets/ts/_bundle_entry.ts
+
+# Static artifacts
+priv/static/assets/
+priv/static/cache_manifest.json
+
+# Development and test files
+.elixir_ls/
+test/
+*.md
+README.md
+.formatter.exs
+
+# Git
+.git/
+.gitignore
+
+# Environment files
+.env
+.env.*
+
+# Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Log files
+*.log
+npm-debug.log*
+
+# Temporary files
+tmp/
+temp/
+
+# Phoenix specific
+/db
+/log
+erl_crash.dump
+
+# Build artifacts
+*.beam
+/bin/
+/obj/
+
+# Docker files (to prevent recursive copying during build)
+Dockerfile
+docker-compose.yml
+docker-compose.yaml
+.dockerignore

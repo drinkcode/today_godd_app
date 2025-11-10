@@ -28,6 +28,18 @@ if (typeof (window as any).marked !== 'undefined') {
         breaks: true,  // 단일 \n으로 줄바꿈 활성화
         gfm: true,     // GitHub Flavored Markdown 활성화
         sanitize: false, // HTML 태그 허용 (YouTube 임베드를 위해)
+        highlight: function(code: string, lang: string) {
+            // Highlight.js를 사용하여 코드 하이라이팅
+            const hljs = (window as any).hljs;
+            if (hljs && lang && hljs.getLanguage(lang)) {
+                try {
+                    return hljs.highlight(code, { language: lang }).value;
+                } catch (err) {
+                    console.error('Highlight.js error:', err);
+                }
+            }
+            return code; // 기본값으로 원본 코드 반환
+        }
     });
 }
 
@@ -348,6 +360,18 @@ function initMarkdownToggle(textarea: HTMLTextAreaElement, preview: HTMLElement,
             breaks: true,  // 단일 \n으로 줄바꿈 활성화
             gfm: true,     // GitHub Flavored Markdown 활성화
             sanitize: false, // HTML 태그 허용 (YouTube 임베드를 위해)
+            highlight: function(code: string, lang: string) {
+                // Highlight.js를 사용하여 코드 하이라이팅
+                const hljs = (window as any).hljs;
+                if (hljs && lang && hljs.getLanguage(lang)) {
+                    try {
+                        return hljs.highlight(code, { language: lang }).value;
+                    } catch (err) {
+                        console.error('Highlight.js error:', err);
+                    }
+                }
+                return code; // 기본값으로 원본 코드 반환
+            }
         });
     }
     
@@ -364,9 +388,31 @@ function initMarkdownToggle(textarea: HTMLTextAreaElement, preview: HTMLElement,
             // 마크다운 미리보기 모드로 전환
             // YouTube 링크를 먼저 변환 (marked 파싱 전)
             let contentWithYouTube = convertYouTubeLinks(textarea.value || '');
+
+            // 연속된 빈 줄 처리: \n\n\n 이상을 감지하여 빈 paragraph가 생성되도록 &nbsp; 삽입
+            // 예: \n\n\n → \n\n&nbsp;\n\n
+            contentWithYouTube = contentWithYouTube.replace(/\n\n(\n+)/g, function(match) {
+                // 추가 줄바꿈마다 빈 paragraph를 생성하기 위해 &nbsp; 추가
+                const extraNewlines = match.length - 2; // \n\n 를 제외한 나머지
+                let result = '\n\n';
+                for (let i = 0; i < extraNewlines; i++) {
+                    result += '&nbsp;\n\n';
+                }
+                return result;
+            });
+
             // 그 다음 마크다운 파싱
             let markdownHtml = (window as any).marked.parse(contentWithYouTube);
             preview.innerHTML = markdownHtml;
+
+            // 코드 블록에 대한 추가 하이라이팅 적용 (보험성 처리)
+            const hljs = (window as any).hljs;
+            if (hljs) {
+                preview.querySelectorAll('pre code').forEach((block) => {
+                    hljs.highlightElement(block);
+                });
+            }
+
             textarea.style.display = 'none';
             preview.style.display = 'block';
             toggleBtn.title = '편집 모드 (Ctrl+E)';
@@ -478,9 +524,29 @@ function initFullscreenToggle(textarea: HTMLTextAreaElement, toggleBtn: HTMLButt
             if (isMarkdownMode && originalPreview) {
                 // YouTube 링크를 먼저 변환 (marked 파싱 전)
                 let contentWithYouTube = convertYouTubeLinks(textarea.value || '');
+
+                // 연속된 빈 줄 처리
+                contentWithYouTube = contentWithYouTube.replace(/\n\n(\n+)/g, function(match) {
+                    const extraNewlines = match.length - 2;
+                    let result = '\n\n';
+                    for (let i = 0; i < extraNewlines; i++) {
+                        result += '&nbsp;\n\n';
+                    }
+                    return result;
+                });
+
                 // 그 다음 마크다운 파싱
                 let markdownHtml = (window as any).marked.parse(contentWithYouTube);
                 originalPreview.innerHTML = markdownHtml;
+
+                // 코드 블록에 대한 추가 하이라이팅 적용
+                const hljs = (window as any).hljs;
+                if (hljs) {
+                    originalPreview.querySelectorAll('pre code').forEach((block) => {
+                        hljs.highlightElement(block);
+                    });
+                }
+
                 // 텍스트 영역의 크기를 미리보기에 복사
                 const computedStyle = window.getComputedStyle(textarea);
                 originalPreview.style.height = computedStyle.height;

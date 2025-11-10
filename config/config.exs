@@ -24,7 +24,7 @@ config :gantt_phoenix, GanttPhoenixWeb.Endpoint,
 
 # Configure esbuild (the version is required)
 config :esbuild,
-  version: "0.17.11",
+  version: "0.25.0",
   default: [
     args:
       ~w(js/app.bundle.js --outfile=../priv/static/assets/js/app.bundle.js --allow-overwrite),
