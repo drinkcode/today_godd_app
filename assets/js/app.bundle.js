@@ -4598,7 +4598,47 @@ URL\uC744 \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBCF5\uC0AC\uD558\uC2DC\uACA0\uC2B5\uB
         console.error("[Main] Failed to initialize realtime sync:", error);
       });
     }
+    registerServiceWorker();
     renderGantt();
+  }
+  function registerServiceWorker() {
+    if (!("serviceWorker" in navigator)) {
+      console.log("[PWA] Service Worker is not supported in this browser");
+      return;
+    }
+    const isProduction = window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1";
+    if (!isProduction) {
+      console.log("[PWA] Service Worker registration skipped in development mode");
+      return;
+    }
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("/sw.js").then((registration) => {
+        console.log("[PWA] Service Worker registered successfully:", registration.scope);
+        registration.addEventListener("updatefound", () => {
+          const newWorker = registration.installing;
+          if (!newWorker) return;
+          newWorker.addEventListener("statechange", () => {
+            if (newWorker.state === "installed" && navigator.serviceWorker.controller) {
+              console.log("[PWA] New version available! Please refresh the page.");
+              if (confirm("\uC0C8\uB85C\uC6B4 \uBC84\uC804\uC774 \uC788\uC2B5\uB2C8\uB2E4. \uD398\uC774\uC9C0\uB97C \uC0C8\uB85C\uACE0\uCE68\uD558\uC2DC\uACA0\uC2B5\uB2C8\uAE4C?")) {
+                window.location.reload();
+              }
+            }
+          });
+        });
+        setInterval(() => {
+          registration.update();
+        }, 60 * 60 * 1e3);
+      }).catch((error) => {
+        console.error("[PWA] Service Worker registration failed:", error);
+      });
+      navigator.serviceWorker.addEventListener("message", (event) => {
+        console.log("[PWA] Message from Service Worker:", event.data);
+      });
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        console.log("[PWA] Service Worker controller changed");
+      });
+    });
   }
   document.addEventListener("DOMContentLoaded", initializeApp);
 })();
