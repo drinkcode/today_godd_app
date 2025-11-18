@@ -10,7 +10,6 @@
  * @param {string | null} taskId - 선택할 작업의 ID. null이면 선택 해제
  * @description 작업 목록과 타임라인에서 해당 작업을 하이라이트하고,
  *              이전에 선택된 작업의 선택 상태를 해제합니다.
- *              선택된 작업의 시작 날짜로 타임라인을 자동 스크롤합니다.
  */
 function selectTask(taskId: string | null): void {
     // 이전에 선택된 모든 요소의 선택 상태 해제
@@ -30,13 +29,6 @@ function selectTask(taskId: string | null): void {
 
         if (taskItem) taskItem.classList.add('selected');
         if (taskBar) taskBar.classList.add('selected');
-
-        // 선택된 작업의 시작 날짜로 스크롤
-        const selectedTask: Task | undefined = tasks.find(t => t.id === selectedTaskId);
-        if (selectedTask && selectedTask.start) {
-            const taskStartDate: Date = new Date(selectedTask.start);
-            scrollToDate(taskStartDate);
-        }
     }
 }
 
@@ -286,6 +278,13 @@ function enableTaskSelection(): void {
                 !(mouseEvent.target as HTMLElement).closest('.task-item-action-btn')) {
                 const taskId: string = (this as HTMLElement).dataset.taskId || '';
                 selectTask(taskId);
+
+                // 선택된 작업의 시작 날짜로 스크롤
+                const selectedTask: Task | undefined = tasks.find(t => t.id === taskId);
+                if (selectedTask && selectedTask.start) {
+                    const taskStartDate: Date = new Date(selectedTask.start);
+                    scrollToDate(taskStartDate);
+                }
             }
         });
 
@@ -492,19 +491,26 @@ async function groupToggleClickHandler(this: Element, e: Event): Promise<void> {
 async function groupItemClickHandler(this: Element, e: Event): Promise<void> {
     const mouseEvent = e as MouseEvent;
     const taskId: string = (this as HTMLElement).dataset.taskId || '';
-    
+
     // 그룹 선택
     selectTask(taskId);
-    
+
+    // 선택된 그룹의 시작 날짜로 스크롤
+    const selectedTask: Task | undefined = tasks.find(t => t.id === taskId);
+    if (selectedTask && selectedTask.start) {
+        const taskStartDate: Date = new Date(selectedTask.start);
+        scrollToDate(taskStartDate);
+    }
+
     // 클릭된 요소가 토글 버튼이나 액션 버튼인지 확인
     const target = mouseEvent.target as HTMLElement;
-    if (target.classList.contains('group-toggle') || 
+    if (target.classList.contains('group-toggle') ||
         target.closest('.group-toggle') ||
-        target.classList.contains('task-item-action-btn') || 
+        target.classList.contains('task-item-action-btn') ||
         target.closest('.task-item-action-btn')) {
         return; // 버튼 클릭인 경우 토글하지 않음
     }
-    
+
     // 그룹의 접기/펼치기 상태 토글
     const groupTask: Task | undefined = tasks.find(t => t.id === taskId);
     if (groupTask && groupTask.isGroup) {

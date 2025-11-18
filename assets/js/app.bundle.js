@@ -766,11 +766,6 @@
       const taskBar = document.querySelector(`.task-bar[data-task-id="${selectedTaskId}"]`);
       if (taskItem) taskItem.classList.add("selected");
       if (taskBar) taskBar.classList.add("selected");
-      const selectedTask = tasks.find((t) => t.id === selectedTaskId);
-      if (selectedTask && selectedTask.start) {
-        const taskStartDate = new Date(selectedTask.start);
-        scrollToDate(taskStartDate);
-      }
     }
   }
   function collapseAllGroups() {
@@ -870,6 +865,11 @@
         if (!mouseEvent.target || !mouseEvent.target.classList.contains("task-item-action-btn") && !mouseEvent.target.closest(".task-item-action-btn")) {
           const taskId = this.dataset.taskId || "";
           selectTask(taskId);
+          const selectedTask = tasks.find((t) => t.id === taskId);
+          if (selectedTask && selectedTask.start) {
+            const taskStartDate = new Date(selectedTask.start);
+            scrollToDate(taskStartDate);
+          }
         }
       });
       item.addEventListener("dblclick", function(e) {
@@ -983,6 +983,11 @@
     const mouseEvent = e;
     const taskId = this.dataset.taskId || "";
     selectTask(taskId);
+    const selectedTask = tasks.find((t) => t.id === taskId);
+    if (selectedTask && selectedTask.start) {
+      const taskStartDate = new Date(selectedTask.start);
+      scrollToDate(taskStartDate);
+    }
     const target = mouseEvent.target;
     if (target.classList.contains("group-toggle") || target.closest(".group-toggle") || target.classList.contains("task-item-action-btn") || target.closest(".task-item-action-btn")) {
       return;
