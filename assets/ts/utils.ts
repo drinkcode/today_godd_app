@@ -720,7 +720,7 @@ function fixSelfReferencingTasks(tasks: Task[]): Task[] {
     const selfReferencingTasks: Task[] = [];
     const normalTasks: Task[] = [];
     let hasCircularReference = false;
-    
+
     tasks.forEach(task => {
         // 자기 자신을 parentId로 참조하는 경우
         if (task.parentId && task.parentId === task.id) {
@@ -732,11 +732,46 @@ function fixSelfReferencingTasks(tasks: Task[]): Task[] {
             normalTasks.push(task);
         }
     });
-    
+
     if (hasCircularReference) {
         console.log('Fixed self-referencing tasks and moved them to the top');
     }
-    
+
     // 자기 참조 작업들을 최상단에 배치
     return [...selfReferencingTasks, ...normalTasks];
+}
+
+// ====================================
+// 스크롤 관련 함수
+// Scroll Related Functions
+// ====================================
+
+/**
+ * 타임라인을 특정 날짜를 중심으로 스크롤합니다.
+ * @param targetDate - 스크롤할 대상 날짜
+ * @description 날짜가 타임라인 범위 내에 있으면 해당 날짜를 화면 중앙에 위치시키고,
+ *              범위 밖이면 가장 가까운 날짜(시작일 또는 종료일)를 화면 중앙에 위치시킵니다.
+ */
+function scrollToDate(targetDate: Date): void {
+    const timelineScrollable = document.getElementById('timelineScrollable') as HTMLElement;
+
+    if (!timelineScrollable) return;
+
+    // 날짜가 현재 타임라인 범위 내에 있는지 확인
+    if (isDateInRange(targetDate, currentTimelineStartDate, currentTimelineEndDate)) {
+        const daysFromStart: number = dateDiffInDays(currentTimelineStartDate, targetDate);
+        const scrollPosition: number = daysFromStart * DAY_WIDTH;
+        const timelinePanelWidth: number = (document.getElementById('timelinePanel') as HTMLElement).clientWidth;
+        // 화면 중앙에 날짜가 위치하도록 스크롤
+        const centeredScrollPosition: number = Math.max(0, scrollPosition - (timelinePanelWidth / 2));
+        timelineScrollable.scrollLeft = centeredScrollPosition;
+    } else {
+        // 날짜가 범위 밖이면 가장 가까운 날짜로 이동
+        const closestDate: Date = getClosestDateInRange(targetDate, currentTimelineStartDate, currentTimelineEndDate);
+        const daysFromStart: number = dateDiffInDays(currentTimelineStartDate, closestDate);
+        const scrollPosition: number = daysFromStart * DAY_WIDTH;
+        const timelinePanelWidth: number = (document.getElementById('timelinePanel') as HTMLElement).clientWidth;
+        const centeredScrollPosition: number = Math.max(0, scrollPosition - (timelinePanelWidth / 2));
+        timelineScrollable.scrollLeft = centeredScrollPosition;
+    }
 }

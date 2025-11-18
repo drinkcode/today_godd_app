@@ -208,27 +208,7 @@ const todayButton = document.getElementById('todayButton') as HTMLButtonElement;
 if (todayButton) {
     todayButton.addEventListener('click', () => {
         const today: Date = getTodayDate();
-        const timelineScrollable = document.getElementById('timelineScrollable') as HTMLElement;
-        
-        if (!timelineScrollable) return;
-
-        // 오늘 날짜가 현재 타임라인 범위 내에 있는지 확인
-        if (isDateInRange(today, currentTimelineStartDate, currentTimelineEndDate)) {
-            const daysFromStart: number = dateDiffInDays(currentTimelineStartDate, today);
-            const scrollPosition: number = daysFromStart * DAY_WIDTH;
-            const timelinePanelWidth: number = (document.getElementById('timelinePanel') as HTMLElement).clientWidth;
-            // 화면 중앙에 오늘 날짜가 위치하도록 스크롤
-            const centeredScrollPosition: number = Math.max(0, scrollPosition - (timelinePanelWidth / 2));
-            timelineScrollable.scrollLeft = centeredScrollPosition;
-        } else {
-            // 오늘 날짜가 범위 밖이면 가장 가까운 날짜로 이동
-            const closestDate: Date = getClosestDateInRange(today, currentTimelineStartDate, currentTimelineEndDate);
-            const daysFromStart: number = dateDiffInDays(currentTimelineStartDate, closestDate);
-            const scrollPosition: number = daysFromStart * DAY_WIDTH;
-            const timelinePanelWidth: number = (document.getElementById('timelinePanel') as HTMLElement).clientWidth;
-            const centeredScrollPosition: number = Math.max(0, scrollPosition - (timelinePanelWidth / 2));
-            timelineScrollable.scrollLeft = centeredScrollPosition;
-        }
+        scrollToDate(today);
     });
 }
 

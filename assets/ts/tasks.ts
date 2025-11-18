@@ -8,27 +8,35 @@
 /**
  * 특정 작업을 선택하고 UI에 선택 상태를 표시합니다.
  * @param {string | null} taskId - 선택할 작업의 ID. null이면 선택 해제
- * @description 작업 목록과 타임라인에서 해당 작업을 하이라이트하고, 
+ * @description 작업 목록과 타임라인에서 해당 작업을 하이라이트하고,
  *              이전에 선택된 작업의 선택 상태를 해제합니다.
+ *              선택된 작업의 시작 날짜로 타임라인을 자동 스크롤합니다.
  */
 function selectTask(taskId: string | null): void {
     // 이전에 선택된 모든 요소의 선택 상태 해제
     document.querySelectorAll('.task-item.selected, .task-bar.selected').forEach(el => {
         el.classList.remove('selected');
     });
-    
+
     // 전역 선택 작업 ID 업데이트
     selectedTaskId = taskId;
-    
+
     // 새로운 작업 선택
     if (selectedTaskId) {
         // 작업 목록 패널의 작업 항목 선택
         const taskItem: Element | null = document.querySelector(`.task-item[data-task-id="${selectedTaskId}"]`);
         // 타임라인의 작업 바 선택
         const taskBar: Element | null = document.querySelector(`.task-bar[data-task-id="${selectedTaskId}"]`);
-        
+
         if (taskItem) taskItem.classList.add('selected');
         if (taskBar) taskBar.classList.add('selected');
+
+        // 선택된 작업의 시작 날짜로 스크롤
+        const selectedTask: Task | undefined = tasks.find(t => t.id === selectedTaskId);
+        if (selectedTask && selectedTask.start) {
+            const taskStartDate: Date = new Date(selectedTask.start);
+            scrollToDate(taskStartDate);
+        }
     }
 }
 

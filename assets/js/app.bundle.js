@@ -389,6 +389,24 @@
     }
     return [...selfReferencingTasks, ...normalTasks];
   }
+  function scrollToDate(targetDate) {
+    const timelineScrollable2 = document.getElementById("timelineScrollable");
+    if (!timelineScrollable2) return;
+    if (isDateInRange(targetDate, currentTimelineStartDate, currentTimelineEndDate)) {
+      const daysFromStart = dateDiffInDays(currentTimelineStartDate, targetDate);
+      const scrollPosition = daysFromStart * DAY_WIDTH;
+      const timelinePanelWidth = document.getElementById("timelinePanel").clientWidth;
+      const centeredScrollPosition = Math.max(0, scrollPosition - timelinePanelWidth / 2);
+      timelineScrollable2.scrollLeft = centeredScrollPosition;
+    } else {
+      const closestDate = getClosestDateInRange(targetDate, currentTimelineStartDate, currentTimelineEndDate);
+      const daysFromStart = dateDiffInDays(currentTimelineStartDate, closestDate);
+      const scrollPosition = daysFromStart * DAY_WIDTH;
+      const timelinePanelWidth = document.getElementById("timelinePanel").clientWidth;
+      const centeredScrollPosition = Math.max(0, scrollPosition - timelinePanelWidth / 2);
+      timelineScrollable2.scrollLeft = centeredScrollPosition;
+    }
+  }
   var API_BASE_URL_TEMPLATE = "https://json.godd.app/api/files/{projectId}";
   var tasks = [];
   function getApiBaseUrl() {
@@ -748,6 +766,11 @@
       const taskBar = document.querySelector(`.task-bar[data-task-id="${selectedTaskId}"]`);
       if (taskItem) taskItem.classList.add("selected");
       if (taskBar) taskBar.classList.add("selected");
+      const selectedTask = tasks.find((t) => t.id === selectedTaskId);
+      if (selectedTask && selectedTask.start) {
+        const taskStartDate = new Date(selectedTask.start);
+        scrollToDate(taskStartDate);
+      }
     }
   }
   function collapseAllGroups() {
@@ -2907,22 +2930,7 @@
   if (todayButton) {
     todayButton.addEventListener("click", () => {
       const today = getTodayDate();
-      const timelineScrollable2 = document.getElementById("timelineScrollable");
-      if (!timelineScrollable2) return;
-      if (isDateInRange(today, currentTimelineStartDate, currentTimelineEndDate)) {
-        const daysFromStart = dateDiffInDays(currentTimelineStartDate, today);
-        const scrollPosition = daysFromStart * DAY_WIDTH;
-        const timelinePanelWidth = document.getElementById("timelinePanel").clientWidth;
-        const centeredScrollPosition = Math.max(0, scrollPosition - timelinePanelWidth / 2);
-        timelineScrollable2.scrollLeft = centeredScrollPosition;
-      } else {
-        const closestDate = getClosestDateInRange(today, currentTimelineStartDate, currentTimelineEndDate);
-        const daysFromStart = dateDiffInDays(currentTimelineStartDate, closestDate);
-        const scrollPosition = daysFromStart * DAY_WIDTH;
-        const timelinePanelWidth = document.getElementById("timelinePanel").clientWidth;
-        const centeredScrollPosition = Math.max(0, scrollPosition - timelinePanelWidth / 2);
-        timelineScrollable2.scrollLeft = centeredScrollPosition;
-      }
+      scrollToDate(today);
     });
   }
   var addRootTaskButton = document.getElementById("addRootTaskButton");
