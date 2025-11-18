@@ -31,6 +31,16 @@ defmodule GanttPhoenix.Projects.Project do
     |> put_password_hash()
   end
 
+  @doc """
+  Changeset for updating project information (name, description, is_public).
+  Does not allow updating password or id.
+  """
+  def update_info_changeset(project, attrs) do
+    project
+    |> cast(attrs, [:name, :description, :is_public])
+    |> validate_required([:name])
+  end
+
   defp put_password_hash(%Ecto.Changeset{valid?: true, changes: %{password: password}} = changeset) do
     put_change(changeset, :password_hash, Pbkdf2.hash_pwd_salt(password))
   end

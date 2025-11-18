@@ -30,6 +30,10 @@ defmodule GanttPhoenixWeb.Router do
     post "/projects", ProjectController, :create
     get "/projects/:id/info", ProjectController, :info
     post "/projects/:id/auth", ProjectController, :auth
+    put "/projects/:id", ProjectController, :update
+    delete "/projects/:id", ProjectController, :delete
+    put "/projects/:id/password", ProjectController, :update_password
+    delete "/projects/:id/password", ProjectController, :delete_password
 
     # Canvas - Initialize
     post "/postgres/initialize", CanvasController, :initialize

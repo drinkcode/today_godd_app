@@ -3088,6 +3088,120 @@
           console.error("\uB370\uC774\uD130\uBCA0\uC774\uC2A4 \uCD08\uAE30\uD654 \uC2E4\uD328:", error);
           throw error;
         }
+      },
+      /**
+       * 프로젝트 정보 업데이트
+       */
+      updateProject: async (projectId, name, description, isPublic) => {
+        try {
+          const response = await fetch(`${window.location.origin}/api/projects/${projectId}`, {
+            method: "PUT",
+            credentials: "include",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ name, description, is_public: isPublic })
+          });
+          if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.error || `HTTP error! status: ${response.status}`);
+          }
+          return await response.json();
+        } catch (error) {
+          console.error("\uD504\uB85C\uC81D\uD2B8 \uC815\uBCF4 \uC5C5\uB370\uC774\uD2B8 \uC2E4\uD328:", error);
+          throw error;
+        }
+      },
+      /**
+       * 프로젝트 비밀번호 변경
+       */
+      updateProjectPassword: async (projectId, currentPassword, newPassword) => {
+        try {
+          const response = await fetch(`${window.location.origin}/api/projects/${projectId}/password`, {
+            method: "PUT",
+            credentials: "include",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ current_password: currentPassword, new_password: newPassword })
+          });
+          if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.error || `HTTP error! status: ${response.status}`);
+          }
+          return await response.json();
+        } catch (error) {
+          console.error("\uBE44\uBC00\uBC88\uD638 \uBCC0\uACBD \uC2E4\uD328:", error);
+          throw error;
+        }
+      },
+      /**
+       * 프로젝트 비밀번호 추가
+       */
+      addProjectPassword: async (projectId, newPassword) => {
+        try {
+          const response = await fetch(`${window.location.origin}/api/projects/${projectId}/password`, {
+            method: "PUT",
+            credentials: "include",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ new_password: newPassword })
+          });
+          if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.error || `HTTP error! status: ${response.status}`);
+          }
+          return await response.json();
+        } catch (error) {
+          console.error("\uBE44\uBC00\uBC88\uD638 \uCD94\uAC00 \uC2E4\uD328:", error);
+          throw error;
+        }
+      },
+      /**
+       * 프로젝트 비밀번호 제거
+       */
+      removeProjectPassword: async (projectId, currentPassword) => {
+        try {
+          const response = await fetch(`${window.location.origin}/api/projects/${projectId}/password`, {
+            method: "DELETE",
+            credentials: "include",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ current_password: currentPassword })
+          });
+          if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.error || `HTTP error! status: ${response.status}`);
+          }
+          return await response.json();
+        } catch (error) {
+          console.error("\uBE44\uBC00\uBC88\uD638 \uC81C\uAC70 \uC2E4\uD328:", error);
+          throw error;
+        }
+      },
+      /**
+       * 프로젝트 삭제
+       */
+      deleteProject: async (projectId) => {
+        try {
+          const response = await fetch(`${window.location.origin}/api/projects/${projectId}`, {
+            method: "DELETE",
+            credentials: "include",
+            headers: {
+              "Content-Type": "application/json"
+            }
+          });
+          if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.error || `HTTP error! status: ${response.status}`);
+          }
+          return await response.json();
+        } catch (error) {
+          console.error("\uD504\uB85C\uC81D\uD2B8 \uC0AD\uC81C \uC2E4\uD328:", error);
+          throw error;
+        }
       }
     };
   };
@@ -3166,19 +3280,22 @@
             max-height: 80vh;
             overflow-y: auto;
         `;
+      const currentProjectId = window.postgresApi.getCurrentProject();
+      const hasCurrentProject = !!currentProjectId;
       modalContent.innerHTML = `
             <h2>\uD504\uB85C\uC81D\uD2B8 \uC120\uD0DD</h2>
             <div class="tabs">
                 <button class="tab-btn active" data-tab="select">\uAE30\uC874 \uD504\uB85C\uC81D\uD2B8</button>
                 <button class="tab-btn" data-tab="create">\uC0C8 \uD504\uB85C\uC81D\uD2B8</button>
+                ${hasCurrentProject ? '<button class="tab-btn" data-tab="settings">\uD504\uB85C\uC81D\uD2B8 \uC124\uC815</button>' : ""}
             </div>
-            
+
             <div class="tab-content" id="select-tab">
                 <div id="project-list">
                     <p>\uD504\uB85C\uC81D\uD2B8 \uBAA9\uB85D\uC744 \uBD88\uB7EC\uC624\uB294 \uC911...</p>
                 </div>
             </div>
-            
+
             <div class="tab-content" id="create-tab" style="display: none;">
                 <form id="create-project-form">
                     <div class="form-group">
@@ -3259,12 +3376,58 @@
                     <button type="submit" class="btn btn-primary">\uD504\uB85C\uC81D\uD2B8 \uC0DD\uC131</button>
                 </form>
             </div>
+
+            ${hasCurrentProject ? `
+            <div class="tab-content" id="settings-tab" style="display: none;">
+                <h3>\uD504\uB85C\uC81D\uD2B8 \uC124\uC815</h3>
+
+                <!-- \uD504\uB85C\uC81D\uD2B8 \uC815\uBCF4 \uD3B8\uC9D1 -->
+                <div class="settings-section">
+                    <h4>\uD504\uB85C\uC81D\uD2B8 \uC815\uBCF4</h4>
+                    <form id="update-project-info-form">
+                        <div class="form-group">
+                            <label for="settings-project-name">\uD504\uB85C\uC81D\uD2B8 \uC774\uB984 *</label>
+                            <input type="text" id="settings-project-name" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="settings-project-description">\uC124\uBA85</label>
+                            <textarea id="settings-project-description" rows="3"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label>
+                                <input type="checkbox" id="settings-project-public">
+                                \uACF5\uAC1C \uD504\uB85C\uC81D\uD2B8 (\uBAA9\uB85D\uC5D0 \uD45C\uC2DC)
+                            </label>
+                        </div>
+                        <button type="submit" class="btn btn-primary">\uC815\uBCF4 \uC5C5\uB370\uC774\uD2B8</button>
+                    </form>
+                </div>
+
+                <!-- \uBCF4\uC548 \uC124\uC815 -->
+                <div class="settings-section">
+                    <h4>\uBCF4\uC548 \uC124\uC815</h4>
+                    <div id="password-management">
+                        <!-- \uBE44\uBC00\uBC88\uD638 \uAD00\uB9AC UI\uAC00 \uB3D9\uC801\uC73C\uB85C \uB85C\uB4DC\uB428 -->
+                    </div>
+                </div>
+
+                <!-- \uC704\uD5D8 \uAD6C\uC5ED -->
+                <div class="settings-section danger-zone">
+                    <h4>\uC704\uD5D8 \uAD6C\uC5ED</h4>
+                    <p style="color: #666; margin-bottom: 10px;">\uC774 \uC791\uC5C5\uC740 \uB418\uB3CC\uB9B4 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4.</p>
+                    <button type="button" id="delete-project-btn" class="btn btn-danger">\uD504\uB85C\uC81D\uD2B8 \uC0AD\uC81C</button>
+                </div>
+            </div>
+            ` : ""}
         `;
       modalElement.appendChild(modalContent);
       document.body.appendChild(modalElement);
       addStyles();
       setupModalEventListeners();
       await loadProjectList();
+      if (hasCurrentProject) {
+        await loadProjectSettings();
+      }
     };
     const setupModalEventListeners = () => {
       if (!modalElement) return;
@@ -3311,6 +3474,227 @@
                     `;
           }
         });
+      }
+    };
+    const loadProjectSettings = async () => {
+      const currentProjectId = window.postgresApi.getCurrentProject();
+      if (!currentProjectId) return;
+      try {
+        const project = currentProjects.find((p) => p.id === currentProjectId);
+        const projectInfo = project || await window.postgresApi.getProjects().then((projects) => projects.find((p) => p.id === currentProjectId));
+        if (projectInfo) {
+          const nameInput = document.getElementById("settings-project-name");
+          const descInput = document.getElementById("settings-project-description");
+          const publicCheckbox = document.getElementById("settings-project-public");
+          if (nameInput) nameInput.value = projectInfo.name;
+          if (descInput) descInput.value = projectInfo.description || "";
+          if (publicCheckbox) publicCheckbox.checked = projectInfo.is_public;
+        }
+        renderPasswordManagement();
+        setupSettingsEventListeners();
+      } catch (error) {
+        console.error("\uD504\uB85C\uC81D\uD2B8 \uC124\uC815 \uB85C\uB4DC \uC2E4\uD328:", error);
+      }
+    };
+    const renderPasswordManagement = () => {
+      const container = document.getElementById("password-management");
+      if (!container) return;
+      container.innerHTML = `
+            <div class="password-section">
+                <h5>\uBE44\uBC00\uBC88\uD638 \uBCC0\uACBD</h5>
+                <form id="change-password-form">
+                    <div class="form-group">
+                        <label for="current-password">\uD604\uC7AC \uBE44\uBC00\uBC88\uD638</label>
+                        <input type="password" id="current-password" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="new-password">\uC0C8 \uBE44\uBC00\uBC88\uD638</label>
+                        <input type="password" id="new-password" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary">\uBE44\uBC00\uBC88\uD638 \uBCC0\uACBD</button>
+                </form>
+            </div>
+
+            <div class="password-section">
+                <h5>\uBE44\uBC00\uBC88\uD638 \uCD94\uAC00</h5>
+                <p style="color: #666; font-size: 13px; margin-bottom: 10px;">
+                    \uD504\uB85C\uC81D\uD2B8\uC5D0 \uBE44\uBC00\uBC88\uD638\uAC00 \uC5C6\uB294 \uACBD\uC6B0 \uC0C8\uB85C \uCD94\uAC00\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4.
+                </p>
+                <form id="add-password-form">
+                    <div class="form-group">
+                        <label for="add-new-password">\uC0C8 \uBE44\uBC00\uBC88\uD638</label>
+                        <input type="password" id="add-new-password" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary">\uBE44\uBC00\uBC88\uD638 \uCD94\uAC00</button>
+                </form>
+            </div>
+
+            <div class="password-section" style="background: #fff5f5;">
+                <h5>\uBE44\uBC00\uBC88\uD638 \uC81C\uAC70</h5>
+                <p style="color: #666; font-size: 13px; margin-bottom: 10px;">
+                    \uD504\uB85C\uC81D\uD2B8 \uBE44\uBC00\uBC88\uD638\uB97C \uC81C\uAC70\uD558\uBA74 \uB204\uAD6C\uB098 \uC811\uADFC\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4.
+                </p>
+                <form id="remove-password-form">
+                    <div class="form-group">
+                        <label for="remove-current-password">\uD604\uC7AC \uBE44\uBC00\uBC88\uD638</label>
+                        <input type="password" id="remove-current-password" required>
+                    </div>
+                    <button type="submit" class="btn btn-danger">\uBE44\uBC00\uBC88\uD638 \uC81C\uAC70</button>
+                </form>
+            </div>
+        `;
+    };
+    const setupSettingsEventListeners = () => {
+      const updateInfoForm = document.getElementById("update-project-info-form");
+      if (updateInfoForm) {
+        updateInfoForm.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          await updateProjectInfo();
+        });
+      }
+      const changePasswordForm = document.getElementById("change-password-form");
+      if (changePasswordForm) {
+        changePasswordForm.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          await changePassword();
+        });
+      }
+      const addPasswordForm = document.getElementById("add-password-form");
+      if (addPasswordForm) {
+        addPasswordForm.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          await addPassword();
+        });
+      }
+      const removePasswordForm = document.getElementById("remove-password-form");
+      if (removePasswordForm) {
+        removePasswordForm.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          await removePassword();
+        });
+      }
+      const deleteBtn = document.getElementById("delete-project-btn");
+      if (deleteBtn) {
+        deleteBtn.addEventListener("click", async () => {
+          await deleteProject();
+        });
+      }
+    };
+    const updateProjectInfo = async () => {
+      const currentProjectId = window.postgresApi.getCurrentProject();
+      if (!currentProjectId) return;
+      const nameInput = document.getElementById("settings-project-name");
+      const descInput = document.getElementById("settings-project-description");
+      const publicCheckbox = document.getElementById("settings-project-public");
+      if (!nameInput.value.trim()) {
+        alert("\uD504\uB85C\uC81D\uD2B8 \uC774\uB984\uC744 \uC785\uB825\uD574\uC8FC\uC138\uC694.");
+        return;
+      }
+      try {
+        await window.postgresApi.updateProject(
+          currentProjectId,
+          nameInput.value.trim(),
+          descInput.value.trim() || void 0,
+          publicCheckbox.checked
+        );
+        alert("\uD504\uB85C\uC81D\uD2B8 \uC815\uBCF4\uAC00 \uC5C5\uB370\uC774\uD2B8\uB418\uC5C8\uC2B5\uB2C8\uB2E4.");
+        currentProjects = await window.postgresApi.getProjects();
+        updateProjectDisplay();
+      } catch (error) {
+        alert(`\uC815\uBCF4 \uC5C5\uB370\uC774\uD2B8 \uC2E4\uD328: ${error.message}`);
+      }
+    };
+    const changePassword = async () => {
+      const currentProjectId = window.postgresApi.getCurrentProject();
+      if (!currentProjectId) return;
+      const currentPasswordInput = document.getElementById("current-password");
+      const newPasswordInput = document.getElementById("new-password");
+      if (!currentPasswordInput.value || !newPasswordInput.value) {
+        alert("\uBAA8\uB4E0 \uD544\uB4DC\uB97C \uC785\uB825\uD574\uC8FC\uC138\uC694.");
+        return;
+      }
+      try {
+        await window.postgresApi.updateProjectPassword(
+          currentProjectId,
+          currentPasswordInput.value,
+          newPasswordInput.value
+        );
+        alert("\uBE44\uBC00\uBC88\uD638\uAC00 \uBCC0\uACBD\uB418\uC5C8\uC2B5\uB2C8\uB2E4.");
+        currentPasswordInput.value = "";
+        newPasswordInput.value = "";
+      } catch (error) {
+        alert(`\uBE44\uBC00\uBC88\uD638 \uBCC0\uACBD \uC2E4\uD328: ${error.message}`);
+      }
+    };
+    const addPassword = async () => {
+      const currentProjectId = window.postgresApi.getCurrentProject();
+      if (!currentProjectId) return;
+      const newPasswordInput = document.getElementById("add-new-password");
+      if (!newPasswordInput.value) {
+        alert("\uBE44\uBC00\uBC88\uD638\uB97C \uC785\uB825\uD574\uC8FC\uC138\uC694.");
+        return;
+      }
+      try {
+        await window.postgresApi.addProjectPassword(
+          currentProjectId,
+          newPasswordInput.value
+        );
+        alert("\uBE44\uBC00\uBC88\uD638\uAC00 \uCD94\uAC00\uB418\uC5C8\uC2B5\uB2C8\uB2E4.");
+        newPasswordInput.value = "";
+      } catch (error) {
+        alert(`\uBE44\uBC00\uBC88\uD638 \uCD94\uAC00 \uC2E4\uD328: ${error.message}`);
+      }
+    };
+    const removePassword = async () => {
+      const currentProjectId = window.postgresApi.getCurrentProject();
+      if (!currentProjectId) return;
+      const currentPasswordInput = document.getElementById("remove-current-password");
+      if (!currentPasswordInput.value) {
+        alert("\uD604\uC7AC \uBE44\uBC00\uBC88\uD638\uB97C \uC785\uB825\uD574\uC8FC\uC138\uC694.");
+        return;
+      }
+      if (!confirm("\uC815\uB9D0\uB85C \uBE44\uBC00\uBC88\uD638\uB97C \uC81C\uAC70\uD558\uC2DC\uACA0\uC2B5\uB2C8\uAE4C? \uB204\uAD6C\uB098 \uC774 \uD504\uB85C\uC81D\uD2B8\uC5D0 \uC811\uADFC\uD560 \uC218 \uC788\uAC8C \uB429\uB2C8\uB2E4.")) {
+        return;
+      }
+      try {
+        await window.postgresApi.removeProjectPassword(
+          currentProjectId,
+          currentPasswordInput.value
+        );
+        alert("\uBE44\uBC00\uBC88\uD638\uAC00 \uC81C\uAC70\uB418\uC5C8\uC2B5\uB2C8\uB2E4.");
+        currentPasswordInput.value = "";
+      } catch (error) {
+        alert(`\uBE44\uBC00\uBC88\uD638 \uC81C\uAC70 \uC2E4\uD328: ${error.message}`);
+      }
+    };
+    const deleteProject = async () => {
+      const currentProjectId = window.postgresApi.getCurrentProject();
+      if (!currentProjectId) return;
+      const project = currentProjects.find((p) => p.id === currentProjectId);
+      const projectName = project?.name || "\uD604\uC7AC \uD504\uB85C\uC81D\uD2B8";
+      const confirmation = prompt(
+        `\uC815\uB9D0\uB85C \uC774 \uD504\uB85C\uC81D\uD2B8\uB97C \uC0AD\uC81C\uD558\uC2DC\uACA0\uC2B5\uB2C8\uAE4C?
+
+\uC774 \uC791\uC5C5\uC740 \uB418\uB3CC\uB9B4 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4.
+\uACC4\uC18D\uD558\uB824\uBA74 \uD504\uB85C\uC81D\uD2B8 \uC774\uB984 "${projectName}"\uC744 \uC785\uB825\uD558\uC138\uC694.`
+      );
+      if (confirmation !== projectName) {
+        if (confirmation !== null) {
+          alert("\uD504\uB85C\uC81D\uD2B8 \uC774\uB984\uC774 \uC77C\uCE58\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.");
+        }
+        return;
+      }
+      try {
+        await window.postgresApi.deleteProject(currentProjectId);
+        alert("\uD504\uB85C\uC81D\uD2B8\uAC00 \uC0AD\uC81C\uB418\uC5C8\uC2B5\uB2C8\uB2E4.");
+        window.postgresApi.setCurrentProject(null);
+        if (modalElement) {
+          modalElement.remove();
+          modalElement = null;
+        }
+        window.location.href = window.location.origin;
+      } catch (error) {
+        alert(`\uD504\uB85C\uC81D\uD2B8 \uC0AD\uC81C \uC2E4\uD328: ${error.message}`);
       }
     };
     const loadProjectList = async () => {
@@ -3767,6 +4151,46 @@ URL\uC744 \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBCF5\uC0AC\uD558\uC2DC\uACA0\uC2B5\uB
             .btn-sm {
                 padding: 6px 12px;
                 font-size: 12px;
+            }
+
+            .settings-section {
+                margin-bottom: 30px;
+                padding: 20px;
+                border: 1px solid #e0e0e0;
+                border-radius: 4px;
+            }
+
+            .settings-section h4 {
+                margin-top: 0;
+                margin-bottom: 15px;
+                color: #333;
+            }
+
+            .settings-section.danger-zone {
+                border-color: #ff4444;
+                background: #fff5f5;
+            }
+
+            .btn-danger {
+                background: #ff4444;
+                color: white;
+            }
+
+            .btn-danger:hover {
+                background: #cc0000;
+            }
+
+            .password-section {
+                margin-bottom: 15px;
+                padding: 15px;
+                background: #f9f9f9;
+                border-radius: 4px;
+            }
+
+            .password-section h5 {
+                margin-top: 0;
+                margin-bottom: 10px;
+                font-size: 14px;
             }
         `;
       document.head.appendChild(style);

@@ -164,6 +164,135 @@ const createPostgresApiService = () => {
                 console.error('데이터베이스 초기화 실패:', error);
                 throw error;
             }
+        },
+
+        /**
+         * 프로젝트 정보 업데이트
+         */
+        updateProject: async (projectId: string, name: string, description?: string, isPublic?: boolean): Promise<any> => {
+            try {
+                const response = await fetch(`${window.location.origin}/api/projects/${projectId}`, {
+                    method: 'PUT',
+                    credentials: 'include',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ name, description, is_public: isPublic })
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.error || `HTTP error! status: ${response.status}`);
+                }
+
+                return await response.json();
+            } catch (error) {
+                console.error('프로젝트 정보 업데이트 실패:', error);
+                throw error;
+            }
+        },
+
+        /**
+         * 프로젝트 비밀번호 변경
+         */
+        updateProjectPassword: async (projectId: string, currentPassword: string, newPassword: string): Promise<any> => {
+            try {
+                const response = await fetch(`${window.location.origin}/api/projects/${projectId}/password`, {
+                    method: 'PUT',
+                    credentials: 'include',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ current_password: currentPassword, new_password: newPassword })
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.error || `HTTP error! status: ${response.status}`);
+                }
+
+                return await response.json();
+            } catch (error) {
+                console.error('비밀번호 변경 실패:', error);
+                throw error;
+            }
+        },
+
+        /**
+         * 프로젝트 비밀번호 추가
+         */
+        addProjectPassword: async (projectId: string, newPassword: string): Promise<any> => {
+            try {
+                const response = await fetch(`${window.location.origin}/api/projects/${projectId}/password`, {
+                    method: 'PUT',
+                    credentials: 'include',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ new_password: newPassword })
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.error || `HTTP error! status: ${response.status}`);
+                }
+
+                return await response.json();
+            } catch (error) {
+                console.error('비밀번호 추가 실패:', error);
+                throw error;
+            }
+        },
+
+        /**
+         * 프로젝트 비밀번호 제거
+         */
+        removeProjectPassword: async (projectId: string, currentPassword: string): Promise<any> => {
+            try {
+                const response = await fetch(`${window.location.origin}/api/projects/${projectId}/password`, {
+                    method: 'DELETE',
+                    credentials: 'include',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ current_password: currentPassword })
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.error || `HTTP error! status: ${response.status}`);
+                }
+
+                return await response.json();
+            } catch (error) {
+                console.error('비밀번호 제거 실패:', error);
+                throw error;
+            }
+        },
+
+        /**
+         * 프로젝트 삭제
+         */
+        deleteProject: async (projectId: string): Promise<any> => {
+            try {
+                const response = await fetch(`${window.location.origin}/api/projects/${projectId}`, {
+                    method: 'DELETE',
+                    credentials: 'include',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.error || `HTTP error! status: ${response.status}`);
+                }
+
+                return await response.json();
+            } catch (error) {
+                console.error('프로젝트 삭제 실패:', error);
+                throw error;
+            }
         }
     };
 };

@@ -125,19 +125,24 @@ const createProjectManager = () => {
             overflow-y: auto;
         `;
         
+        // 현재 프로젝트 ID 확인
+        const currentProjectId = (window as any).postgresApi.getCurrentProject();
+        const hasCurrentProject = !!currentProjectId;
+
         modalContent.innerHTML = `
             <h2>프로젝트 선택</h2>
             <div class="tabs">
                 <button class="tab-btn active" data-tab="select">기존 프로젝트</button>
                 <button class="tab-btn" data-tab="create">새 프로젝트</button>
+                ${hasCurrentProject ? '<button class="tab-btn" data-tab="settings">프로젝트 설정</button>' : ''}
             </div>
-            
+
             <div class="tab-content" id="select-tab">
                 <div id="project-list">
                     <p>프로젝트 목록을 불러오는 중...</p>
                 </div>
             </div>
-            
+
             <div class="tab-content" id="create-tab" style="display: none;">
                 <form id="create-project-form">
                     <div class="form-group">
@@ -218,6 +223,49 @@ const createProjectManager = () => {
                     <button type="submit" class="btn btn-primary">프로젝트 생성</button>
                 </form>
             </div>
+
+            ${hasCurrentProject ? `
+            <div class="tab-content" id="settings-tab" style="display: none;">
+                <h3>프로젝트 설정</h3>
+
+                <!-- 프로젝트 정보 편집 -->
+                <div class="settings-section">
+                    <h4>프로젝트 정보</h4>
+                    <form id="update-project-info-form">
+                        <div class="form-group">
+                            <label for="settings-project-name">프로젝트 이름 *</label>
+                            <input type="text" id="settings-project-name" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="settings-project-description">설명</label>
+                            <textarea id="settings-project-description" rows="3"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label>
+                                <input type="checkbox" id="settings-project-public">
+                                공개 프로젝트 (목록에 표시)
+                            </label>
+                        </div>
+                        <button type="submit" class="btn btn-primary">정보 업데이트</button>
+                    </form>
+                </div>
+
+                <!-- 보안 설정 -->
+                <div class="settings-section">
+                    <h4>보안 설정</h4>
+                    <div id="password-management">
+                        <!-- 비밀번호 관리 UI가 동적으로 로드됨 -->
+                    </div>
+                </div>
+
+                <!-- 위험 구역 -->
+                <div class="settings-section danger-zone">
+                    <h4>위험 구역</h4>
+                    <p style="color: #666; margin-bottom: 10px;">이 작업은 되돌릴 수 없습니다.</p>
+                    <button type="button" id="delete-project-btn" class="btn btn-danger">프로젝트 삭제</button>
+                </div>
+            </div>
+            ` : ''}
         `;
         
         modalElement.appendChild(modalContent);
@@ -231,6 +279,11 @@ const createProjectManager = () => {
 
         // 프로젝트 목록 로드
         await loadProjectList();
+
+        // 설정 탭이 있으면 현재 프로젝트 정보 로드
+        if (hasCurrentProject) {
+            await loadProjectSettings();
+        }
     };
     
     /**
@@ -299,6 +352,317 @@ const createProjectManager = () => {
         }
     };
     
+    /**
+     * 프로젝트 설정 로드
+     */
+    const loadProjectSettings = async (): Promise<void> => {
+        const currentProjectId = (window as any).postgresApi.getCurrentProject();
+        if (!currentProjectId) return;
+
+        try {
+            // 현재 프로젝트 정보 가져오기
+            const project = currentProjects.find(p => p.id === currentProjectId);
+            const projectInfo = project || await (window as any).postgresApi.getProjects()
+                .then((projects: Project[]) => projects.find(p => p.id === currentProjectId));
+
+            if (projectInfo) {
+                // 프로젝트 정보 폼 채우기
+                const nameInput = document.getElementById('settings-project-name') as HTMLInputElement;
+                const descInput = document.getElementById('settings-project-description') as HTMLTextAreaElement;
+                const publicCheckbox = document.getElementById('settings-project-public') as HTMLInputElement;
+
+                if (nameInput) nameInput.value = projectInfo.name;
+                if (descInput) descInput.value = projectInfo.description || '';
+                if (publicCheckbox) publicCheckbox.checked = projectInfo.is_public;
+            }
+
+            // 비밀번호 관리 UI 렌더링
+            renderPasswordManagement();
+
+            // 이벤트 리스너 설정
+            setupSettingsEventListeners();
+        } catch (error) {
+            console.error('프로젝트 설정 로드 실패:', error);
+        }
+    };
+
+    /**
+     * 비밀번호 관리 UI 렌더링
+     */
+    const renderPasswordManagement = (): void => {
+        const container = document.getElementById('password-management');
+        if (!container) return;
+
+        // 프로젝트 정보에서 비밀번호 존재 여부 확인
+        // 실제로는 API로 확인해야 하지만, 여기서는 UI만 렌더링
+        container.innerHTML = `
+            <div class="password-section">
+                <h5>비밀번호 변경</h5>
+                <form id="change-password-form">
+                    <div class="form-group">
+                        <label for="current-password">현재 비밀번호</label>
+                        <input type="password" id="current-password" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="new-password">새 비밀번호</label>
+                        <input type="password" id="new-password" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary">비밀번호 변경</button>
+                </form>
+            </div>
+
+            <div class="password-section">
+                <h5>비밀번호 추가</h5>
+                <p style="color: #666; font-size: 13px; margin-bottom: 10px;">
+                    프로젝트에 비밀번호가 없는 경우 새로 추가할 수 있습니다.
+                </p>
+                <form id="add-password-form">
+                    <div class="form-group">
+                        <label for="add-new-password">새 비밀번호</label>
+                        <input type="password" id="add-new-password" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary">비밀번호 추가</button>
+                </form>
+            </div>
+
+            <div class="password-section" style="background: #fff5f5;">
+                <h5>비밀번호 제거</h5>
+                <p style="color: #666; font-size: 13px; margin-bottom: 10px;">
+                    프로젝트 비밀번호를 제거하면 누구나 접근할 수 있습니다.
+                </p>
+                <form id="remove-password-form">
+                    <div class="form-group">
+                        <label for="remove-current-password">현재 비밀번호</label>
+                        <input type="password" id="remove-current-password" required>
+                    </div>
+                    <button type="submit" class="btn btn-danger">비밀번호 제거</button>
+                </form>
+            </div>
+        `;
+    };
+
+    /**
+     * 설정 탭 이벤트 리스너 설정
+     */
+    const setupSettingsEventListeners = (): void => {
+        // 프로젝트 정보 업데이트 폼
+        const updateInfoForm = document.getElementById('update-project-info-form');
+        if (updateInfoForm) {
+            updateInfoForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                await updateProjectInfo();
+            });
+        }
+
+        // 비밀번호 변경 폼
+        const changePasswordForm = document.getElementById('change-password-form');
+        if (changePasswordForm) {
+            changePasswordForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                await changePassword();
+            });
+        }
+
+        // 비밀번호 추가 폼
+        const addPasswordForm = document.getElementById('add-password-form');
+        if (addPasswordForm) {
+            addPasswordForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                await addPassword();
+            });
+        }
+
+        // 비밀번호 제거 폼
+        const removePasswordForm = document.getElementById('remove-password-form');
+        if (removePasswordForm) {
+            removePasswordForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                await removePassword();
+            });
+        }
+
+        // 프로젝트 삭제 버튼
+        const deleteBtn = document.getElementById('delete-project-btn');
+        if (deleteBtn) {
+            deleteBtn.addEventListener('click', async () => {
+                await deleteProject();
+            });
+        }
+    };
+
+    /**
+     * 프로젝트 정보 업데이트
+     */
+    const updateProjectInfo = async (): Promise<void> => {
+        const currentProjectId = (window as any).postgresApi.getCurrentProject();
+        if (!currentProjectId) return;
+
+        const nameInput = document.getElementById('settings-project-name') as HTMLInputElement;
+        const descInput = document.getElementById('settings-project-description') as HTMLTextAreaElement;
+        const publicCheckbox = document.getElementById('settings-project-public') as HTMLInputElement;
+
+        if (!nameInput.value.trim()) {
+            alert('프로젝트 이름을 입력해주세요.');
+            return;
+        }
+
+        try {
+            await (window as any).postgresApi.updateProject(
+                currentProjectId,
+                nameInput.value.trim(),
+                descInput.value.trim() || undefined,
+                publicCheckbox.checked
+            );
+
+            alert('프로젝트 정보가 업데이트되었습니다.');
+
+            // 프로젝트 목록 갱신
+            currentProjects = await (window as any).postgresApi.getProjects();
+            updateProjectDisplay();
+        } catch (error: any) {
+            alert(`정보 업데이트 실패: ${error.message}`);
+        }
+    };
+
+    /**
+     * 비밀번호 변경
+     */
+    const changePassword = async (): Promise<void> => {
+        const currentProjectId = (window as any).postgresApi.getCurrentProject();
+        if (!currentProjectId) return;
+
+        const currentPasswordInput = document.getElementById('current-password') as HTMLInputElement;
+        const newPasswordInput = document.getElementById('new-password') as HTMLInputElement;
+
+        if (!currentPasswordInput.value || !newPasswordInput.value) {
+            alert('모든 필드를 입력해주세요.');
+            return;
+        }
+
+        try {
+            await (window as any).postgresApi.updateProjectPassword(
+                currentProjectId,
+                currentPasswordInput.value,
+                newPasswordInput.value
+            );
+
+            alert('비밀번호가 변경되었습니다.');
+
+            // 폼 초기화
+            currentPasswordInput.value = '';
+            newPasswordInput.value = '';
+        } catch (error: any) {
+            alert(`비밀번호 변경 실패: ${error.message}`);
+        }
+    };
+
+    /**
+     * 비밀번호 추가
+     */
+    const addPassword = async (): Promise<void> => {
+        const currentProjectId = (window as any).postgresApi.getCurrentProject();
+        if (!currentProjectId) return;
+
+        const newPasswordInput = document.getElementById('add-new-password') as HTMLInputElement;
+
+        if (!newPasswordInput.value) {
+            alert('비밀번호를 입력해주세요.');
+            return;
+        }
+
+        try {
+            await (window as any).postgresApi.addProjectPassword(
+                currentProjectId,
+                newPasswordInput.value
+            );
+
+            alert('비밀번호가 추가되었습니다.');
+
+            // 폼 초기화
+            newPasswordInput.value = '';
+        } catch (error: any) {
+            alert(`비밀번호 추가 실패: ${error.message}`);
+        }
+    };
+
+    /**
+     * 비밀번호 제거
+     */
+    const removePassword = async (): Promise<void> => {
+        const currentProjectId = (window as any).postgresApi.getCurrentProject();
+        if (!currentProjectId) return;
+
+        const currentPasswordInput = document.getElementById('remove-current-password') as HTMLInputElement;
+
+        if (!currentPasswordInput.value) {
+            alert('현재 비밀번호를 입력해주세요.');
+            return;
+        }
+
+        if (!confirm('정말로 비밀번호를 제거하시겠습니까? 누구나 이 프로젝트에 접근할 수 있게 됩니다.')) {
+            return;
+        }
+
+        try {
+            await (window as any).postgresApi.removeProjectPassword(
+                currentProjectId,
+                currentPasswordInput.value
+            );
+
+            alert('비밀번호가 제거되었습니다.');
+
+            // 폼 초기화
+            currentPasswordInput.value = '';
+        } catch (error: any) {
+            alert(`비밀번호 제거 실패: ${error.message}`);
+        }
+    };
+
+    /**
+     * 프로젝트 삭제
+     */
+    const deleteProject = async (): Promise<void> => {
+        const currentProjectId = (window as any).postgresApi.getCurrentProject();
+        if (!currentProjectId) return;
+
+        // 프로젝트 이름 확인을 위한 첫 번째 확인
+        const project = currentProjects.find(p => p.id === currentProjectId);
+        const projectName = project?.name || '현재 프로젝트';
+
+        const confirmation = prompt(
+            `정말로 이 프로젝트를 삭제하시겠습니까?\n\n` +
+            `이 작업은 되돌릴 수 없습니다.\n` +
+            `계속하려면 프로젝트 이름 "${projectName}"을 입력하세요.`
+        );
+
+        if (confirmation !== projectName) {
+            if (confirmation !== null) {
+                alert('프로젝트 이름이 일치하지 않습니다.');
+            }
+            return;
+        }
+
+        try {
+            await (window as any).postgresApi.deleteProject(currentProjectId);
+
+            alert('프로젝트가 삭제되었습니다.');
+
+            // 현재 프로젝트 ID 제거
+            (window as any).postgresApi.setCurrentProject(null);
+
+            // 모달 닫기
+            if (modalElement) {
+                modalElement.remove();
+                modalElement = null;
+            }
+
+            // 페이지 새로고침
+            window.location.href = window.location.origin;
+        } catch (error: any) {
+            alert(`프로젝트 삭제 실패: ${error.message}`);
+        }
+    };
+
     /**
      * 프로젝트 목록 로드
      */
@@ -852,6 +1216,46 @@ const createProjectManager = () => {
             .btn-sm {
                 padding: 6px 12px;
                 font-size: 12px;
+            }
+
+            .settings-section {
+                margin-bottom: 30px;
+                padding: 20px;
+                border: 1px solid #e0e0e0;
+                border-radius: 4px;
+            }
+
+            .settings-section h4 {
+                margin-top: 0;
+                margin-bottom: 15px;
+                color: #333;
+            }
+
+            .settings-section.danger-zone {
+                border-color: #ff4444;
+                background: #fff5f5;
+            }
+
+            .btn-danger {
+                background: #ff4444;
+                color: white;
+            }
+
+            .btn-danger:hover {
+                background: #cc0000;
+            }
+
+            .password-section {
+                margin-bottom: 15px;
+                padding: 15px;
+                background: #f9f9f9;
+                border-radius: 4px;
+            }
+
+            .password-section h5 {
+                margin-top: 0;
+                margin-bottom: 10px;
+                font-size: 14px;
             }
         `;
         document.head.appendChild(style);
