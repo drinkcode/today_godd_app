@@ -127,7 +127,8 @@ defmodule GanttPhoenixWeb.ProjectController do
       attrs = %{
         name: Map.get(params, "name"),
         description: Map.get(params, "description"),
-        is_public: Map.get(params, "is_public")
+        is_public: Map.get(params, "is_public"),
+        require_password_for_access: Map.get(params, "require_password_for_access")
       }
 
       case Projects.update_project_info(id, attrs) do

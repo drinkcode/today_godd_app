@@ -176,7 +176,7 @@ const createPostgresApiService = () => {
         /**
          * 프로젝트 정보 업데이트
          */
-        updateProject: async (projectId: string, name: string, description?: string, isPublic?: boolean): Promise<any> => {
+        updateProject: async (projectId: string, name: string, description?: string, isPublic?: boolean, requirePasswordForAccess?: boolean): Promise<any> => {
             try {
                 const response = await fetch(`${window.location.origin}/api/projects/${projectId}`, {
                     method: 'PUT',
@@ -184,7 +184,12 @@ const createPostgresApiService = () => {
                     headers: {
                         'Content-Type': 'application/json',
                     },
-                    body: JSON.stringify({ name, description, is_public: isPublic })
+                    body: JSON.stringify({
+                        name,
+                        description,
+                        is_public: isPublic,
+                        require_password_for_access: requirePasswordForAccess
+                    })
                 });
 
                 if (!response.ok) {

@@ -35,12 +35,12 @@ defmodule GanttPhoenix.Projects.Project do
   end
 
   @doc """
-  Changeset for updating project information (name, description, is_public).
+  Changeset for updating project information (name, description, is_public, require_password_for_access).
   Does not allow updating password or id.
   """
   def update_info_changeset(project, attrs) do
     project
-    |> cast(attrs, [:name, :description, :is_public])
+    |> cast(attrs, [:name, :description, :is_public, :require_password_for_access])
     |> validate_required([:name])
   end
 

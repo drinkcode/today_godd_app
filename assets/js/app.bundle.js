@@ -3112,7 +3112,7 @@
       /**
        * 프로젝트 정보 업데이트
        */
-      updateProject: async (projectId, name, description, isPublic) => {
+      updateProject: async (projectId, name, description, isPublic, requirePasswordForAccess) => {
         try {
           const response = await fetch(`${window.location.origin}/api/projects/${projectId}`, {
             method: "PUT",
@@ -3120,7 +3120,12 @@
             headers: {
               "Content-Type": "application/json"
             },
-            body: JSON.stringify({ name, description, is_public: isPublic })
+            body: JSON.stringify({
+              name,
+              description,
+              is_public: isPublic,
+              require_password_for_access: requirePasswordForAccess
+            })
           });
           if (!response.ok) {
             const error = await response.json();
@@ -3310,87 +3315,63 @@
 
                     <!-- 1\uB2E8\uACC4: \uACF5\uAC1C \uC5EC\uBD80 -->
                     <div class="form-group">
-                        <label style="display: block; margin-bottom: 10px; font-weight: bold;">\uACF5\uAC1C \uC124\uC815</label>
-                        <div style="margin-bottom: 10px;">
-                            <label style="display: block; padding: 10px; border: 2px solid #e0e0e0; border-radius: 4px; cursor: pointer; margin-bottom: 8px;">
-                                <input type="radio" name="project-visibility" value="public" checked>
-                                <strong style="margin-left: 8px;">\uACF5\uAC1C</strong>
-                                <small style="display: block; margin-left: 28px; color: #666; margin-top: 4px;">
-                                    \uD504\uB85C\uC81D\uD2B8 \uBAA9\uB85D\uC5D0 \uD45C\uC2DC\uB429\uB2C8\uB2E4
-                                </small>
-                            </label>
-                            <label style="display: block; padding: 10px; border: 2px solid #e0e0e0; border-radius: 4px; cursor: pointer;">
-                                <input type="radio" name="project-visibility" value="private">
-                                <strong style="margin-left: 8px;">\uBE44\uACF5\uAC1C</strong>
-                                <span style="
-                                    display: inline-block;
-                                    margin-left: 8px;
-                                    padding: 2px 8px;
-                                    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-                                    color: white;
-                                    font-size: 11px;
-                                    font-weight: 600;
-                                    border-radius: 12px;
-                                    text-transform: uppercase;
-                                    letter-spacing: 0.5px;
-                                ">Premium</span>
-                                <small style="display: block; margin-left: 28px; color: #666; margin-top: 4px;">
-                                    \uB9C1\uD06C\uB97C \uC544\uB294 \uC0AC\uB78C\uB9CC \uC811\uADFC\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4
-                                </small>
-                            </label>
+                        <label style="display: block; margin-bottom: 16px; font-weight: bold; font-size: 15px;">\uACF5\uAC1C \uC124\uC815</label>
+                        <div class="option-cards-grid">
+                            <div class="option-card selected" data-value="public" data-radio="project-visibility">
+                                <input type="radio" name="project-visibility" value="public" checked style="display: none;">
+                                <div class="card-icon">\u{1F310}</div>
+                                <div class="card-title">\uACF5\uAC1C</div>
+                                <div class="card-description">\uD504\uB85C\uC81D\uD2B8 \uBAA9\uB85D\uC5D0 \uD45C\uC2DC\uB429\uB2C8\uB2E4</div>
+                            </div>
+                            <div class="option-card" data-value="private" data-radio="project-visibility">
+                                <input type="radio" name="project-visibility" value="private" style="display: none;">
+                                <div class="card-icon">\u{1F512}</div>
+                                <div class="card-title">
+                                    \uBE44\uACF5\uAC1C
+                                    <span class="premium-badge-inline">Premium</span>
+                                </div>
+                                <div class="card-description">\uB9C1\uD06C\uB97C \uC544\uB294 \uC0AC\uB78C\uB9CC \uC811\uADFC\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4</div>
+                            </div>
                         </div>
                     </div>
 
                     <!-- 2\uB2E8\uACC4: \uC678\uBD80\uC778 \uC811\uC18D \uBCF4\uC548 \uC124\uC815 -->
                     <div class="form-group">
-                        <label style="display: block; margin-bottom: 10px; font-weight: bold;">\uC678\uBD80\uC778 \uC811\uC18D \uBCF4\uC548</label>
+                        <label style="display: block; margin-bottom: 16px; font-weight: bold; font-size: 15px;">\uC678\uBD80\uC778 \uC811\uC18D \uBCF4\uC548</label>
                         <div id="security-options">
                             <!-- \uACF5\uAC1C \uC120\uD0DD \uC2DC \uC635\uC158 -->
-                            <div id="public-security-options">
-                                <label style="display: block; padding: 10px; border: 2px solid #e0e0e0; border-radius: 4px; cursor: pointer; margin-bottom: 8px;">
-                                    <input type="radio" name="security-level" value="no-password" checked>
-                                    <strong style="margin-left: 8px;">\uBE44\uBC00\uBC88\uD638 \uC5C6\uC774 \uC811\uC18D \uAC00\uB2A5</strong>
-                                    <small style="display: block; margin-left: 28px; color: #666; margin-top: 4px;">
-                                        \uB204\uAD6C\uB098 \uC790\uC720\uB86D\uAC8C \uD504\uB85C\uC81D\uD2B8\uB97C \uBCFC \uC218 \uC788\uC2B5\uB2C8\uB2E4
-                                    </small>
-                                </label>
-                                <label style="display: block; padding: 10px; border: 2px solid #e0e0e0; border-radius: 4px; cursor: pointer;">
-                                    <input type="radio" name="security-level" value="password">
-                                    <strong style="margin-left: 8px;">\uBE44\uBC00\uBC88\uD638 \uD544\uC694</strong>
-                                    <span style="
-                                        display: inline-block;
-                                        margin-left: 8px;
-                                        padding: 2px 8px;
-                                        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-                                        color: white;
-                                        font-size: 11px;
-                                        font-weight: 600;
-                                        border-radius: 12px;
-                                        text-transform: uppercase;
-                                        letter-spacing: 0.5px;
-                                    ">Premium</span>
-                                    <small style="display: block; margin-left: 28px; color: #666; margin-top: 4px;">
-                                        \uBE44\uBC00\uBC88\uD638\uB97C \uC785\uB825\uD574\uC57C \uD504\uB85C\uC81D\uD2B8\uB97C \uBCFC \uC218 \uC788\uC2B5\uB2C8\uB2E4
-                                    </small>
-                                </label>
+                            <div id="public-security-options" class="option-cards-grid">
+                                <div class="option-card selected" data-value="no-password" data-radio="security-level">
+                                    <input type="radio" name="security-level" value="no-password" checked style="display: none;">
+                                    <div class="card-icon">\u2713</div>
+                                    <div class="card-title">\uBE44\uBC00\uBC88\uD638 \uC5C6\uC774 \uC811\uC18D</div>
+                                    <div class="card-description">\uB204\uAD6C\uB098 \uC790\uC720\uB86D\uAC8C \uD504\uB85C\uC81D\uD2B8\uB97C \uBCFC \uC218 \uC788\uC2B5\uB2C8\uB2E4</div>
+                                </div>
+                                <div class="option-card" data-value="password" data-radio="security-level">
+                                    <input type="radio" name="security-level" value="password" style="display: none;">
+                                    <div class="card-icon">\u{1F511}</div>
+                                    <div class="card-title">
+                                        \uBE44\uBC00\uBC88\uD638 \uD544\uC694
+                                        <span class="premium-badge-inline">Premium</span>
+                                    </div>
+                                    <div class="card-description">\uBE44\uBC00\uBC88\uD638\uB97C \uC785\uB825\uD574\uC57C \uD504\uB85C\uC81D\uD2B8\uB97C \uBCFC \uC218 \uC788\uC2B5\uB2C8\uB2E4</div>
+                                </div>
                             </div>
 
                             <!-- \uBE44\uACF5\uAC1C \uC120\uD0DD \uC2DC \uC635\uC158 -->
-                            <div id="private-security-options" style="display: none;">
-                                <label style="display: block; padding: 10px; border: 2px solid #e0e0e0; border-radius: 4px; cursor: pointer; margin-bottom: 8px;">
-                                    <input type="radio" name="security-level" value="link-only">
-                                    <strong style="margin-left: 8px;">\uB9C1\uD06C\uB9CC\uC73C\uB85C \uC811\uC18D</strong>
-                                    <small style="display: block; margin-left: 28px; color: #666; margin-top: 4px;">
-                                        \uB9C1\uD06C\uAC00 \uC788\uC73C\uBA74 \uBE44\uBC00\uBC88\uD638 \uC5C6\uC774 \uBCFC \uC218 \uC788\uC2B5\uB2C8\uB2E4
-                                    </small>
-                                </label>
-                                <label style="display: block; padding: 10px; border: 2px solid #e0e0e0; border-radius: 4px; cursor: pointer;">
-                                    <input type="radio" name="security-level" value="link-password">
-                                    <strong style="margin-left: 8px;">\uB9C1\uD06C + \uBE44\uBC00\uBC88\uD638</strong>
-                                    <small style="display: block; margin-left: 28px; color: #666; margin-top: 4px;">
-                                        \uB9C1\uD06C\uC640 \uBE44\uBC00\uBC88\uD638 \uBAA8\uB450 \uD544\uC694\uD569\uB2C8\uB2E4
-                                    </small>
-                                </label>
+                            <div id="private-security-options" class="option-cards-grid" style="display: none;">
+                                <div class="option-card" data-value="link-only" data-radio="security-level">
+                                    <input type="radio" name="security-level" value="link-only" style="display: none;">
+                                    <div class="card-icon">\u{1F517}</div>
+                                    <div class="card-title">\uB9C1\uD06C\uB9CC\uC73C\uB85C \uC811\uC18D</div>
+                                    <div class="card-description">\uB9C1\uD06C\uAC00 \uC788\uC73C\uBA74 \uBE44\uBC00\uBC88\uD638 \uC5C6\uC774 \uBCFC \uC218 \uC788\uC2B5\uB2C8\uB2E4</div>
+                                </div>
+                                <div class="option-card" data-value="link-password" data-radio="security-level">
+                                    <input type="radio" name="security-level" value="link-password" style="display: none;">
+                                    <div class="card-icon">\u{1F510}</div>
+                                    <div class="card-title">\uB9C1\uD06C + \uBE44\uBC00\uBC88\uD638</div>
+                                    <div class="card-description">\uB9C1\uD06C\uC640 \uBE44\uBC00\uBC88\uD638 \uBAA8\uB450 \uD544\uC694\uD569\uB2C8\uB2E4</div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -3415,12 +3396,70 @@
                             <label for="settings-project-description">\uC124\uBA85</label>
                             <textarea id="settings-project-description" rows="3"></textarea>
                         </div>
+
+                        <!-- \uACF5\uAC1C \uC124\uC815 -->
                         <div class="form-group">
-                            <label>
-                                <input type="checkbox" id="settings-project-public">
-                                \uACF5\uAC1C \uD504\uB85C\uC81D\uD2B8 (\uBAA9\uB85D\uC5D0 \uD45C\uC2DC)
-                            </label>
+                            <label style="display: block; margin-bottom: 16px; font-weight: bold; font-size: 15px;">\uACF5\uAC1C \uC124\uC815</label>
+                            <div class="option-cards-grid">
+                                <div class="option-card" data-value="public" data-radio="settings-visibility">
+                                    <input type="radio" name="settings-visibility" value="public" style="display: none;">
+                                    <div class="card-icon">\u{1F310}</div>
+                                    <div class="card-title">\uACF5\uAC1C</div>
+                                    <div class="card-description">\uD504\uB85C\uC81D\uD2B8 \uBAA9\uB85D\uC5D0 \uD45C\uC2DC\uB429\uB2C8\uB2E4</div>
+                                </div>
+                                <div class="option-card" data-value="private" data-radio="settings-visibility">
+                                    <input type="radio" name="settings-visibility" value="private" style="display: none;">
+                                    <div class="card-icon">\u{1F512}</div>
+                                    <div class="card-title">
+                                        \uBE44\uACF5\uAC1C
+                                        <span class="premium-badge-inline">Premium</span>
+                                    </div>
+                                    <div class="card-description">\uB9C1\uD06C\uB97C \uC544\uB294 \uC0AC\uB78C\uB9CC \uC811\uADFC\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4</div>
+                                </div>
+                            </div>
                         </div>
+
+                        <!-- \uC678\uBD80\uC778 \uC811\uC18D \uBCF4\uC548 -->
+                        <div class="form-group">
+                            <label style="display: block; margin-bottom: 16px; font-weight: bold; font-size: 15px;">\uC678\uBD80\uC778 \uC811\uC18D \uBCF4\uC548</label>
+                            <div id="settings-security-options">
+                                <!-- \uACF5\uAC1C \uC120\uD0DD \uC2DC \uC635\uC158 -->
+                                <div id="settings-public-security" class="option-cards-grid">
+                                    <div class="option-card" data-value="no-password" data-radio="settings-security">
+                                        <input type="radio" name="settings-security" value="no-password" style="display: none;">
+                                        <div class="card-icon">\u2713</div>
+                                        <div class="card-title">\uBE44\uBC00\uBC88\uD638 \uC5C6\uC774 \uC811\uC18D</div>
+                                        <div class="card-description">\uB204\uAD6C\uB098 \uC790\uC720\uB86D\uAC8C \uD504\uB85C\uC81D\uD2B8\uB97C \uBCFC \uC218 \uC788\uC2B5\uB2C8\uB2E4</div>
+                                    </div>
+                                    <div class="option-card" data-value="password" data-radio="settings-security">
+                                        <input type="radio" name="settings-security" value="password" style="display: none;">
+                                        <div class="card-icon">\u{1F511}</div>
+                                        <div class="card-title">
+                                            \uBE44\uBC00\uBC88\uD638 \uD544\uC694
+                                            <span class="premium-badge-inline">Premium</span>
+                                        </div>
+                                        <div class="card-description">\uBE44\uBC00\uBC88\uD638\uB97C \uC785\uB825\uD574\uC57C \uD504\uB85C\uC81D\uD2B8\uB97C \uBCFC \uC218 \uC788\uC2B5\uB2C8\uB2E4</div>
+                                    </div>
+                                </div>
+
+                                <!-- \uBE44\uACF5\uAC1C \uC120\uD0DD \uC2DC \uC635\uC158 -->
+                                <div id="settings-private-security" class="option-cards-grid" style="display: none;">
+                                    <div class="option-card" data-value="link-only" data-radio="settings-security">
+                                        <input type="radio" name="settings-security" value="link-only" style="display: none;">
+                                        <div class="card-icon">\u{1F517}</div>
+                                        <div class="card-title">\uB9C1\uD06C\uB9CC\uC73C\uB85C \uC811\uC18D</div>
+                                        <div class="card-description">\uB9C1\uD06C\uAC00 \uC788\uC73C\uBA74 \uBE44\uBC00\uBC88\uD638 \uC5C6\uC774 \uBCFC \uC218 \uC788\uC2B5\uB2C8\uB2E4</div>
+                                    </div>
+                                    <div class="option-card" data-value="link-password" data-radio="settings-security">
+                                        <input type="radio" name="settings-security" value="link-password" style="display: none;">
+                                        <div class="card-icon">\u{1F510}</div>
+                                        <div class="card-title">\uB9C1\uD06C + \uBE44\uBC00\uBC88\uD638</div>
+                                        <div class="card-description">\uB9C1\uD06C\uC640 \uBE44\uBC00\uBC88\uD638 \uBAA8\uB450 \uD544\uC694\uD569\uB2C8\uB2E4</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
                         <button type="submit" class="btn btn-primary">\uC815\uBCF4 \uC5C5\uB370\uC774\uD2B8</button>
                     </form>
                 </div>
@@ -3476,23 +3515,39 @@
           await createProject();
         });
       }
-      const visibilityRadios = modalElement.querySelectorAll('input[name="project-visibility"]');
-      const publicSecurityOptions = modalElement.querySelector("#public-security-options");
-      const privateSecurityOptions = modalElement.querySelector("#private-security-options");
-      visibilityRadios.forEach((radio) => {
-        radio.addEventListener("change", (e) => {
-          const target = e.target;
-          const isPublic = target.value === "public";
-          if (publicSecurityOptions && privateSecurityOptions) {
-            publicSecurityOptions.style.display = isPublic ? "block" : "none";
-            privateSecurityOptions.style.display = isPublic ? "none" : "block";
-          }
-          if (isPublic) {
-            const noPasswordRadio = modalElement.querySelector('input[name="security-level"][value="no-password"]');
-            if (noPasswordRadio) noPasswordRadio.checked = true;
-          } else {
-            const linkOnlyRadio = modalElement.querySelector('input[name="security-level"][value="link-only"]');
-            if (linkOnlyRadio) linkOnlyRadio.checked = true;
+      const optionCards = modalElement.querySelectorAll(".option-card");
+      optionCards.forEach((card) => {
+        card.addEventListener("click", () => {
+          const radioName = card.getAttribute("data-radio");
+          const radioValue = card.getAttribute("data-value");
+          const sameGroupCards = modalElement.querySelectorAll(`.option-card[data-radio="${radioName}"]`);
+          sameGroupCards.forEach((c) => c.classList.remove("selected"));
+          card.classList.add("selected");
+          const radio = card.querySelector(`input[name="${radioName}"][value="${radioValue}"]`);
+          if (radio) radio.checked = true;
+          if (radioName === "project-visibility") {
+            const publicSecurityOptions = modalElement.querySelector("#public-security-options");
+            const privateSecurityOptions = modalElement.querySelector("#private-security-options");
+            const isPublic = radioValue === "public";
+            if (publicSecurityOptions && privateSecurityOptions) {
+              publicSecurityOptions.style.display = isPublic ? "grid" : "none";
+              privateSecurityOptions.style.display = isPublic ? "none" : "grid";
+            }
+            if (isPublic) {
+              const noPasswordCard = modalElement.querySelector('.option-card[data-value="no-password"]');
+              const noPasswordRadio = modalElement.querySelector('input[name="security-level"][value="no-password"]');
+              if (noPasswordCard && noPasswordRadio) {
+                noPasswordCard.classList.add("selected");
+                noPasswordRadio.checked = true;
+              }
+            } else {
+              const linkOnlyCard = modalElement.querySelector('.option-card[data-value="link-only"]');
+              const linkOnlyRadio = modalElement.querySelector('input[name="security-level"][value="link-only"]');
+              if (linkOnlyCard && linkOnlyRadio) {
+                linkOnlyCard.classList.add("selected");
+                linkOnlyRadio.checked = true;
+              }
+            }
           }
         });
       });
@@ -3527,10 +3582,44 @@
         if (projectInfo) {
           const nameInput = document.getElementById("settings-project-name");
           const descInput = document.getElementById("settings-project-description");
-          const publicCheckbox = document.getElementById("settings-project-public");
           if (nameInput) nameInput.value = projectInfo.name;
           if (descInput) descInput.value = projectInfo.description || "";
-          if (publicCheckbox) publicCheckbox.checked = projectInfo.is_public;
+          const isPublic = projectInfo.is_public;
+          const requirePasswordForAccess = projectInfo.require_password_for_access || false;
+          const visibilityCards = modalElement?.querySelectorAll('.option-card[data-radio="settings-visibility"]');
+          visibilityCards?.forEach((card) => {
+            const value = card.getAttribute("data-value");
+            const radio = card.querySelector('input[type="radio"]');
+            if (value === (isPublic ? "public" : "private")) {
+              card.classList.add("selected");
+              if (radio) radio.checked = true;
+            } else {
+              card.classList.remove("selected");
+            }
+          });
+          const settingsPublicSecurity = modalElement?.querySelector("#settings-public-security");
+          const settingsPrivateSecurity = modalElement?.querySelector("#settings-private-security");
+          if (settingsPublicSecurity && settingsPrivateSecurity) {
+            settingsPublicSecurity.style.display = isPublic ? "grid" : "none";
+            settingsPrivateSecurity.style.display = isPublic ? "none" : "grid";
+          }
+          let securityValue = "";
+          if (isPublic) {
+            securityValue = requirePasswordForAccess ? "password" : "no-password";
+          } else {
+            securityValue = requirePasswordForAccess ? "link-password" : "link-only";
+          }
+          const securityCards = modalElement?.querySelectorAll('.option-card[data-radio="settings-security"]');
+          securityCards?.forEach((card) => {
+            const value = card.getAttribute("data-value");
+            const radio = card.querySelector('input[type="radio"]');
+            if (value === securityValue) {
+              card.classList.add("selected");
+              if (radio) radio.checked = true;
+            } else {
+              card.classList.remove("selected");
+            }
+          });
         }
         renderPasswordManagement();
         setupSettingsEventListeners();
@@ -3562,6 +3651,44 @@
         `;
     };
     const setupSettingsEventListeners = () => {
+      const settingsCards = document.querySelectorAll("#settings-tab .option-card");
+      settingsCards.forEach((card) => {
+        card.addEventListener("click", () => {
+          const radioName = card.getAttribute("data-radio");
+          const radioValue = card.getAttribute("data-value");
+          const sameGroupCards = document.querySelectorAll(`#settings-tab .option-card[data-radio="${radioName}"]`);
+          sameGroupCards.forEach((c) => c.classList.remove("selected"));
+          card.classList.add("selected");
+          const radio = card.querySelector(`input[name="${radioName}"][value="${radioValue}"]`);
+          if (radio) radio.checked = true;
+          if (radioName === "settings-visibility") {
+            const settingsPublicSecurity = document.querySelector("#settings-public-security");
+            const settingsPrivateSecurity = document.querySelector("#settings-private-security");
+            const isPublic = radioValue === "public";
+            if (settingsPublicSecurity && settingsPrivateSecurity) {
+              settingsPublicSecurity.style.display = isPublic ? "grid" : "none";
+              settingsPrivateSecurity.style.display = isPublic ? "none" : "grid";
+            }
+            if (isPublic) {
+              const noPasswordCard = document.querySelector('#settings-tab .option-card[data-value="no-password"]');
+              const noPasswordRadio = document.querySelector('input[name="settings-security"][value="no-password"]');
+              if (noPasswordCard && noPasswordRadio) {
+                document.querySelectorAll('#settings-tab .option-card[data-radio="settings-security"]').forEach((c) => c.classList.remove("selected"));
+                noPasswordCard.classList.add("selected");
+                noPasswordRadio.checked = true;
+              }
+            } else {
+              const linkOnlyCard = document.querySelector('#settings-tab .option-card[data-value="link-only"]');
+              const linkOnlyRadio = document.querySelector('input[name="settings-security"][value="link-only"]');
+              if (linkOnlyCard && linkOnlyRadio) {
+                document.querySelectorAll('#settings-tab .option-card[data-radio="settings-security"]').forEach((c) => c.classList.remove("selected"));
+                linkOnlyCard.classList.add("selected");
+                linkOnlyRadio.checked = true;
+              }
+            }
+          }
+        });
+      });
       const updateInfoForm = document.getElementById("update-project-info-form");
       if (updateInfoForm) {
         updateInfoForm.addEventListener("submit", async (e) => {
@@ -3588,17 +3715,22 @@
       if (!currentProjectId) return;
       const nameInput = document.getElementById("settings-project-name");
       const descInput = document.getElementById("settings-project-description");
-      const publicCheckbox = document.getElementById("settings-project-public");
+      const visibilityRadio = document.querySelector('input[name="settings-visibility"]:checked');
+      const securityRadio = document.querySelector('input[name="settings-security"]:checked');
       if (!nameInput.value.trim()) {
         alert("\uD504\uB85C\uC81D\uD2B8 \uC774\uB984\uC744 \uC785\uB825\uD574\uC8FC\uC138\uC694.");
         return;
       }
+      const isPublic = visibilityRadio?.value === "public";
+      const securityLevel = securityRadio?.value || "no-password";
+      const requirePasswordForAccess = securityLevel === "password" || securityLevel === "link-password";
       try {
         await window.postgresApi.updateProject(
           currentProjectId,
           nameInput.value.trim(),
           descInput.value.trim() || void 0,
-          publicCheckbox.checked
+          isPublic,
+          requirePasswordForAccess
         );
         alert("\uD504\uB85C\uC81D\uD2B8 \uC815\uBCF4\uAC00 \uC5C5\uB370\uC774\uD2B8\uB418\uC5C8\uC2B5\uB2C8\uB2E4.");
         currentProjects = await window.postgresApi.getProjects();
@@ -4168,6 +4300,93 @@ URL\uC744 \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBCF5\uC0AC\uD558\uC2DC\uACA0\uC2B5\uB
                 margin-top: 0;
                 margin-bottom: 10px;
                 font-size: 14px;
+            }
+
+            /* \uCE74\uB4DC \uADF8\uB9AC\uB4DC \uB808\uC774\uC544\uC6C3 */
+            .option-cards-grid {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 16px;
+                margin-bottom: 10px;
+            }
+
+            /* \uC635\uC158 \uCE74\uB4DC \uC2A4\uD0C0\uC77C */
+            .option-card {
+                position: relative;
+                padding: 24px 20px;
+                border: 2px solid #e0e0e0;
+                border-radius: 12px;
+                cursor: pointer;
+                transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+                background: #ffffff;
+                box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+                text-align: center;
+            }
+
+            /* \uCE74\uB4DC \uD638\uBC84 \uD6A8\uACFC */
+            .option-card:hover {
+                transform: translateY(-2px) scale(1.02);
+                box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+                border-color: #b0b0b0;
+            }
+
+            /* \uC120\uD0DD\uB41C \uCE74\uB4DC */
+            .option-card.selected {
+                border: 2px solid transparent;
+                background: linear-gradient(white, white) padding-box,
+                            linear-gradient(135deg, #667eea 0%, #764ba2 100%) border-box;
+                box-shadow: 0 4px 12px rgba(102, 126, 234, 0.25);
+            }
+
+            /* \uC120\uD0DD\uB41C \uCE74\uB4DC \uD638\uBC84 */
+            .option-card.selected:hover {
+                transform: translateY(-2px) scale(1.02);
+                box-shadow: 0 8px 20px rgba(102, 126, 234, 0.35);
+            }
+
+            /* \uCE74\uB4DC \uC544\uC774\uCF58 */
+            .card-icon {
+                font-size: 36px;
+                margin-bottom: 12px;
+                line-height: 1;
+            }
+
+            /* \uCE74\uB4DC \uC81C\uBAA9 */
+            .card-title {
+                font-size: 15px;
+                font-weight: 600;
+                color: #333;
+                margin-bottom: 8px;
+                line-height: 1.4;
+            }
+
+            /* \uCE74\uB4DC \uC124\uBA85 */
+            .card-description {
+                font-size: 13px;
+                color: #666;
+                line-height: 1.5;
+            }
+
+            /* Premium \uBC43\uC9C0 (\uC778\uB77C\uC778) */
+            .premium-badge-inline {
+                display: inline-block;
+                margin-left: 6px;
+                padding: 2px 8px;
+                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                color: white;
+                font-size: 10px;
+                font-weight: 600;
+                border-radius: 10px;
+                text-transform: uppercase;
+                letter-spacing: 0.5px;
+                vertical-align: middle;
+            }
+
+            /* \uBC18\uC751\uD615: \uBAA8\uBC14\uC77C\uC5D0\uC11C\uB294 1\uC5F4\uB85C */
+            @media (max-width: 600px) {
+                .option-cards-grid {
+                    grid-template-columns: 1fr;
+                }
             }
         `;
       document.head.appendChild(style);
