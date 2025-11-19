@@ -52,24 +52,23 @@ if (typeof (window as any).marked !== 'undefined') {
  * @param {string} taskId - 편집할 작업 또는 그룹의 ID
  * @returns {void}
  */
-function openEditTaskModal(taskId: string): void {
-    // 편집 잠금 상태 확인
-    if (isEditLocked) {
-        alert('🔒 편집하려면 잠금을 해제하세요');
-        return;
+function openEditTaskModal(taskId: string, readOnly: boolean = false): void {
+    // 잠금 상태면 읽기 전용으로 열기
+    if (isEditLocked && !readOnly) {
+        readOnly = true;
     }
 
     // 작업 찾기
     const task: Task | undefined = tasks.find(t => t.id === taskId);
     if (!task) {
-        console.error('편집할 작업을 찾을 수 없습니다. ID:', taskId); 
+        console.error('편집할 작업을 찾을 수 없습니다. ID:', taskId);
         return;
     }
 
     // 모달 요소 가져오기
     const modal = document.getElementById('taskEditModal') as HTMLElement;
     if (!modal) {
-        console.error('#taskEditModal 요소를 찾을 수 없습니다!'); 
+        console.error('#taskEditModal 요소를 찾을 수 없습니다!');
         return;
     }
     // 모달 내부 요소들 가져오기
@@ -85,9 +84,53 @@ function openEditTaskModal(taskId: string): void {
     const taskEndGroupElement = document.getElementById('editTaskEndGroup') as HTMLElement;
     const pinToTodayCheckbox = document.getElementById('editPinToToday') as HTMLInputElement;
     const pinToTopCheckbox = document.getElementById('editPinToTop') as HTMLInputElement;
-    
-    // 모달 제목 설정
-    modalTitle.textContent = task.isGroup ? '그룹 편집' : '작업 편집';
+    const saveBtn = document.getElementById('modalSaveBtn') as HTMLButtonElement;
+    const cancelBtn = document.getElementById('modalCancelBtn') as HTMLButtonElement;
+
+    // 읽기 전용 모드 설정
+    if (readOnly) {
+        // 모달 제목 변경
+        modalTitle.textContent = task.isGroup ? '그룹 보기' : '작업 보기';
+
+        // 모든 입력 필드 비활성화
+        taskNameInput.disabled = true;
+        taskStartDateInput.disabled = true;
+        taskEndDateInput.disabled = true;
+        taskDescriptionTextarea.disabled = true;
+        taskColorInput.disabled = true;
+        pinToTodayCheckbox.disabled = true;
+        pinToTopCheckbox.disabled = true;
+
+        // 저장 버튼 숨기기
+        if (saveBtn) saveBtn.style.display = 'none';
+
+        // 취소 버튼 텍스트 변경
+        if (cancelBtn) cancelBtn.textContent = '닫기';
+
+        // 모달에 읽기 전용 클래스 추가
+        modal.setAttribute('data-readonly', 'true');
+    } else {
+        // 편집 모드 설정
+        modalTitle.textContent = task.isGroup ? '그룹 편집' : '작업 편집';
+
+        // 모든 입력 필드 활성화
+        taskNameInput.disabled = false;
+        taskStartDateInput.disabled = false;
+        taskEndDateInput.disabled = false;
+        taskDescriptionTextarea.disabled = false;
+        taskColorInput.disabled = false;
+        pinToTodayCheckbox.disabled = false;
+        pinToTopCheckbox.disabled = false;
+
+        // 저장 버튼 표시
+        if (saveBtn) saveBtn.style.display = '';
+
+        // 취소 버튼 텍스트 복원
+        if (cancelBtn) cancelBtn.textContent = '취소';
+
+        // 읽기 전용 클래스 제거
+        modal.removeAttribute('data-readonly');
+    }
     
     // 폼 필드 값 설정
     taskIdInput.value = task.id;
@@ -134,32 +177,44 @@ function openEditTaskModal(taskId: string): void {
     // 마크다운 및 전체 화면 토글 버튼 초기화
     const markdownToggleBtn = document.getElementById('markdownToggleBtn') as HTMLButtonElement;
     const fullscreenToggleBtn = document.getElementById('fullscreenToggleBtn') as HTMLButtonElement;
+    const imageUploadBtn = document.getElementById('imageUploadBtn') as HTMLButtonElement;
     const taskDescriptionPreview = document.getElementById('editTaskDescriptionPreview') as HTMLElement;
-    
+
+    // 읽기 전용 모드에서는 편집 버튼들 숨기기
+    if (readOnly) {
+        if (imageUploadBtn) imageUploadBtn.style.display = 'none';
+        if (fullscreenToggleBtn) fullscreenToggleBtn.style.display = 'none';
+        // 마크다운 미리보기는 허용 (읽기용)
+        if (markdownToggleBtn) markdownToggleBtn.style.display = '';
+    } else {
+        if (imageUploadBtn) imageUploadBtn.style.display = '';
+        if (fullscreenToggleBtn) fullscreenToggleBtn.style.display = '';
+        if (markdownToggleBtn) markdownToggleBtn.style.display = '';
+    }
+
     // 마크다운 토글 버튼 초기화
     if (markdownToggleBtn && taskDescriptionPreview && taskDescriptionTextarea) {
         initMarkdownToggle(taskDescriptionTextarea, taskDescriptionPreview, markdownToggleBtn);
         // 키보드 단축키 툴팁 설정
         markdownToggleBtn.title = '마크다운 미리보기 (Ctrl+E)';
-        
+
         // 저장된 편집 모드 상태 복원
         const savedEditMode = localStorage.getItem('noteEditMode');
         if (savedEditMode === 'preview' && currentMarkdownToggle) {
             currentMarkdownToggle();
         }
     }
-    
+
     // 전체 화면 토글 버튼 초기화
-    if (fullscreenToggleBtn && taskDescriptionTextarea) {
+    if (fullscreenToggleBtn && taskDescriptionTextarea && !readOnly) {
         initFullscreenToggle(taskDescriptionTextarea, fullscreenToggleBtn);
     }
-    
-    // 이미지 업로드 기능 초기화 (한 번만 실행)
-    if (!isImageUploadInitialized) {
-        const imageUploadBtn = document.getElementById('imageUploadBtn') as HTMLButtonElement;
+
+    // 이미지 업로드 기능 초기화 (한 번만 실행, 읽기 전용이 아닐 때만)
+    if (!isImageUploadInitialized && !readOnly) {
         const imageFileInput = document.getElementById('imageFileInput') as HTMLInputElement;
         const textareaWrapper = document.querySelector('.textarea-wrapper') as HTMLElement;
-        
+
         if (imageUploadBtn && imageFileInput && textareaWrapper && taskDescriptionTextarea) {
             initImageUpload(taskDescriptionTextarea, imageUploadBtn, imageFileInput, textareaWrapper);
             isImageUploadInitialized = true;
@@ -173,11 +228,15 @@ function openEditTaskModal(taskId: string): void {
  * @returns {Promise<void>}
  */
 async function closeEditTaskModal(): Promise<void> {
-    // 닫기 전에 변경사항 저장
-    await saveTaskChanges();
-    
-    // 모달 숨기기
     const modal = document.getElementById('taskEditModal') as HTMLElement;
+
+    // 읽기 전용 모드가 아닐 때만 변경사항 저장
+    const isReadOnly = modal?.getAttribute('data-readonly') === 'true';
+    if (!isReadOnly) {
+        await saveTaskChanges();
+    }
+
+    // 모달 숨기기
     if (modal) modal.style.display = 'none';
     
     // 마크다운 모드 초기화

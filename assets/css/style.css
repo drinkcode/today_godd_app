@@ -1632,6 +1632,28 @@ body {
     margin-bottom: 25px;
 }
 
+/* 읽기 전용 모달 스타일 */
+[data-readonly="true"] .modal-body input:disabled,
+[data-readonly="true"] .modal-body textarea:disabled,
+[data-readonly="true"] .modal-body input[type="checkbox"]:disabled {
+    background-color: #f8f9fa;
+    color: #495057;
+    opacity: 1;
+    cursor: default;
+    border-color: #e9ecef;
+}
+
+[data-readonly="true"] .modal-body textarea:disabled {
+    resize: none;
+}
+
+[data-readonly="true"] .modal-title::after {
+    content: ' (읽기 전용)';
+    font-size: 0.85em;
+    color: #6c757d;
+    font-weight: 400;
+}
+
 .form-group {
     margin-bottom: 18px;
 }

@@ -1458,10 +1458,9 @@
       }
     });
   }
-  function openEditTaskModal(taskId) {
-    if (isEditLocked) {
-      alert("\u{1F512} \uD3B8\uC9D1\uD558\uB824\uBA74 \uC7A0\uAE08\uC744 \uD574\uC81C\uD558\uC138\uC694");
-      return;
+  function openEditTaskModal(taskId, readOnly = false) {
+    if (isEditLocked && !readOnly) {
+      readOnly = true;
     }
     const task = tasks.find((t) => t.id === taskId);
     if (!task) {
@@ -1485,7 +1484,33 @@
     const taskEndGroupElement = document.getElementById("editTaskEndGroup");
     const pinToTodayCheckbox = document.getElementById("editPinToToday");
     const pinToTopCheckbox = document.getElementById("editPinToTop");
-    modalTitle.textContent = task.isGroup ? "\uADF8\uB8F9 \uD3B8\uC9D1" : "\uC791\uC5C5 \uD3B8\uC9D1";
+    const saveBtn = document.getElementById("modalSaveBtn");
+    const cancelBtn = document.getElementById("modalCancelBtn");
+    if (readOnly) {
+      modalTitle.textContent = task.isGroup ? "\uADF8\uB8F9 \uBCF4\uAE30" : "\uC791\uC5C5 \uBCF4\uAE30";
+      taskNameInput.disabled = true;
+      taskStartDateInput.disabled = true;
+      taskEndDateInput.disabled = true;
+      taskDescriptionTextarea.disabled = true;
+      taskColorInput.disabled = true;
+      pinToTodayCheckbox.disabled = true;
+      pinToTopCheckbox.disabled = true;
+      if (saveBtn) saveBtn.style.display = "none";
+      if (cancelBtn) cancelBtn.textContent = "\uB2EB\uAE30";
+      modal.setAttribute("data-readonly", "true");
+    } else {
+      modalTitle.textContent = task.isGroup ? "\uADF8\uB8F9 \uD3B8\uC9D1" : "\uC791\uC5C5 \uD3B8\uC9D1";
+      taskNameInput.disabled = false;
+      taskStartDateInput.disabled = false;
+      taskEndDateInput.disabled = false;
+      taskDescriptionTextarea.disabled = false;
+      taskColorInput.disabled = false;
+      pinToTodayCheckbox.disabled = false;
+      pinToTopCheckbox.disabled = false;
+      if (saveBtn) saveBtn.style.display = "";
+      if (cancelBtn) cancelBtn.textContent = "\uCDE8\uC18C";
+      modal.removeAttribute("data-readonly");
+    }
     taskIdInput.value = task.id;
     taskNameInput.value = task.name;
     if (task.isGroup) {
@@ -1514,7 +1539,17 @@
     colorManager.renderColorPalette();
     const markdownToggleBtn = document.getElementById("markdownToggleBtn");
     const fullscreenToggleBtn = document.getElementById("fullscreenToggleBtn");
+    const imageUploadBtn = document.getElementById("imageUploadBtn");
     const taskDescriptionPreview = document.getElementById("editTaskDescriptionPreview");
+    if (readOnly) {
+      if (imageUploadBtn) imageUploadBtn.style.display = "none";
+      if (fullscreenToggleBtn) fullscreenToggleBtn.style.display = "none";
+      if (markdownToggleBtn) markdownToggleBtn.style.display = "";
+    } else {
+      if (imageUploadBtn) imageUploadBtn.style.display = "";
+      if (fullscreenToggleBtn) fullscreenToggleBtn.style.display = "";
+      if (markdownToggleBtn) markdownToggleBtn.style.display = "";
+    }
     if (markdownToggleBtn && taskDescriptionPreview && taskDescriptionTextarea) {
       initMarkdownToggle(taskDescriptionTextarea, taskDescriptionPreview, markdownToggleBtn);
       markdownToggleBtn.title = "\uB9C8\uD06C\uB2E4\uC6B4 \uBBF8\uB9AC\uBCF4\uAE30 (Ctrl+E)";
@@ -1523,11 +1558,10 @@
         currentMarkdownToggle();
       }
     }
-    if (fullscreenToggleBtn && taskDescriptionTextarea) {
+    if (fullscreenToggleBtn && taskDescriptionTextarea && !readOnly) {
       initFullscreenToggle(taskDescriptionTextarea, fullscreenToggleBtn);
     }
-    if (!isImageUploadInitialized) {
-      const imageUploadBtn = document.getElementById("imageUploadBtn");
+    if (!isImageUploadInitialized && !readOnly) {
       const imageFileInput = document.getElementById("imageFileInput");
       const textareaWrapper = document.querySelector(".textarea-wrapper");
       if (imageUploadBtn && imageFileInput && textareaWrapper && taskDescriptionTextarea) {
@@ -1537,8 +1571,11 @@
     }
   }
   async function closeEditTaskModal() {
-    await saveTaskChanges();
     const modal = document.getElementById("taskEditModal");
+    const isReadOnly = modal?.getAttribute("data-readonly") === "true";
+    if (!isReadOnly) {
+      await saveTaskChanges();
+    }
     if (modal) modal.style.display = "none";
     isMarkdownMode = false;
     currentMarkdownToggle = null;
