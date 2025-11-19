@@ -153,10 +153,13 @@ const createProjectManager = () => {
                         <label for="project-description">설명</label>
                         <textarea id="project-description" rows="3"></textarea>
                     </div>
+
+                    <!-- 프로젝트 비밀번호 (항상 필수) -->
                     <div class="form-group">
-                        <label for="project-password">비밀번호</label>
+                        <label for="project-password">프로젝트 비밀번호 *</label>
+                        <small style="display: block; color: #666; margin-bottom: 5px;">관리/삭제 및 접속에 사용됩니다</small>
                         <div style="position: relative;">
-                            <input type="password" id="project-password" placeholder="프로젝트 보호를 위한 비밀번호" style="padding-right: 40px;" required>
+                            <input type="password" id="project-password" placeholder="프로젝트 비밀번호 입력" required style="padding-right: 40px;">
                             <button type="button" id="toggle-password" style="
                                 position: absolute;
                                 right: 5px;
@@ -169,55 +172,101 @@ const createProjectManager = () => {
                                 color: #666;
                             " title="비밀번호 표시/숨기기">
                                 <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" id="password-eye-icon">
-                                    <!-- 눈 감긴 아이콘 (기본) -->
                                     <path d="M10 4.5C5 4.5 1 10 1 10s4 5.5 9 5.5 9-5.5 9-5.5-4-5.5-9-5.5zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/>
                                     <path d="M10 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/>
                                     <path d="M2 2l16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
                                 </svg>
                             </button>
                         </div>
-                        <div style="
-                            margin-top: 8px;
-                            padding: 12px;
-                            background: linear-gradient(135deg, #667eea15 0%, #764ba215 100%);
-                            border-left: 3px solid #667eea;
-                            border-radius: 4px;
-                        ">
-                            <div style="display: flex; align-items: start; gap: 8px;">
-                                <svg width="18" height="18" viewBox="0 0 20 20" fill="#667eea" style="flex-shrink: 0; margin-top: 1px;">
-                                    <path d="M10 0C4.48 0 0 4.48 0 10s4.48 10 10 10 10-4.48 10-10S15.52 0 10 0zm1 15H9v-2h2v2zm0-4H9V5h2v6z"/>
-                                </svg>
-                                <div style="font-size: 13px; line-height: 1.5; color: #4a5568;">
-                                    <strong style="color: #667eea; font-weight: 600;">🔐 필수 보안 설정</strong>
-                                    <p style="margin: 4px 0 0 0; color: #666;">
-                                        모든 프로젝트는 비밀번호로 보호됩니다.
-                                        <span style="color: #667eea; font-weight: 500;">고급 암호화 및 보안 스토리지</span>가 적용됩니다.
-                                    </p>
-                                </div>
+                    </div>
+
+                    <!-- 1단계: 공개 여부 -->
+                    <div class="form-group">
+                        <label style="display: block; margin-bottom: 10px; font-weight: bold;">공개 설정</label>
+                        <div style="margin-bottom: 10px;">
+                            <label style="display: block; padding: 10px; border: 2px solid #e0e0e0; border-radius: 4px; cursor: pointer; margin-bottom: 8px;">
+                                <input type="radio" name="project-visibility" value="public" checked>
+                                <strong style="margin-left: 8px;">공개</strong>
+                                <small style="display: block; margin-left: 28px; color: #666; margin-top: 4px;">
+                                    프로젝트 목록에 표시됩니다
+                                </small>
+                            </label>
+                            <label style="display: block; padding: 10px; border: 2px solid #e0e0e0; border-radius: 4px; cursor: pointer;">
+                                <input type="radio" name="project-visibility" value="private">
+                                <strong style="margin-left: 8px;">비공개</strong>
+                                <span style="
+                                    display: inline-block;
+                                    margin-left: 8px;
+                                    padding: 2px 8px;
+                                    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                                    color: white;
+                                    font-size: 11px;
+                                    font-weight: 600;
+                                    border-radius: 12px;
+                                    text-transform: uppercase;
+                                    letter-spacing: 0.5px;
+                                ">Premium</span>
+                                <small style="display: block; margin-left: 28px; color: #666; margin-top: 4px;">
+                                    링크를 아는 사람만 접근할 수 있습니다
+                                </small>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- 2단계: 외부인 접속 보안 설정 -->
+                    <div class="form-group">
+                        <label style="display: block; margin-bottom: 10px; font-weight: bold;">외부인 접속 보안</label>
+                        <div id="security-options">
+                            <!-- 공개 선택 시 옵션 -->
+                            <div id="public-security-options">
+                                <label style="display: block; padding: 10px; border: 2px solid #e0e0e0; border-radius: 4px; cursor: pointer; margin-bottom: 8px;">
+                                    <input type="radio" name="security-level" value="no-password" checked>
+                                    <strong style="margin-left: 8px;">비밀번호 없이 접속 가능</strong>
+                                    <small style="display: block; margin-left: 28px; color: #666; margin-top: 4px;">
+                                        누구나 자유롭게 프로젝트를 볼 수 있습니다
+                                    </small>
+                                </label>
+                                <label style="display: block; padding: 10px; border: 2px solid #e0e0e0; border-radius: 4px; cursor: pointer;">
+                                    <input type="radio" name="security-level" value="password">
+                                    <strong style="margin-left: 8px;">비밀번호 필요</strong>
+                                    <span style="
+                                        display: inline-block;
+                                        margin-left: 8px;
+                                        padding: 2px 8px;
+                                        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                                        color: white;
+                                        font-size: 11px;
+                                        font-weight: 600;
+                                        border-radius: 12px;
+                                        text-transform: uppercase;
+                                        letter-spacing: 0.5px;
+                                    ">Premium</span>
+                                    <small style="display: block; margin-left: 28px; color: #666; margin-top: 4px;">
+                                        비밀번호를 입력해야 프로젝트를 볼 수 있습니다
+                                    </small>
+                                </label>
+                            </div>
+
+                            <!-- 비공개 선택 시 옵션 -->
+                            <div id="private-security-options" style="display: none;">
+                                <label style="display: block; padding: 10px; border: 2px solid #e0e0e0; border-radius: 4px; cursor: pointer; margin-bottom: 8px;">
+                                    <input type="radio" name="security-level" value="link-only">
+                                    <strong style="margin-left: 8px;">링크만으로 접속</strong>
+                                    <small style="display: block; margin-left: 28px; color: #666; margin-top: 4px;">
+                                        링크가 있으면 비밀번호 없이 볼 수 있습니다
+                                    </small>
+                                </label>
+                                <label style="display: block; padding: 10px; border: 2px solid #e0e0e0; border-radius: 4px; cursor: pointer;">
+                                    <input type="radio" name="security-level" value="link-password">
+                                    <strong style="margin-left: 8px;">링크 + 비밀번호</strong>
+                                    <small style="display: block; margin-left: 28px; color: #666; margin-top: 4px;">
+                                        링크와 비밀번호 모두 필요합니다
+                                    </small>
+                                </label>
                             </div>
                         </div>
                     </div>
-                    <div class="form-group">
-                        <label>
-                            <input type="checkbox" id="project-private">
-                            비공개 프로젝트 (목록에서 숨김)
-                            <span style="
-                                display: inline-block;
-                                margin-left: 8px;
-                                padding: 2px 8px;
-                                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-                                color: white;
-                                font-size: 11px;
-                                font-weight: 600;
-                                border-radius: 12px;
-                                text-transform: uppercase;
-                                letter-spacing: 0.5px;
-                            ">Premium</span>
-                        </label>
-                        <small style="display: block; margin-top: 5px; color: #666;">
-                            체크하지 않으면 프로젝트 목록에 표시됩니다.
-                        </small>
-                    </div>
+
                     <button type="submit" class="btn btn-primary">프로젝트 생성</button>
                 </form>
             </div>
@@ -320,6 +369,32 @@ const createProjectManager = () => {
                 await createProject();
             });
         }
+
+        // 2단계 선택 UI: 공개/비공개 라디오 버튼 변경
+        const visibilityRadios = modalElement.querySelectorAll('input[name="project-visibility"]');
+        const publicSecurityOptions = modalElement.querySelector('#public-security-options');
+        const privateSecurityOptions = modalElement.querySelector('#private-security-options');
+
+        visibilityRadios.forEach(radio => {
+            radio.addEventListener('change', (e) => {
+                const target = e.target as HTMLInputElement;
+                const isPublic = target.value === 'public';
+
+                if (publicSecurityOptions && privateSecurityOptions) {
+                    publicSecurityOptions.style.display = isPublic ? 'block' : 'none';
+                    privateSecurityOptions.style.display = isPublic ? 'none' : 'block';
+                }
+
+                // 기본값 선택
+                if (isPublic) {
+                    const noPasswordRadio = modalElement.querySelector('input[name="security-level"][value="no-password"]') as HTMLInputElement;
+                    if (noPasswordRadio) noPasswordRadio.checked = true;
+                } else {
+                    const linkOnlyRadio = modalElement.querySelector('input[name="security-level"][value="link-only"]') as HTMLInputElement;
+                    if (linkOnlyRadio) linkOnlyRadio.checked = true;
+                }
+            });
+        });
 
         // 비밀번호 표시/숨기기 토글
         const togglePasswordBtn = modalElement.querySelector('#toggle-password');
@@ -785,7 +860,8 @@ const createProjectManager = () => {
         const nameInput = document.getElementById('project-name') as HTMLInputElement;
         const descInput = document.getElementById('project-description') as HTMLTextAreaElement;
         const passwordInput = document.getElementById('project-password') as HTMLInputElement;
-        const privateCheckbox = document.getElementById('project-private') as HTMLInputElement;
+        const visibilityRadio = document.querySelector('input[name="project-visibility"]:checked') as HTMLInputElement;
+        const securityRadio = document.querySelector('input[name="security-level"]:checked') as HTMLInputElement;
 
         if (!nameInput.value.trim()) {
             alert('프로젝트 이름을 입력해주세요.');
@@ -797,12 +873,24 @@ const createProjectManager = () => {
             return;
         }
 
+        // 현재 선택값 확인
+        const isPublic = visibilityRadio?.value === 'public';
+        const securityLevel = securityRadio?.value || 'no-password';
+
+        // require_password_for_access 계산
+        const requirePasswordForAccess = securityLevel === 'password' || securityLevel === 'link-password';
+
+        // is_premium 자동 계산: 비공개이거나 외부인 비밀번호 필요하면 Premium
+        const isPremium = !isPublic || requirePasswordForAccess;
+
         try {
             const result = await (window as any).postgresApi.createProject(
                 nameInput.value.trim(),
                 descInput.value.trim() || undefined,
                 passwordInput.value.trim(),
-                privateCheckbox.checked  // isPrivate로 전달
+                isPublic,
+                isPremium,
+                requirePasswordForAccess
             );
 
             if (result.success) {

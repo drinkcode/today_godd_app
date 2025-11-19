@@ -3030,7 +3030,7 @@
       /**
        * 프로젝트 생성
        */
-      createProject: async (name, description, password, isPrivate = false) => {
+      createProject: async (name, description, password, isPublic = true, isPremium = false, requirePasswordForAccess = false) => {
         try {
           const response = await fetch(`${window.location.origin}/api/projects`, {
             method: "POST",
@@ -3038,7 +3038,14 @@
             headers: {
               "Content-Type": "application/json"
             },
-            body: JSON.stringify({ name, description, password, isPrivate })
+            body: JSON.stringify({
+              name,
+              description,
+              password,
+              is_public: isPublic,
+              is_premium: isPremium,
+              require_password_for_access: requirePasswordForAccess
+            })
           });
           if (!response.ok) {
             throw new Error(`HTTP error! status: ${response.status}`);
@@ -3274,10 +3281,13 @@
                         <label for="project-description">\uC124\uBA85</label>
                         <textarea id="project-description" rows="3"></textarea>
                     </div>
+
+                    <!-- \uD504\uB85C\uC81D\uD2B8 \uBE44\uBC00\uBC88\uD638 (\uD56D\uC0C1 \uD544\uC218) -->
                     <div class="form-group">
-                        <label for="project-password">\uBE44\uBC00\uBC88\uD638</label>
+                        <label for="project-password">\uD504\uB85C\uC81D\uD2B8 \uBE44\uBC00\uBC88\uD638 *</label>
+                        <small style="display: block; color: #666; margin-bottom: 5px;">\uAD00\uB9AC/\uC0AD\uC81C \uBC0F \uC811\uC18D\uC5D0 \uC0AC\uC6A9\uB429\uB2C8\uB2E4</small>
                         <div style="position: relative;">
-                            <input type="password" id="project-password" placeholder="\uD504\uB85C\uC81D\uD2B8 \uBCF4\uD638\uB97C \uC704\uD55C \uBE44\uBC00\uBC88\uD638" style="padding-right: 40px;" required>
+                            <input type="password" id="project-password" placeholder="\uD504\uB85C\uC81D\uD2B8 \uBE44\uBC00\uBC88\uD638 \uC785\uB825" required style="padding-right: 40px;">
                             <button type="button" id="toggle-password" style="
                                 position: absolute;
                                 right: 5px;
@@ -3290,55 +3300,101 @@
                                 color: #666;
                             " title="\uBE44\uBC00\uBC88\uD638 \uD45C\uC2DC/\uC228\uAE30\uAE30">
                                 <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" id="password-eye-icon">
-                                    <!-- \uB208 \uAC10\uAE34 \uC544\uC774\uCF58 (\uAE30\uBCF8) -->
                                     <path d="M10 4.5C5 4.5 1 10 1 10s4 5.5 9 5.5 9-5.5 9-5.5-4-5.5-9-5.5zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/>
                                     <path d="M10 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/>
                                     <path d="M2 2l16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
                                 </svg>
                             </button>
                         </div>
-                        <div style="
-                            margin-top: 8px;
-                            padding: 12px;
-                            background: linear-gradient(135deg, #667eea15 0%, #764ba215 100%);
-                            border-left: 3px solid #667eea;
-                            border-radius: 4px;
-                        ">
-                            <div style="display: flex; align-items: start; gap: 8px;">
-                                <svg width="18" height="18" viewBox="0 0 20 20" fill="#667eea" style="flex-shrink: 0; margin-top: 1px;">
-                                    <path d="M10 0C4.48 0 0 4.48 0 10s4.48 10 10 10 10-4.48 10-10S15.52 0 10 0zm1 15H9v-2h2v2zm0-4H9V5h2v6z"/>
-                                </svg>
-                                <div style="font-size: 13px; line-height: 1.5; color: #4a5568;">
-                                    <strong style="color: #667eea; font-weight: 600;">\u{1F510} \uD544\uC218 \uBCF4\uC548 \uC124\uC815</strong>
-                                    <p style="margin: 4px 0 0 0; color: #666;">
-                                        \uBAA8\uB4E0 \uD504\uB85C\uC81D\uD2B8\uB294 \uBE44\uBC00\uBC88\uD638\uB85C \uBCF4\uD638\uB429\uB2C8\uB2E4.
-                                        <span style="color: #667eea; font-weight: 500;">\uACE0\uAE09 \uC554\uD638\uD654 \uBC0F \uBCF4\uC548 \uC2A4\uD1A0\uB9AC\uC9C0</span>\uAC00 \uC801\uC6A9\uB429\uB2C8\uB2E4.
-                                    </p>
-                                </div>
+                    </div>
+
+                    <!-- 1\uB2E8\uACC4: \uACF5\uAC1C \uC5EC\uBD80 -->
+                    <div class="form-group">
+                        <label style="display: block; margin-bottom: 10px; font-weight: bold;">\uACF5\uAC1C \uC124\uC815</label>
+                        <div style="margin-bottom: 10px;">
+                            <label style="display: block; padding: 10px; border: 2px solid #e0e0e0; border-radius: 4px; cursor: pointer; margin-bottom: 8px;">
+                                <input type="radio" name="project-visibility" value="public" checked>
+                                <strong style="margin-left: 8px;">\uACF5\uAC1C</strong>
+                                <small style="display: block; margin-left: 28px; color: #666; margin-top: 4px;">
+                                    \uD504\uB85C\uC81D\uD2B8 \uBAA9\uB85D\uC5D0 \uD45C\uC2DC\uB429\uB2C8\uB2E4
+                                </small>
+                            </label>
+                            <label style="display: block; padding: 10px; border: 2px solid #e0e0e0; border-radius: 4px; cursor: pointer;">
+                                <input type="radio" name="project-visibility" value="private">
+                                <strong style="margin-left: 8px;">\uBE44\uACF5\uAC1C</strong>
+                                <span style="
+                                    display: inline-block;
+                                    margin-left: 8px;
+                                    padding: 2px 8px;
+                                    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                                    color: white;
+                                    font-size: 11px;
+                                    font-weight: 600;
+                                    border-radius: 12px;
+                                    text-transform: uppercase;
+                                    letter-spacing: 0.5px;
+                                ">Premium</span>
+                                <small style="display: block; margin-left: 28px; color: #666; margin-top: 4px;">
+                                    \uB9C1\uD06C\uB97C \uC544\uB294 \uC0AC\uB78C\uB9CC \uC811\uADFC\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4
+                                </small>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- 2\uB2E8\uACC4: \uC678\uBD80\uC778 \uC811\uC18D \uBCF4\uC548 \uC124\uC815 -->
+                    <div class="form-group">
+                        <label style="display: block; margin-bottom: 10px; font-weight: bold;">\uC678\uBD80\uC778 \uC811\uC18D \uBCF4\uC548</label>
+                        <div id="security-options">
+                            <!-- \uACF5\uAC1C \uC120\uD0DD \uC2DC \uC635\uC158 -->
+                            <div id="public-security-options">
+                                <label style="display: block; padding: 10px; border: 2px solid #e0e0e0; border-radius: 4px; cursor: pointer; margin-bottom: 8px;">
+                                    <input type="radio" name="security-level" value="no-password" checked>
+                                    <strong style="margin-left: 8px;">\uBE44\uBC00\uBC88\uD638 \uC5C6\uC774 \uC811\uC18D \uAC00\uB2A5</strong>
+                                    <small style="display: block; margin-left: 28px; color: #666; margin-top: 4px;">
+                                        \uB204\uAD6C\uB098 \uC790\uC720\uB86D\uAC8C \uD504\uB85C\uC81D\uD2B8\uB97C \uBCFC \uC218 \uC788\uC2B5\uB2C8\uB2E4
+                                    </small>
+                                </label>
+                                <label style="display: block; padding: 10px; border: 2px solid #e0e0e0; border-radius: 4px; cursor: pointer;">
+                                    <input type="radio" name="security-level" value="password">
+                                    <strong style="margin-left: 8px;">\uBE44\uBC00\uBC88\uD638 \uD544\uC694</strong>
+                                    <span style="
+                                        display: inline-block;
+                                        margin-left: 8px;
+                                        padding: 2px 8px;
+                                        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                                        color: white;
+                                        font-size: 11px;
+                                        font-weight: 600;
+                                        border-radius: 12px;
+                                        text-transform: uppercase;
+                                        letter-spacing: 0.5px;
+                                    ">Premium</span>
+                                    <small style="display: block; margin-left: 28px; color: #666; margin-top: 4px;">
+                                        \uBE44\uBC00\uBC88\uD638\uB97C \uC785\uB825\uD574\uC57C \uD504\uB85C\uC81D\uD2B8\uB97C \uBCFC \uC218 \uC788\uC2B5\uB2C8\uB2E4
+                                    </small>
+                                </label>
+                            </div>
+
+                            <!-- \uBE44\uACF5\uAC1C \uC120\uD0DD \uC2DC \uC635\uC158 -->
+                            <div id="private-security-options" style="display: none;">
+                                <label style="display: block; padding: 10px; border: 2px solid #e0e0e0; border-radius: 4px; cursor: pointer; margin-bottom: 8px;">
+                                    <input type="radio" name="security-level" value="link-only">
+                                    <strong style="margin-left: 8px;">\uB9C1\uD06C\uB9CC\uC73C\uB85C \uC811\uC18D</strong>
+                                    <small style="display: block; margin-left: 28px; color: #666; margin-top: 4px;">
+                                        \uB9C1\uD06C\uAC00 \uC788\uC73C\uBA74 \uBE44\uBC00\uBC88\uD638 \uC5C6\uC774 \uBCFC \uC218 \uC788\uC2B5\uB2C8\uB2E4
+                                    </small>
+                                </label>
+                                <label style="display: block; padding: 10px; border: 2px solid #e0e0e0; border-radius: 4px; cursor: pointer;">
+                                    <input type="radio" name="security-level" value="link-password">
+                                    <strong style="margin-left: 8px;">\uB9C1\uD06C + \uBE44\uBC00\uBC88\uD638</strong>
+                                    <small style="display: block; margin-left: 28px; color: #666; margin-top: 4px;">
+                                        \uB9C1\uD06C\uC640 \uBE44\uBC00\uBC88\uD638 \uBAA8\uB450 \uD544\uC694\uD569\uB2C8\uB2E4
+                                    </small>
+                                </label>
                             </div>
                         </div>
                     </div>
-                    <div class="form-group">
-                        <label>
-                            <input type="checkbox" id="project-private">
-                            \uBE44\uACF5\uAC1C \uD504\uB85C\uC81D\uD2B8 (\uBAA9\uB85D\uC5D0\uC11C \uC228\uAE40)
-                            <span style="
-                                display: inline-block;
-                                margin-left: 8px;
-                                padding: 2px 8px;
-                                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-                                color: white;
-                                font-size: 11px;
-                                font-weight: 600;
-                                border-radius: 12px;
-                                text-transform: uppercase;
-                                letter-spacing: 0.5px;
-                            ">Premium</span>
-                        </label>
-                        <small style="display: block; margin-top: 5px; color: #666;">
-                            \uCCB4\uD06C\uD558\uC9C0 \uC54A\uC73C\uBA74 \uD504\uB85C\uC81D\uD2B8 \uBAA9\uB85D\uC5D0 \uD45C\uC2DC\uB429\uB2C8\uB2E4.
-                        </small>
-                    </div>
+
                     <button type="submit" class="btn btn-primary">\uD504\uB85C\uC81D\uD2B8 \uC0DD\uC131</button>
                 </form>
             </div>
@@ -3420,6 +3476,26 @@
           await createProject();
         });
       }
+      const visibilityRadios = modalElement.querySelectorAll('input[name="project-visibility"]');
+      const publicSecurityOptions = modalElement.querySelector("#public-security-options");
+      const privateSecurityOptions = modalElement.querySelector("#private-security-options");
+      visibilityRadios.forEach((radio) => {
+        radio.addEventListener("change", (e) => {
+          const target = e.target;
+          const isPublic = target.value === "public";
+          if (publicSecurityOptions && privateSecurityOptions) {
+            publicSecurityOptions.style.display = isPublic ? "block" : "none";
+            privateSecurityOptions.style.display = isPublic ? "none" : "block";
+          }
+          if (isPublic) {
+            const noPasswordRadio = modalElement.querySelector('input[name="security-level"][value="no-password"]');
+            if (noPasswordRadio) noPasswordRadio.checked = true;
+          } else {
+            const linkOnlyRadio = modalElement.querySelector('input[name="security-level"][value="link-only"]');
+            if (linkOnlyRadio) linkOnlyRadio.checked = true;
+          }
+        });
+      });
       const togglePasswordBtn = modalElement.querySelector("#toggle-password");
       const passwordInput = modalElement.querySelector("#project-password");
       const eyeIcon = modalElement.querySelector("#password-eye-icon");
@@ -3753,7 +3829,8 @@
       const nameInput = document.getElementById("project-name");
       const descInput = document.getElementById("project-description");
       const passwordInput = document.getElementById("project-password");
-      const privateCheckbox = document.getElementById("project-private");
+      const visibilityRadio = document.querySelector('input[name="project-visibility"]:checked');
+      const securityRadio = document.querySelector('input[name="security-level"]:checked');
       if (!nameInput.value.trim()) {
         alert("\uD504\uB85C\uC81D\uD2B8 \uC774\uB984\uC744 \uC785\uB825\uD574\uC8FC\uC138\uC694.");
         return;
@@ -3762,13 +3839,18 @@
         alert("\uD504\uB85C\uC81D\uD2B8 \uBE44\uBC00\uBC88\uD638\uB97C \uC785\uB825\uD574\uC8FC\uC138\uC694.");
         return;
       }
+      const isPublic = visibilityRadio?.value === "public";
+      const securityLevel = securityRadio?.value || "no-password";
+      const requirePasswordForAccess = securityLevel === "password" || securityLevel === "link-password";
+      const isPremium = !isPublic || requirePasswordForAccess;
       try {
         const result = await window.postgresApi.createProject(
           nameInput.value.trim(),
           descInput.value.trim() || void 0,
           passwordInput.value.trim(),
-          privateCheckbox.checked
-          // isPrivate로 전달
+          isPublic,
+          isPremium,
+          requirePasswordForAccess
         );
         if (result.success) {
           const accessUrl = result.accessUrl || `${window.location.origin}/?project=${result.project.id}`;

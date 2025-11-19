@@ -11,13 +11,16 @@ defmodule GanttPhoenixWeb.ProjectController do
     json(conn, projects)
   end
 
-  def create(conn, %{"name" => name, "password" => password} = params)
-      when is_binary(password) and byte_size(password) > 0 do
+  def create(conn, %{"name" => name} = params) do
+    password = Map.get(params, "password")
+
     project_params = %{
       id: UUID.uuid4(),
       name: name,
       description: Map.get(params, "description"),
-      is_public: !Map.get(params, "isPrivate", false),
+      is_public: Map.get(params, "is_public", true),
+      is_premium: Map.get(params, "is_premium", false),
+      require_password_for_access: Map.get(params, "require_password_for_access", false),
       password: password
     }
 
@@ -36,7 +39,7 @@ defmodule GanttPhoenixWeb.ProjectController do
   def create(conn, _params) do
     conn
     |> put_status(:bad_request)
-    |> json(%{error: "프로젝트 이름과 비밀번호는 필수입니다."})
+    |> json(%{error: "프로젝트 이름은 필수입니다."})
   end
 
   def info(conn, %{"id" => id}) do
@@ -90,11 +93,11 @@ defmodule GanttPhoenixWeb.ProjectController do
           |> json(%{error: "프로젝트를 찾을 수 없습니다."})
       end
     else
-      # Not authorized yet - check if project requires password
+      # Not authorized yet - check if project requires password for access
       try do
         case Projects.get_project!(id) do
-          %{password_hash: nil} = project ->
-            # No password required - store in session and allow access
+          %{require_password_for_access: false} = project ->
+            # Password not required for external access - store in session and allow access
             authorized = [id | Enum.reject(authorized, &(&1 == id))] |> Enum.take(10)
 
             conn
@@ -102,7 +105,7 @@ defmodule GanttPhoenixWeb.ProjectController do
             |> json(%{success: true, project: project})
 
           _project ->
-            # Password required
+            # Password required for external access
             conn
             |> put_status(:unauthorized)
             |> json(%{error: "비밀번호가 필요합니다.", requiresPassword: true})
