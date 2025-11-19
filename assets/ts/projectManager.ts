@@ -154,23 +154,9 @@ const createProjectManager = () => {
                         <textarea id="project-description" rows="3"></textarea>
                     </div>
                     <div class="form-group">
-                        <label for="project-password">
-                            비밀번호 (선택사항)
-                            <span style="
-                                display: inline-block;
-                                margin-left: 8px;
-                                padding: 2px 8px;
-                                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-                                color: white;
-                                font-size: 11px;
-                                font-weight: 600;
-                                border-radius: 12px;
-                                text-transform: uppercase;
-                                letter-spacing: 0.5px;
-                            ">Premium</span>
-                        </label>
+                        <label for="project-password">비밀번호</label>
                         <div style="position: relative;">
-                            <input type="password" id="project-password" placeholder="프로젝트 보호를 위한 비밀번호" style="padding-right: 40px;">
+                            <input type="password" id="project-password" placeholder="프로젝트 보호를 위한 비밀번호" style="padding-right: 40px;" required>
                             <button type="button" id="toggle-password" style="
                                 position: absolute;
                                 right: 5px;
@@ -202,10 +188,10 @@ const createProjectManager = () => {
                                     <path d="M10 0C4.48 0 0 4.48 0 10s4.48 10 10 10 10-4.48 10-10S15.52 0 10 0zm1 15H9v-2h2v2zm0-4H9V5h2v6z"/>
                                 </svg>
                                 <div style="font-size: 13px; line-height: 1.5; color: #4a5568;">
-                                    <strong style="color: #667eea; font-weight: 600;">🔐 프리미엄 보안 기능</strong>
+                                    <strong style="color: #667eea; font-weight: 600;">🔐 필수 보안 설정</strong>
                                     <p style="margin: 4px 0 0 0; color: #666;">
-                                        비밀번호를 설정하면 프로젝트가 안전하게 보호됩니다.
-                                        <span style="color: #667eea; font-weight: 500;">고급 암호화 및 보안 스토리지</span> 비용이 발생할 수 있습니다.
+                                        모든 프로젝트는 비밀번호로 보호됩니다.
+                                        <span style="color: #667eea; font-weight: 500;">고급 암호화 및 보안 스토리지</span>가 적용됩니다.
                                     </p>
                                 </div>
                             </div>
@@ -215,6 +201,18 @@ const createProjectManager = () => {
                         <label>
                             <input type="checkbox" id="project-private">
                             비공개 프로젝트 (목록에서 숨김)
+                            <span style="
+                                display: inline-block;
+                                margin-left: 8px;
+                                padding: 2px 8px;
+                                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                                color: white;
+                                font-size: 11px;
+                                font-weight: 600;
+                                border-radius: 12px;
+                                text-transform: uppercase;
+                                letter-spacing: 0.5px;
+                            ">Premium</span>
                         </label>
                         <small style="display: block; margin-top: 5px; color: #666;">
                             체크하지 않으면 프로젝트 목록에 표시됩니다.
@@ -642,8 +640,16 @@ const createProjectManager = () => {
             return;
         }
 
+        // 비밀번호 입력 요청
+        const password = prompt('프로젝트를 삭제하려면 비밀번호를 입력하세요:');
+
+        if (!password) {
+            alert('비밀번호를 입력해야 삭제할 수 있습니다.');
+            return;
+        }
+
         try {
-            await (window as any).postgresApi.deleteProject(currentProjectId);
+            await (window as any).postgresApi.deleteProject(currentProjectId, password);
 
             alert('프로젝트가 삭제되었습니다.');
 
@@ -893,11 +899,16 @@ const createProjectManager = () => {
             return;
         }
 
+        if (!passwordInput.value || !passwordInput.value.trim()) {
+            alert('프로젝트 비밀번호를 입력해주세요.');
+            return;
+        }
+
         try {
             const result = await (window as any).postgresApi.createProject(
                 nameInput.value.trim(),
                 descInput.value.trim() || undefined,
-                passwordInput.value || undefined,
+                passwordInput.value.trim(),
                 privateCheckbox.checked  // isPrivate로 전달
             );
 

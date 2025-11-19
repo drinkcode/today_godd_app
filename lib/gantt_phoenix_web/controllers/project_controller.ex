@@ -11,20 +11,15 @@ defmodule GanttPhoenixWeb.ProjectController do
     json(conn, projects)
   end
 
-  def create(conn, %{"name" => name} = params) do
+  def create(conn, %{"name" => name, "password" => password} = params)
+      when is_binary(password) and byte_size(password) > 0 do
     project_params = %{
       id: UUID.uuid4(),
       name: name,
       description: Map.get(params, "description"),
-      is_public: !Map.get(params, "isPrivate", false)
+      is_public: !Map.get(params, "isPrivate", false),
+      password: password
     }
-
-    project_params =
-      if password = Map.get(params, "password") do
-        Map.put(project_params, :password, password)
-      else
-        project_params
-      end
 
     with {:ok, %Project{} = project} <- Projects.create_project(project_params) do
       # Store project ID in session (최대 10개, 중복 제거)
@@ -36,6 +31,12 @@ defmodule GanttPhoenixWeb.ProjectController do
       |> put_status(:created)
       |> json(%{success: true, project: project})
     end
+  end
+
+  def create(conn, _params) do
+    conn
+    |> put_status(:bad_request)
+    |> json(%{error: "프로젝트 이름과 비밀번호는 필수입니다."})
   end
 
   def info(conn, %{"id" => id}) do
@@ -253,29 +254,34 @@ defmodule GanttPhoenixWeb.ProjectController do
     end
   end
 
-  def delete(conn, %{"id" => id}) do
+  def delete(conn, %{"id" => id, "password" => password}) do
     # Check authorization
     authorized = get_session(conn, :authorized_projects) || []
 
     if id in authorized do
-      try do
-        project = Projects.get_project!(id)
+      # Verify password before deletion
+      case Projects.authenticate_project(id, password) do
+        {:ok, project} ->
+          case Projects.delete_project(project) do
+            {:ok, _project} ->
+              # Remove from authorized list
+              new_authorized = Enum.reject(authorized, &(&1 == id))
+              conn = put_session(conn, :authorized_projects, new_authorized)
 
-        case Projects.delete_project(project) do
-          {:ok, _project} ->
-            # Remove from authorized list
-            new_authorized = Enum.reject(authorized, &(&1 == id))
-            conn = put_session(conn, :authorized_projects, new_authorized)
+              json(conn, %{success: true, message: "프로젝트가 삭제되었습니다."})
 
-            json(conn, %{success: true, message: "프로젝트가 삭제되었습니다."})
+            {:error, _changeset} ->
+              conn
+              |> put_status(:bad_request)
+              |> json(%{error: "프로젝트 삭제에 실패했습니다."})
+          end
 
-          {:error, _changeset} ->
-            conn
-            |> put_status(:bad_request)
-            |> json(%{error: "프로젝트 삭제에 실패했습니다."})
-        end
-      rescue
-        Ecto.NoResultsError ->
+        {:error, :invalid_password} ->
+          conn
+          |> put_status(:unauthorized)
+          |> json(%{error: "비밀번호가 올바르지 않습니다."})
+
+        {:error, :not_found} ->
           conn
           |> put_status(:not_found)
           |> json(%{error: "프로젝트를 찾을 수 없습니다."})
@@ -285,5 +291,11 @@ defmodule GanttPhoenixWeb.ProjectController do
       |> put_status(:forbidden)
       |> json(%{error: "프로젝트에 대한 권한이 없습니다."})
     end
+  end
+
+  def delete(conn, %{"id" => _id}) do
+    conn
+    |> put_status(:bad_request)
+    |> json(%{error: "비밀번호가 필요합니다."})
   end
 end

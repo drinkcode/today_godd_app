@@ -3197,14 +3197,15 @@
       /**
        * 프로젝트 삭제
        */
-      deleteProject: async (projectId) => {
+      deleteProject: async (projectId, password) => {
         try {
           const response = await fetch(`${window.location.origin}/api/projects/${projectId}`, {
             method: "DELETE",
             credentials: "include",
             headers: {
               "Content-Type": "application/json"
-            }
+            },
+            body: JSON.stringify({ password })
           });
           if (!response.ok) {
             const error = await response.json();
@@ -3320,23 +3321,9 @@
                         <textarea id="project-description" rows="3"></textarea>
                     </div>
                     <div class="form-group">
-                        <label for="project-password">
-                            \uBE44\uBC00\uBC88\uD638 (\uC120\uD0DD\uC0AC\uD56D)
-                            <span style="
-                                display: inline-block;
-                                margin-left: 8px;
-                                padding: 2px 8px;
-                                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-                                color: white;
-                                font-size: 11px;
-                                font-weight: 600;
-                                border-radius: 12px;
-                                text-transform: uppercase;
-                                letter-spacing: 0.5px;
-                            ">Premium</span>
-                        </label>
+                        <label for="project-password">\uBE44\uBC00\uBC88\uD638</label>
                         <div style="position: relative;">
-                            <input type="password" id="project-password" placeholder="\uD504\uB85C\uC81D\uD2B8 \uBCF4\uD638\uB97C \uC704\uD55C \uBE44\uBC00\uBC88\uD638" style="padding-right: 40px;">
+                            <input type="password" id="project-password" placeholder="\uD504\uB85C\uC81D\uD2B8 \uBCF4\uD638\uB97C \uC704\uD55C \uBE44\uBC00\uBC88\uD638" style="padding-right: 40px;" required>
                             <button type="button" id="toggle-password" style="
                                 position: absolute;
                                 right: 5px;
@@ -3368,10 +3355,10 @@
                                     <path d="M10 0C4.48 0 0 4.48 0 10s4.48 10 10 10 10-4.48 10-10S15.52 0 10 0zm1 15H9v-2h2v2zm0-4H9V5h2v6z"/>
                                 </svg>
                                 <div style="font-size: 13px; line-height: 1.5; color: #4a5568;">
-                                    <strong style="color: #667eea; font-weight: 600;">\u{1F510} \uD504\uB9AC\uBBF8\uC5C4 \uBCF4\uC548 \uAE30\uB2A5</strong>
+                                    <strong style="color: #667eea; font-weight: 600;">\u{1F510} \uD544\uC218 \uBCF4\uC548 \uC124\uC815</strong>
                                     <p style="margin: 4px 0 0 0; color: #666;">
-                                        \uBE44\uBC00\uBC88\uD638\uB97C \uC124\uC815\uD558\uBA74 \uD504\uB85C\uC81D\uD2B8\uAC00 \uC548\uC804\uD558\uAC8C \uBCF4\uD638\uB429\uB2C8\uB2E4.
-                                        <span style="color: #667eea; font-weight: 500;">\uACE0\uAE09 \uC554\uD638\uD654 \uBC0F \uBCF4\uC548 \uC2A4\uD1A0\uB9AC\uC9C0</span> \uBE44\uC6A9\uC774 \uBC1C\uC0DD\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4.
+                                        \uBAA8\uB4E0 \uD504\uB85C\uC81D\uD2B8\uB294 \uBE44\uBC00\uBC88\uD638\uB85C \uBCF4\uD638\uB429\uB2C8\uB2E4.
+                                        <span style="color: #667eea; font-weight: 500;">\uACE0\uAE09 \uC554\uD638\uD654 \uBC0F \uBCF4\uC548 \uC2A4\uD1A0\uB9AC\uC9C0</span>\uAC00 \uC801\uC6A9\uB429\uB2C8\uB2E4.
                                     </p>
                                 </div>
                             </div>
@@ -3381,6 +3368,18 @@
                         <label>
                             <input type="checkbox" id="project-private">
                             \uBE44\uACF5\uAC1C \uD504\uB85C\uC81D\uD2B8 (\uBAA9\uB85D\uC5D0\uC11C \uC228\uAE40)
+                            <span style="
+                                display: inline-block;
+                                margin-left: 8px;
+                                padding: 2px 8px;
+                                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                                color: white;
+                                font-size: 11px;
+                                font-weight: 600;
+                                border-radius: 12px;
+                                text-transform: uppercase;
+                                letter-spacing: 0.5px;
+                            ">Premium</span>
                         </label>
                         <small style="display: block; margin-top: 5px; color: #666;">
                             \uCCB4\uD06C\uD558\uC9C0 \uC54A\uC73C\uBA74 \uD504\uB85C\uC81D\uD2B8 \uBAA9\uB85D\uC5D0 \uD45C\uC2DC\uB429\uB2C8\uB2E4.
@@ -3697,8 +3696,13 @@
         }
         return;
       }
+      const password = prompt("\uD504\uB85C\uC81D\uD2B8\uB97C \uC0AD\uC81C\uD558\uB824\uBA74 \uBE44\uBC00\uBC88\uD638\uB97C \uC785\uB825\uD558\uC138\uC694:");
+      if (!password) {
+        alert("\uBE44\uBC00\uBC88\uD638\uB97C \uC785\uB825\uD574\uC57C \uC0AD\uC81C\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4.");
+        return;
+      }
       try {
-        await window.postgresApi.deleteProject(currentProjectId);
+        await window.postgresApi.deleteProject(currentProjectId, password);
         alert("\uD504\uB85C\uC81D\uD2B8\uAC00 \uC0AD\uC81C\uB418\uC5C8\uC2B5\uB2C8\uB2E4.");
         window.postgresApi.setCurrentProject(null);
         if (modalElement) {
@@ -3880,11 +3884,15 @@
         alert("\uD504\uB85C\uC81D\uD2B8 \uC774\uB984\uC744 \uC785\uB825\uD574\uC8FC\uC138\uC694.");
         return;
       }
+      if (!passwordInput.value || !passwordInput.value.trim()) {
+        alert("\uD504\uB85C\uC81D\uD2B8 \uBE44\uBC00\uBC88\uD638\uB97C \uC785\uB825\uD574\uC8FC\uC138\uC694.");
+        return;
+      }
       try {
         const result = await window.postgresApi.createProject(
           nameInput.value.trim(),
           descInput.value.trim() || void 0,
-          passwordInput.value || void 0,
+          passwordInput.value.trim(),
           privateCheckbox.checked
           // isPrivate로 전달
         );

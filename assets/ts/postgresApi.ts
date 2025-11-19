@@ -273,14 +273,15 @@ const createPostgresApiService = () => {
         /**
          * 프로젝트 삭제
          */
-        deleteProject: async (projectId: string): Promise<any> => {
+        deleteProject: async (projectId: string, password: string): Promise<any> => {
             try {
                 const response = await fetch(`${window.location.origin}/api/projects/${projectId}`, {
                     method: 'DELETE',
                     credentials: 'include',
                     headers: {
                         'Content-Type': 'application/json',
-                    }
+                    },
+                    body: JSON.stringify({ password })
                 });
 
                 if (!response.ok) {
