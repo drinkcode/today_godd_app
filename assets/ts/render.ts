@@ -320,6 +320,7 @@ function renderVisibleTasks(): void {
     enableTaskListDragAndDrop();          // 작업 목록 드래그앤드롭
     enableTaskBarResizing();              // 작업 바 리사이징
     enableTaskSelection();                // 작업 선택 기능
+    updateSelectionUI();                   // DOM 재생성 후 선택 상태 복원
 }
 
 // ========================================

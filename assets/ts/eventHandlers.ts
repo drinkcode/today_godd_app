@@ -31,23 +31,12 @@ document.addEventListener('DOMContentLoaded', function() {
     const deleteSelectedButton = document.getElementById('deleteSelectedButton') as HTMLButtonElement;
     if (deleteSelectedButton) {
         deleteSelectedButton.onclick = async () => {
-            if (!selectedTaskId) {
+            if (selectedTaskIds.size === 0) {
                 alert('삭제할 작업 또는 그룹을 먼저 선택해주세요.');
                 return;
             }
 
-            const taskToDelete = tasks.find(t => t.id === selectedTaskId);
-            if (!taskToDelete) {
-                alert('선택한 항목을 찾을 수 없습니다.');
-                return;
-            }
-
-            const itemType = taskToDelete.type === 'group' ? '그룹' : '작업';
-            const confirmMessage = `"${taskToDelete.name}" ${itemType}을(를) 삭제하시겠습니까?${taskToDelete.type === 'group' ? '\n(하위 항목도 모두 삭제됩니다)' : ''}`;
-
-            if (confirm(confirmMessage)) {
-                await deleteSelectedTask();
-            }
+            await deleteSelectedTasks();
         };
     }
 
@@ -115,13 +104,13 @@ document.addEventListener('keydown', async function(e: KeyboardEvent) {
     }
     
     // Delete 키: 선택된 작업 삭제
-    if (e.key === 'Delete' && selectedTaskId) {
+    if (e.key === 'Delete' && selectedTaskIds.size > 0) {
         // 편집 잠금 상태 확인 (즉각적인 피드백을 위해)
         if (isEditLocked) {
             alert('🔒 편집하려면 잠금을 해제하세요');
             return;
         }
-        await deleteSelectedTask();
+        await deleteSelectedTasks();
     }
     
     // Ctrl+[ : 모든 그룹 접기

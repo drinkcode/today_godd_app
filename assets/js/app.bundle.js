@@ -16,7 +16,12 @@
   var defaultDateRange = getCurrentYearRange();
   var currentTimelineStartDate = defaultDateRange.start;
   var currentTimelineEndDate = defaultDateRange.end;
-  var selectedTaskId = null;
+  var selectedTaskIds = /* @__PURE__ */ new Set();
+  var lastSelectedTaskId = null;
+  Object.defineProperty(window, "selectedTaskId", {
+    get: () => selectedTaskIds.size > 0 ? Array.from(selectedTaskIds)[0] : null,
+    configurable: true
+  });
   var datesInRange = [];
   var taskNameOutsideBar = true;
   var useGroupColorForChildTasks = true;
@@ -766,17 +771,74 @@
     window.loadTasksOrder = loadTasksOrder;
     window.saveTasksOrder = saveTasksOrder;
   }
-  function selectTask(taskId) {
+  function selectTask(taskId, event) {
+    if (!taskId) {
+      clearSelection();
+      return;
+    }
+    const ctrlKey = event?.ctrlKey || event?.metaKey || false;
+    const shiftKey = event?.shiftKey || false;
+    if (shiftKey && lastSelectedTaskId) {
+      selectTaskRange(lastSelectedTaskId, taskId);
+    } else if (ctrlKey) {
+      if (selectedTaskIds.has(taskId)) {
+        selectedTaskIds.delete(taskId);
+        if (lastSelectedTaskId === taskId) {
+          lastSelectedTaskId = selectedTaskIds.size > 0 ? Array.from(selectedTaskIds)[0] : null;
+        }
+      } else {
+        selectedTaskIds.add(taskId);
+        lastSelectedTaskId = taskId;
+      }
+    } else {
+      selectedTaskIds.clear();
+      selectedTaskIds.add(taskId);
+      lastSelectedTaskId = taskId;
+    }
+    updateSelectionUI();
+  }
+  function selectTaskRange(startTaskId, endTaskId) {
+    const visibleTasks = getVisibleTasksInOrder();
+    const startIndex = visibleTasks.findIndex((t) => t.id === startTaskId);
+    const endIndex = visibleTasks.findIndex((t) => t.id === endTaskId);
+    if (startIndex === -1 || endIndex === -1) return;
+    const minIndex = Math.min(startIndex, endIndex);
+    const maxIndex = Math.max(startIndex, endIndex);
+    for (let i = minIndex; i <= maxIndex; i++) {
+      selectedTaskIds.add(visibleTasks[i].id);
+    }
+    lastSelectedTaskId = endTaskId;
+  }
+  function getVisibleTasksInOrder() {
+    const visible = [];
+    function addVisibleTasks(parentId) {
+      tasks.forEach((task) => {
+        if (task.parentId === parentId) {
+          visible.push(task);
+          if (task.isGroup && !task.isCollapsed) {
+            addVisibleTasks(task.id);
+          }
+        }
+      });
+    }
+    addVisibleTasks(null);
+    return visible;
+  }
+  function clearSelection() {
+    selectedTaskIds.clear();
+    lastSelectedTaskId = null;
+    updateSelectionUI();
+  }
+  function updateSelectionUI() {
     document.querySelectorAll(".task-item.selected, .task-bar.selected").forEach((el) => {
       el.classList.remove("selected");
     });
-    selectedTaskId = taskId;
-    if (selectedTaskId) {
-      const taskItem = document.querySelector(`.task-item[data-task-id="${selectedTaskId}"]`);
-      const taskBar = document.querySelector(`.task-bar[data-task-id="${selectedTaskId}"]`);
+    selectedTaskIds.forEach((taskId) => {
+      const taskItem = document.querySelector(`.task-item[data-task-id="${taskId}"]`);
+      const taskBar = document.querySelector(`.task-bar[data-task-id="${taskId}"]`);
       if (taskItem) taskItem.classList.add("selected");
       if (taskBar) taskBar.classList.add("selected");
-    }
+    });
   }
   function collapseAllGroups() {
     let hasChanges = false;
@@ -804,54 +866,92 @@
       renderGantt();
     }
   }
-  async function deleteSelectedTask() {
+  async function deleteSelectedTasks() {
     if (isEditLocked) {
       alert("\u{1F512} \uD3B8\uC9D1\uD558\uB824\uBA74 \uC7A0\uAE08\uC744 \uD574\uC81C\uD558\uC138\uC694");
       return;
     }
-    if (!selectedTaskId) return;
-    const taskToDelete = tasks.find((t) => t.id === selectedTaskId);
-    if (!taskToDelete) return;
-    let confirmDelete = true;
-    if (taskToDelete.isGroup) {
-      const childTasksCount = tasks.filter((t) => t.parentId === selectedTaskId).length;
-      if (childTasksCount > 0) {
-        const confirmMessage = `"${taskToDelete.name}" \uADF8\uB8F9\uACFC \uD558\uC704 \uD56D\uBAA9 ${childTasksCount}\uAC1C\uAC00 \uBAA8\uB450 \uC0AD\uC81C\uB429\uB2C8\uB2E4. \uACC4\uC18D\uD558\uC2DC\uACA0\uC2B5\uB2C8\uAE4C?`;
-        if (!confirm(confirmMessage)) {
-          confirmDelete = false;
+    if (selectedTaskIds.size === 0) return;
+    const selectedIds = Array.from(selectedTaskIds);
+    const tasksToDelete = tasks.filter((t) => selectedIds.includes(t.id));
+    if (tasksToDelete.length === 0) return;
+    let totalItemsToDelete = 0;
+    const itemsWithChildren = /* @__PURE__ */ new Map();
+    tasksToDelete.forEach((task) => {
+      totalItemsToDelete++;
+      if (task.isGroup) {
+        const childCount = countAllDescendants(task.id);
+        totalItemsToDelete += childCount;
+        if (childCount > 0) {
+          itemsWithChildren.set(task.id, childCount);
         }
+      }
+    });
+    let confirmMessage = "";
+    if (selectedIds.length === 1) {
+      const task = tasksToDelete[0];
+      const childCount = itemsWithChildren.get(task.id) || 0;
+      if (childCount > 0) {
+        confirmMessage = `"${task.name}" \uADF8\uB8F9\uACFC \uD558\uC704 \uD56D\uBAA9 ${childCount}\uAC1C\uAC00 \uBAA8\uB450 \uC0AD\uC81C\uB429\uB2C8\uB2E4. \uACC4\uC18D\uD558\uC2DC\uACA0\uC2B5\uB2C8\uAE4C?`;
       } else {
-        if (!confirm(`"${taskToDelete.name}" \uADF8\uB8F9\uC744 \uC0AD\uC81C\uD558\uC2DC\uACA0\uC2B5\uB2C8\uAE4C?`)) {
-          confirmDelete = false;
-        }
+        confirmMessage = `"${task.name}" ${task.isGroup ? "\uADF8\uB8F9" : "\uC791\uC5C5"}\uC744(\uB97C) \uC0AD\uC81C\uD558\uC2DC\uACA0\uC2B5\uB2C8\uAE4C?`;
       }
     } else {
-      if (!confirm(`"${taskToDelete.name}" \uC791\uC5C5\uC744 \uC0AD\uC81C\uD558\uC2DC\uACA0\uC2B5\uB2C8\uAE4C?`)) {
-        confirmDelete = false;
+      confirmMessage = `${selectedIds.length}\uAC1C\uC758 \uD56D\uBAA9\uC744 \uC0AD\uC81C\uD558\uC2DC\uACA0\uC2B5\uB2C8\uAE4C?`;
+      if (totalItemsToDelete > selectedIds.length) {
+        confirmMessage += `
+(\uD558\uC704 \uD56D\uBAA9 \uD3EC\uD568 \uCD1D ${totalItemsToDelete}\uAC1C \uC0AD\uC81C)`;
       }
     }
-    if (!confirmDelete) return;
+    if (!confirm(confirmMessage)) return;
     try {
-      const apiUrl = getApiBaseUrl();
-      const response = await fetch(`${apiUrl}/items/${selectedTaskId}`, {
-        method: "DELETE"
-      });
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`Failed to delete item: ${response.status} ${response.statusText}. Server: ${errorText}`);
+      const independentIds = filterIndependentItems(selectedIds);
+      console.log(`Total selected: ${selectedIds.length}, Independent items to delete: ${independentIds.length}`);
+      for (const taskId of independentIds) {
+        const apiUrl = getApiBaseUrl();
+        const response = await fetch(`${apiUrl}/items/${taskId}`, {
+          method: "DELETE"
+        });
+        if (!response.ok) {
+          const errorText = await response.text();
+          console.error(`Failed to delete item ${taskId}: ${response.status} ${errorText}`);
+        }
       }
-      const result = await response.json();
-      alert(result.message || "Item deleted successfully.");
-      selectedTaskId = null;
+      alert(`${totalItemsToDelete}\uAC1C\uC758 \uD56D\uBAA9\uC774 \uC0AD\uC81C\uB418\uC5C8\uC2B5\uB2C8\uB2E4.`);
+      await loadTasksOrder();
+      clearSelection();
+      renderGantt();
+    } catch (error) {
+      console.error("Delete error:", error);
+      alert(`\uC0AD\uC81C \uC2E4\uD328: ${error.message}`);
       await loadTasksOrder();
       renderGantt();
-      if (typeof broadcastTaskChange === "function") {
-        broadcastTaskChange("deleted", taskToDelete.id);
-      }
-    } catch (error) {
-      console.error("Error deleting item via API:", error);
-      alert(`Error deleting item: ${error.message}`);
     }
+  }
+  function countAllDescendants(parentId) {
+    let count = 0;
+    tasks.forEach((task) => {
+      if (task.parentId === parentId) {
+        count++;
+        if (task.isGroup) {
+          count += countAllDescendants(task.id);
+        }
+      }
+    });
+    return count;
+  }
+  function isDescendantOf(childId, parentId) {
+    const child = tasks.find((t) => t.id === childId);
+    if (!child || !child.parentId) return false;
+    if (child.parentId === parentId) return true;
+    return isDescendantOf(child.parentId, parentId);
+  }
+  function filterIndependentItems(selectedIds) {
+    return selectedIds.filter((id) => {
+      return !selectedIds.some((otherId) => {
+        return otherId !== id && isDescendantOf(id, otherId);
+      });
+    });
   }
   var lastTapTime = 0;
   var lastTapTarget = null;
@@ -878,11 +978,13 @@
         const mouseEvent = e;
         if (!mouseEvent.target || !mouseEvent.target.classList.contains("task-item-action-btn") && !mouseEvent.target.closest(".task-item-action-btn")) {
           const taskId = this.dataset.taskId || "";
-          selectTask(taskId);
-          const selectedTask = tasks.find((t) => t.id === taskId);
-          if (selectedTask && selectedTask.start) {
-            const taskStartDate = new Date(selectedTask.start);
-            scrollToDate(taskStartDate);
+          selectTask(taskId, mouseEvent);
+          if (!mouseEvent.ctrlKey && !mouseEvent.metaKey && !mouseEvent.shiftKey) {
+            const selectedTask = tasks.find((t) => t.id === taskId);
+            if (selectedTask && selectedTask.start) {
+              const taskStartDate = new Date(selectedTask.start);
+              scrollToDate(taskStartDate);
+            }
           }
         }
       });
@@ -890,6 +992,10 @@
         const mouseEvent = e;
         if (!mouseEvent.target || !mouseEvent.target.classList.contains("task-item-action-btn") && !mouseEvent.target.closest(".task-item-action-btn")) {
           const taskId = this.dataset.taskId || "";
+          selectedTaskIds.clear();
+          selectedTaskIds.add(taskId);
+          lastSelectedTaskId = taskId;
+          updateSelectionUI();
           openEditTaskModal(taskId);
           mouseEvent.stopPropagation();
         }
@@ -908,7 +1014,7 @@
         const mouseEvent = e;
         if (!mouseEvent.target || !mouseEvent.target.classList.contains("task-bar-resizer")) {
           const taskId = this.dataset.taskId || "";
-          selectTask(taskId);
+          selectTask(taskId, mouseEvent);
           mouseEvent.stopPropagation();
         }
       });
@@ -916,6 +1022,10 @@
         const mouseEvent = e;
         if (!mouseEvent.target || !mouseEvent.target.classList.contains("task-bar-resizer")) {
           const taskId = this.dataset.taskId || "";
+          selectedTaskIds.clear();
+          selectedTaskIds.add(taskId);
+          lastSelectedTaskId = taskId;
+          updateSelectionUI();
           openEditTaskModal(taskId);
           mouseEvent.stopPropagation();
         }
@@ -934,6 +1044,10 @@
         const mouseEvent = e;
         if (!mouseEvent.target || !mouseEvent.target.classList.contains("group-toggle") && !mouseEvent.target.closest(".group-toggle") && !mouseEvent.target.classList.contains("task-item-action-btn") && !mouseEvent.target.closest(".task-item-action-btn")) {
           const taskId = this.dataset.taskId || "";
+          selectedTaskIds.clear();
+          selectedTaskIds.add(taskId);
+          lastSelectedTaskId = taskId;
+          updateSelectionUI();
           openEditTaskModal(taskId);
           mouseEvent.stopPropagation();
         }
@@ -996,11 +1110,13 @@
   async function groupItemClickHandler(e) {
     const mouseEvent = e;
     const taskId = this.dataset.taskId || "";
-    selectTask(taskId);
-    const selectedTask = tasks.find((t) => t.id === taskId);
-    if (selectedTask && selectedTask.start) {
-      const taskStartDate = new Date(selectedTask.start);
-      scrollToDate(taskStartDate);
+    selectTask(taskId, mouseEvent);
+    if (!mouseEvent.ctrlKey && !mouseEvent.metaKey && !mouseEvent.shiftKey) {
+      const selectedTask = tasks.find((t) => t.id === taskId);
+      if (selectedTask && selectedTask.start) {
+        const taskStartDate = new Date(selectedTask.start);
+        scrollToDate(taskStartDate);
+      }
     }
     const target = mouseEvent.target;
     if (target.classList.contains("group-toggle") || target.closest(".group-toggle") || target.classList.contains("task-item-action-btn") || target.closest(".task-item-action-btn")) {
@@ -2116,6 +2232,7 @@
     enableTaskListDragAndDrop();
     enableTaskBarResizing();
     enableTaskSelection();
+    updateSelectionUI();
   }
   function renderTaskListItems(visibleTasks, startIndex, endIndex, tasksMap) {
     taskListScrollable.innerHTML = "";
@@ -2495,8 +2612,13 @@
         originalTaskDataRef = tasks.find((t) => t.id === taskId) || null;
         if (!originalTaskDataRef) return;
         mouseEvent.preventDefault();
-        selectTask(taskId);
+        if (!selectedTaskIds.has(taskId) && !mouseEvent.ctrlKey && !mouseEvent.metaKey && !mouseEvent.shiftKey) {
+          selectTask(taskId, mouseEvent);
+        }
         if (isEditLocked) {
+          return;
+        }
+        if (!selectedTaskIds.has(taskId)) {
           return;
         }
         initialMouseDownX = mouseEvent.clientX;
@@ -2556,14 +2678,34 @@
         const task = tasks[taskIndex];
         const oldStartDate = new Date(task.start || "");
         const daysDelta = dateDiffInDays(oldStartDate, newStartDate);
-        if (task.isGroup) {
-          moveGroupAndChildren(task.id, daysDelta, tasks);
-          updateAllGroupDates(tasks);
-        } else {
-          task.start = formatDate(newStartDate);
-          task.end = formatDate(newEndDate);
-          updateAllGroupDates(tasks);
-        }
+        const selectedIds = Array.from(selectedTaskIds);
+        const movedTaskIds = /* @__PURE__ */ new Set();
+        selectedIds.forEach((taskId) => {
+          if (movedTaskIds.has(taskId)) return;
+          const selectedTask = tasks.find((t) => t.id === taskId);
+          if (!selectedTask || !selectedTask.start) return;
+          if (selectedTask.isGroup) {
+            moveGroupAndChildren(selectedTask.id, daysDelta, tasks);
+            const addDescendants = (parentId) => {
+              movedTaskIds.add(parentId);
+              tasks.forEach((t) => {
+                if (t.parentId === parentId) {
+                  addDescendants(t.id);
+                }
+              });
+            };
+            addDescendants(selectedTask.id);
+          } else {
+            const taskOldStart = new Date(selectedTask.start);
+            const taskNewStart = addDaysToDate(taskOldStart, daysDelta);
+            const taskOldEnd = new Date(selectedTask.end || selectedTask.start);
+            const taskNewEnd = addDaysToDate(taskOldEnd, daysDelta);
+            selectedTask.start = formatDate(taskNewStart);
+            selectedTask.end = formatDate(taskNewEnd);
+            movedTaskIds.add(taskId);
+          }
+        });
+        updateAllGroupDates(tasks);
         const mouseYRelativeToTaskList = mouseUpY - taskListScrollable.getBoundingClientRect().top + taskListScrollable.scrollTop;
         const newTaskIndex = Math.floor(mouseYRelativeToTaskList / ROW_HEIGHT);
         let positionChanged = false;
@@ -2658,8 +2800,13 @@
       if (!originalTaskDataRef) return;
       mouseEvent.preventDefault();
       originalListItemElement = this;
-      selectTask(taskId);
+      if (!selectedTaskIds.has(taskId) && !mouseEvent.ctrlKey && !mouseEvent.metaKey && !mouseEvent.shiftKey) {
+        selectTask(taskId, mouseEvent);
+      }
       if (isEditLocked) {
+        return;
+      }
+      if (!selectedTaskIds.has(taskId)) {
         return;
       }
       isFirstDragMove = true;
@@ -2832,33 +2979,57 @@
         targetPosition = currentDropPosition;
         currentDropTarget.classList.remove(`drop-target-${currentDropPosition}`);
       }
-      if (targetTaskId && targetPosition && targetTaskId !== originalTaskId) {
-        const sourceIndex = tasksIdMap.get(originalTaskId);
-        const targetIndex = tasksIdMap.get(targetTaskId);
-        if (sourceIndex === void 0 || targetIndex === void 0) {
+      if (targetTaskId && targetPosition) {
+        const selectedIds = Array.from(selectedTaskIds);
+        if (selectedIds.includes(targetTaskId)) {
           cleanupTaskListDrag();
           return;
         }
-        const movedTask = tasks.splice(sourceIndex, 1)[0];
+        const targetIndex = tasksIdMap.get(targetTaskId);
+        if (targetIndex === void 0) {
+          cleanupTaskListDrag();
+          return;
+        }
         const targetTask = tasks[targetIndex];
         if (!targetTask) {
-          tasks.splice(sourceIndex, 0, movedTask);
           cleanupTaskListDrag();
           return;
         }
-        let insertIndex = targetIndex;
-        if (targetPosition === "middle" && targetTask.isGroup) {
-          movedTask.parentId = targetTaskId;
-          insertIndex = targetIndex + 1;
-        } else if (targetPosition === "top") {
-          movedTask.parentId = targetTask.parentId;
-          insertIndex = targetIndex;
-        } else {
-          movedTask.parentId = targetTask.parentId;
-          insertIndex = targetIndex + 1;
+        const movedTasks = [];
+        const selectedIndices = selectedIds.map((id) => tasksIdMap.get(id)).filter((idx) => idx !== void 0).sort((a, b) => b - a);
+        selectedIndices.forEach((idx) => {
+          const task = tasks[idx];
+          if (task) {
+            movedTasks.unshift(task);
+            tasks.splice(idx, 1);
+          }
+        });
+        if (movedTasks.length === 0) {
+          cleanupTaskListDrag();
+          return;
         }
-        tasks.splice(insertIndex, 0, movedTask);
-        const startTime = performance.now();
+        let newTargetIndex = tasks.findIndex((t) => t.id === targetTaskId);
+        if (newTargetIndex === -1) {
+          tasks.push(...movedTasks);
+          cleanupTaskListDrag();
+          return;
+        }
+        let insertIndex = newTargetIndex;
+        let newParentId = null;
+        if (targetPosition === "middle" && targetTask.isGroup) {
+          newParentId = targetTaskId;
+          insertIndex = newTargetIndex + 1;
+        } else if (targetPosition === "top") {
+          newParentId = targetTask.parentId;
+          insertIndex = newTargetIndex;
+        } else {
+          newParentId = targetTask.parentId;
+          insertIndex = newTargetIndex + 1;
+        }
+        movedTasks.forEach((task) => {
+          task.parentId = newParentId;
+        });
+        tasks.splice(insertIndex, 0, ...movedTasks);
         tasks = reorderTasksForHierarchy(tasks);
         tasksIdMap.clear();
         await saveTasksOrder();
@@ -2900,20 +3071,11 @@
     const deleteSelectedButton = document.getElementById("deleteSelectedButton");
     if (deleteSelectedButton) {
       deleteSelectedButton.onclick = async () => {
-        if (!selectedTaskId) {
+        if (selectedTaskIds.size === 0) {
           alert("\uC0AD\uC81C\uD560 \uC791\uC5C5 \uB610\uB294 \uADF8\uB8F9\uC744 \uBA3C\uC800 \uC120\uD0DD\uD574\uC8FC\uC138\uC694.");
           return;
         }
-        const taskToDelete = tasks.find((t) => t.id === selectedTaskId);
-        if (!taskToDelete) {
-          alert("\uC120\uD0DD\uD55C \uD56D\uBAA9\uC744 \uCC3E\uC744 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4.");
-          return;
-        }
-        const itemType = taskToDelete.type === "group" ? "\uADF8\uB8F9" : "\uC791\uC5C5";
-        const confirmMessage = `"${taskToDelete.name}" ${itemType}\uC744(\uB97C) \uC0AD\uC81C\uD558\uC2DC\uACA0\uC2B5\uB2C8\uAE4C?${taskToDelete.type === "group" ? "\n(\uD558\uC704 \uD56D\uBAA9\uB3C4 \uBAA8\uB450 \uC0AD\uC81C\uB429\uB2C8\uB2E4)" : ""}`;
-        if (confirm(confirmMessage)) {
-          await deleteSelectedTask();
-        }
+        await deleteSelectedTasks();
       };
     }
     const setDefaultValuesButton = document.getElementById("setDefaultValuesButton");
@@ -2945,12 +3107,12 @@
     if (isModalOpen()) {
       return;
     }
-    if (e.key === "Delete" && selectedTaskId) {
+    if (e.key === "Delete" && selectedTaskIds.size > 0) {
       if (isEditLocked) {
         alert("\u{1F512} \uD3B8\uC9D1\uD558\uB824\uBA74 \uC7A0\uAE08\uC744 \uD574\uC81C\uD558\uC138\uC694");
         return;
       }
-      await deleteSelectedTask();
+      await deleteSelectedTasks();
     }
     if (e.ctrlKey && e.key === "[") {
       e.preventDefault();

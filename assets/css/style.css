@@ -1480,14 +1480,21 @@ body {
     will-change: transform, border;
 }
 
-/* 선택된 작업 항목 스타일 */
-.task-item.selected { 
-    background-color: rgba(67, 97, 238, 0.1); 
-    border: 1px solid var(--primary-color); 
+/* 선택된 작업 항목 스타일 (다중 선택 지원) */
+.task-item.selected {
+    background-color: rgba(67, 97, 238, 0.08);
+    border-left: 4px solid var(--primary-color) !important;
+    border-right: 4px solid var(--primary-color) !important;
+    border-top: 2px solid var(--primary-color) !important;
+    border-bottom: 2px solid var(--primary-color) !important;
+    box-shadow: 0 2px 8px rgba(67, 97, 238, 0.15);
 }
 
-.task-bar.selected { 
-    box-shadow: 0 0 0 2px var(--primary-color); 
+.task-bar.selected {
+    outline: 3px solid var(--primary-color);
+    outline-offset: 2px;
+    box-shadow: 0 4px 12px rgba(67, 97, 238, 0.3);
+    z-index: 50 !important;
 }
 
 /* Group bar styles */

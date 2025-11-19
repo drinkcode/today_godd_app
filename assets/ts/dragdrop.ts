@@ -74,13 +74,24 @@ function enableTimeLineDragAndDrop(): void {
             originalTaskDataRef = tasks.find(t => t.id === taskId) || null;
             if (!originalTaskDataRef) return;
 
-            // 기본 동작 방지 및 작업 선택 (잠금 상태에서도 허용)
+            // 기본 동작 방지
             mouseEvent.preventDefault();
-            selectTask(taskId);
+
+            // Ctrl/Shift가 눌려있지 않고, 선택되지 않은 항목이면 단일 선택
+            // Ctrl/Shift는 click 이벤트에서 처리하여 중복 호출 방지
+            if (!selectedTaskIds.has(taskId) &&
+                !mouseEvent.ctrlKey && !mouseEvent.metaKey && !mouseEvent.shiftKey) {
+                selectTask(taskId, mouseEvent);
+            }
 
             // 편집 잠금 상태에서는 드래그 시작하지 않음
             if (isEditLocked) {
                 return; // 드래그는 막지만 작업 선택은 이미 완료됨
+            }
+
+            // 클릭한 작업이 선택된 항목이 아니면 드래그하지 않음 (다중 선택 지원)
+            if (!selectedTaskIds.has(taskId)) {
+                return;
             }
 
             // 초기 마우스 위치 저장 (최소 드래그 거리 계산용)
@@ -189,19 +200,45 @@ function enableTimeLineDragAndDrop(): void {
             const task = tasks[taskIndex];
             const oldStartDate = new Date(task.start || '');
             const daysDelta = dateDiffInDays(oldStartDate, newStartDate);
-            
-            if (task.isGroup) {
-                // 그룹인 경우: 그룹과 모든 하위 작업을 함께 이동
-                moveGroupAndChildren(task.id, daysDelta, tasks);
-                // 하위 작업 이동 후 그룹 날짜 업데이트
-                updateAllGroupDates(tasks);
-            } else {
-                // 일반 작업인 경우: 해당 작업만 이동
-                task.start = formatDate(newStartDate);
-                task.end = formatDate(newEndDate);
-                // 상위 그룹 날짜가 필요한 경우 업데이트
-                updateAllGroupDates(tasks);
-            }
+
+            // 다중 선택된 항목들을 모두 이동
+            const selectedIds = Array.from(selectedTaskIds);
+            const movedTaskIds = new Set<string>(); // 이미 이동된 작업 추적
+
+            selectedIds.forEach(taskId => {
+                if (movedTaskIds.has(taskId)) return; // 이미 이동한 작업은 스킵
+
+                const selectedTask = tasks.find(t => t.id === taskId);
+                if (!selectedTask || !selectedTask.start) return;
+
+                if (selectedTask.isGroup) {
+                    // 그룹인 경우: 그룹과 모든 하위 작업을 함께 이동
+                    moveGroupAndChildren(selectedTask.id, daysDelta, tasks);
+                    // 하위 작업 ID들을 movedTaskIds에 추가
+                    const addDescendants = (parentId: string) => {
+                        movedTaskIds.add(parentId);
+                        tasks.forEach(t => {
+                            if (t.parentId === parentId) {
+                                addDescendants(t.id);
+                            }
+                        });
+                    };
+                    addDescendants(selectedTask.id);
+                } else {
+                    // 일반 작업인 경우: 해당 작업만 이동
+                    const taskOldStart = new Date(selectedTask.start);
+                    const taskNewStart = addDaysToDate(taskOldStart, daysDelta);
+                    const taskOldEnd = new Date(selectedTask.end || selectedTask.start);
+                    const taskNewEnd = addDaysToDate(taskOldEnd, daysDelta);
+
+                    selectedTask.start = formatDate(taskNewStart);
+                    selectedTask.end = formatDate(taskNewEnd);
+                    movedTaskIds.add(taskId);
+                }
+            });
+
+            // 모든 그룹 날짜 업데이트
+            updateAllGroupDates(tasks);
             
             // 수직 위치 변경 확인 (작업 순서 재배열)
             const mouseYRelativeToTaskList: number = mouseUpY - taskListScrollable.getBoundingClientRect().top + taskListScrollable.scrollTop;
@@ -382,12 +419,21 @@ function enableTaskListDragAndDrop(): void {
         mouseEvent.preventDefault();
         originalListItemElement = this as HTMLElement;
 
-        // 작업 선택 (잠금 상태에서도 허용)
-        selectTask(taskId);
+        // Ctrl/Shift가 눌려있지 않고, 선택되지 않은 항목이면 단일 선택
+        // Ctrl/Shift는 click 이벤트에서 처리하여 중복 호출 방지
+        if (!selectedTaskIds.has(taskId) &&
+            !mouseEvent.ctrlKey && !mouseEvent.metaKey && !mouseEvent.shiftKey) {
+            selectTask(taskId, mouseEvent);
+        }
 
         // 편집 잠금 상태에서는 드래그 시작하지 않음
         if (isEditLocked) {
             return; // 드래그는 막지만 작업 선택은 이미 완료됨
+        }
+
+        // 클릭한 작업이 선택된 항목이 아니면 드래그하지 않음 (다중 선택 지원)
+        if (!selectedTaskIds.has(taskId)) {
+            return;
         }
 
         // 드래그 준비
@@ -684,59 +730,95 @@ function enableTaskListDragAndDrop(): void {
         }
         
         // 유효한 드롭 위치인 경우 작업 이동 처리
-        if (targetTaskId && targetPosition && targetTaskId !== originalTaskId) {
-            // 소스와 대상 인덱스 확인
-            const sourceIndex: number | undefined = tasksIdMap.get(originalTaskId!);
+        if (targetTaskId && targetPosition) {
+            const selectedIds = Array.from(selectedTaskIds);
+
+            // 드롭 대상이 선택된 항목 중 하나인 경우 이동하지 않음
+            if (selectedIds.includes(targetTaskId)) {
+                cleanupTaskListDrag();
+                return;
+            }
+
+            // 대상 인덱스 확인
             const targetIndex: number | undefined = tasksIdMap.get(targetTaskId);
-            
-            if (sourceIndex === undefined || targetIndex === undefined) {
+            if (targetIndex === undefined) {
                 cleanupTaskListDrag();
                 return;
             }
-            
-            // 작업 배열에서 이동할 작업 제거
-            const movedTask: Task = tasks.splice(sourceIndex, 1)[0];
+
             const targetTask: Task = tasks[targetIndex];
-            
-            // 대상 작업이 없으면 원위치로 복원
             if (!targetTask) {
-                tasks.splice(sourceIndex, 0, movedTask);
                 cleanupTaskListDrag();
                 return;
             }
-            
+
+            // 선택된 작업들을 배열에서 제거 (역순으로 제거하여 인덱스 꼬임 방지)
+            const movedTasks: Task[] = [];
+            const selectedIndices: number[] = selectedIds
+                .map(id => tasksIdMap.get(id))
+                .filter((idx): idx is number => idx !== undefined)
+                .sort((a, b) => b - a); // 역순 정렬
+
+            // 선택된 작업들을 배열에서 제거
+            selectedIndices.forEach(idx => {
+                const task = tasks[idx];
+                if (task) {
+                    movedTasks.unshift(task); // 정순으로 저장
+                    tasks.splice(idx, 1);
+                }
+            });
+
+            if (movedTasks.length === 0) {
+                cleanupTaskListDrag();
+                return;
+            }
+
+            // 대상 작업의 새 인덱스 찾기 (제거 후)
+            let newTargetIndex = tasks.findIndex(t => t.id === targetTaskId);
+            if (newTargetIndex === -1) {
+                // 대상을 찾을 수 없으면 원위치 복원
+                tasks.push(...movedTasks);
+                cleanupTaskListDrag();
+                return;
+            }
+
             // 드롭 위치에 따라 삽입 위치와 부모 ID 결정
-            let insertIndex: number = targetIndex;
-            
+            let insertIndex: number = newTargetIndex;
+            let newParentId: string | null = null;
+
             if (targetPosition === 'middle' && targetTask.isGroup) {
                 // 그룹 내부로 이동 (자식이 됨)
-                movedTask.parentId = targetTaskId;
-                insertIndex = targetIndex + 1;
+                newParentId = targetTaskId;
+                insertIndex = newTargetIndex + 1;
             } else if (targetPosition === 'top') {
                 // 대상 작업 이전에 삽입 (같은 레벨)
-                movedTask.parentId = targetTask.parentId;
-                insertIndex = targetIndex;
+                newParentId = targetTask.parentId;
+                insertIndex = newTargetIndex;
             } else {
                 // 대상 작업 다음에 삽입 (같은 레벨)
-                movedTask.parentId = targetTask.parentId;
-                insertIndex = targetIndex + 1;
+                newParentId = targetTask.parentId;
+                insertIndex = newTargetIndex + 1;
             }
-            
-            // 새 위치에 작업 삽입
-            tasks.splice(insertIndex, 0, movedTask);
-            
+
+            // 이동된 작업들의 부모 ID 업데이트
+            movedTasks.forEach(task => {
+                task.parentId = newParentId;
+            });
+
+            // 새 위치에 작업들 삽입
+            tasks.splice(insertIndex, 0, ...movedTasks);
+
             // 계층 구조에 맞게 작업 순서 재정렬
-            const startTime: number = performance.now();
             tasks = reorderTasksForHierarchy(tasks);
-            
-            // ID 매핑 캐시 초기화 (다음 드래그를 위해)
+
+            // ID 매핑 캐시 초기화
             tasksIdMap.clear();
-            
+
             // 변경사항 저장 및 화면 갱신
             await saveTasksOrder();
             renderGantt();
         } else {
-            // 위치 변경이 없는 경우 (같은 위치에 드롭하거나 취소)
+            // 위치 변경이 없는 경우
         }
         
         // 정리 작업 수행

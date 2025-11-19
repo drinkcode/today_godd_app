@@ -51,8 +51,17 @@ let currentTimelineEndDate: Date = defaultDateRange.end;
 
 /* ===== 선택 상태 관리 ===== */
 
-/** 현재 선택된 작업의 ID */
-let selectedTaskId: string | null = null;
+/** 현재 선택된 작업들의 ID 집합 (다중 선택 지원) */
+let selectedTaskIds: Set<string> = new Set();
+
+/** 마지막으로 선택된 작업 ID (Shift 범위 선택 기준점) */
+let lastSelectedTaskId: string | null = null;
+
+/** 하위 호환성을 위한 getter: 첫 번째 선택된 항목 반환 */
+Object.defineProperty(window, 'selectedTaskId', {
+    get: () => selectedTaskIds.size > 0 ? Array.from(selectedTaskIds)[0] : null,
+    configurable: true
+});
 
 /* ===== 날짜 범위 캐시 ===== */
 
