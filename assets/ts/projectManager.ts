@@ -788,10 +788,12 @@ const createProjectManager = () => {
         }
 
         // 비밀번호 입력 요청
-        const password = prompt('프로젝트를 삭제하려면 비밀번호를 입력하세요:');
+        const password = await (window as any).showPasswordModal(
+            '프로젝트 삭제',
+            '프로젝트를 삭제하려면 비밀번호를 입력하세요:'
+        );
 
         if (!password) {
-            alert('비밀번호를 입력해야 삭제할 수 있습니다.');
             return;
         }
 

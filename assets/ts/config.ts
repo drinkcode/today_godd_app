@@ -27,11 +27,27 @@ let isRenderingGantt: boolean = false;
 
 /* ===== 타임라인 범위 설정 ===== */
 
+/**
+ * 현재 년도를 기준으로 기본 날짜 범위 계산
+ * - 시작일: 현재 년도 1월 1일
+ * - 종료일: 다음 년도 12월 31일
+ */
+const getCurrentYearRange = (): { start: Date; end: Date } => {
+    const today: Date = new Date();
+    const currentYear: number = today.getFullYear();
+    return {
+        start: new Date(`${currentYear}-01-01`),
+        end: new Date(`${currentYear + 1}-12-31`)
+    };
+};
+
+const defaultDateRange = getCurrentYearRange();
+
 /** 타임라인에 표시되는 시작 날짜 */
-let currentTimelineStartDate: Date = new Date('2025-03-01');
+let currentTimelineStartDate: Date = defaultDateRange.start;
 
 /** 타임라인에 표시되는 종료 날짜 */
-let currentTimelineEndDate: Date = new Date('2025-04-30');
+let currentTimelineEndDate: Date = defaultDateRange.end;
 
 /* ===== 선택 상태 관리 ===== */
 

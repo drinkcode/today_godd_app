@@ -5,8 +5,17 @@
   var INDENT_WIDTH = 20;
   var renderGanttCallCount = 0;
   var isRenderingGantt = false;
-  var currentTimelineStartDate = /* @__PURE__ */ new Date("2025-03-01");
-  var currentTimelineEndDate = /* @__PURE__ */ new Date("2025-04-30");
+  var getCurrentYearRange = () => {
+    const today = /* @__PURE__ */ new Date();
+    const currentYear = today.getFullYear();
+    return {
+      start: /* @__PURE__ */ new Date(`${currentYear}-01-01`),
+      end: /* @__PURE__ */ new Date(`${currentYear + 1}-12-31`)
+    };
+  };
+  var defaultDateRange = getCurrentYearRange();
+  var currentTimelineStartDate = defaultDateRange.start;
+  var currentTimelineEndDate = defaultDateRange.end;
   var selectedTaskId = null;
   var datesInRange = [];
   var taskNameOutsideBar = true;
@@ -3855,9 +3864,11 @@
         }
         return;
       }
-      const password = prompt("\uD504\uB85C\uC81D\uD2B8\uB97C \uC0AD\uC81C\uD558\uB824\uBA74 \uBE44\uBC00\uBC88\uD638\uB97C \uC785\uB825\uD558\uC138\uC694:");
+      const password = await window.showPasswordModal(
+        "\uD504\uB85C\uC81D\uD2B8 \uC0AD\uC81C",
+        "\uD504\uB85C\uC81D\uD2B8\uB97C \uC0AD\uC81C\uD558\uB824\uBA74 \uBE44\uBC00\uBC88\uD638\uB97C \uC785\uB825\uD558\uC138\uC694:"
+      );
       if (!password) {
-        alert("\uBE44\uBC00\uBC88\uD638\uB97C \uC785\uB825\uD574\uC57C \uC0AD\uC81C\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4.");
         return;
       }
       try {
@@ -3983,7 +3994,7 @@
         }
       } catch (error) {
         if (error.message.includes("\uBE44\uBC00\uBC88\uD638")) {
-          const password = await showPasswordModal(projectId);
+          const password = await showPasswordModal2(projectId);
           if (password) {
             try {
               const result = await window.postgresApi.authenticateProject(projectId, password);
@@ -4089,7 +4100,7 @@ URL\uC744 \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBCF5\uC0AC\uD558\uC2DC\uACA0\uC2B5\uB
         alert(`\uD504\uB85C\uC81D\uD2B8 \uC0DD\uC131 \uC2E4\uD328: ${error.message}`);
       }
     };
-    const showPasswordModal = async (projectId) => {
+    const showPasswordModal2 = async (projectId) => {
       return new Promise((resolve) => {
         if (passwordModalElement) {
           passwordModalElement.remove();
@@ -4861,6 +4872,7 @@ URL\uC744 \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBCF5\uC0AC\uD558\uC2DC\uACA0\uC2B5\uB
     registerServiceWorker();
     initializeEditLockButton();
     initializeKeyboardShortcuts();
+    window.showPasswordModal = showPasswordModal;
     renderGantt();
   }
   function updateEditButtonStates() {
@@ -4905,7 +4917,7 @@ URL\uC744 \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBCF5\uC0AC\uD558\uC2DC\uACA0\uC2B5\uB
       alert("\uD504\uB85C\uC81D\uD2B8\uAC00 \uC120\uD0DD\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.");
       return;
     }
-    const password = prompt("\uD504\uB85C\uC81D\uD2B8 \uBE44\uBC00\uBC88\uD638\uB97C \uC785\uB825\uD558\uC138\uC694:");
+    const password = await showPasswordModal("\uD3B8\uC9D1 \uC7A0\uAE08 \uD574\uC81C", "\uD504\uB85C\uC81D\uD2B8 \uBE44\uBC00\uBC88\uD638\uB97C \uC785\uB825\uD558\uC138\uC694:");
     if (!password) {
       return;
     }
@@ -4942,6 +4954,57 @@ URL\uC744 \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBCF5\uC0AC\uD558\uC2DC\uACA0\uC2B5\uB
       if (lockText) lockText.textContent = "\uD574\uC81C\uB428";
       lockButton.title = "\uD074\uB9AD\uD558\uC5EC \uD3B8\uC9D1 \uBAA8\uB4DC \uBE44\uD65C\uC131\uD654";
     }
+  }
+  function showPasswordModal(title, label) {
+    return new Promise((resolve) => {
+      const modal = document.getElementById("passwordInputModal");
+      const modalTitle = document.getElementById("passwordModalTitle");
+      const modalLabel = document.getElementById("passwordModalLabel");
+      const input = document.getElementById("passwordModalInput");
+      const confirmBtn = document.getElementById("passwordModalConfirmBtn");
+      const cancelBtn = document.getElementById("passwordModalCancelBtn");
+      const closeBtn = document.getElementById("passwordModalCloseBtn");
+      if (title) modalTitle.textContent = title;
+      if (label) modalLabel.textContent = label;
+      input.value = "";
+      modal.style.display = "flex";
+      setTimeout(() => input.focus(), 100);
+      const handleConfirm = () => {
+        const password = input.value.trim();
+        if (password) {
+          cleanup();
+          resolve(password);
+        } else {
+          alert("\uBE44\uBC00\uBC88\uD638\uB97C \uC785\uB825\uD574\uC8FC\uC138\uC694.");
+          input.focus();
+        }
+      };
+      const handleCancel = () => {
+        cleanup();
+        resolve(null);
+      };
+      const handleKeyPress = (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          handleConfirm();
+        } else if (e.key === "Escape") {
+          e.preventDefault();
+          handleCancel();
+        }
+      };
+      confirmBtn.addEventListener("click", handleConfirm);
+      cancelBtn.addEventListener("click", handleCancel);
+      closeBtn.addEventListener("click", handleCancel);
+      input.addEventListener("keypress", handleKeyPress);
+      function cleanup() {
+        modal.style.display = "none";
+        input.value = "";
+        confirmBtn.removeEventListener("click", handleConfirm);
+        cancelBtn.removeEventListener("click", handleCancel);
+        closeBtn.removeEventListener("click", handleCancel);
+        input.removeEventListener("keypress", handleKeyPress);
+      }
+    });
   }
   function initializeKeyboardShortcuts() {
     const shortcutsBtn = document.getElementById("keyboardShortcutsBtn");

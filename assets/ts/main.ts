@@ -49,6 +49,9 @@ async function initializeApp(): Promise<void> {
     // 키보드 단축키 도움말 초기화
     initializeKeyboardShortcuts();
 
+    // 비밀번호 모달 함수를 전역으로 노출
+    (window as any).showPasswordModal = showPasswordModal;
+
     // 간트 차트 렌더링
     renderGantt();
 }
@@ -118,7 +121,7 @@ async function attemptUnlock(): Promise<void> {
         return;
     }
 
-    const password = prompt('프로젝트 비밀번호를 입력하세요:');
+    const password = await showPasswordModal('편집 잠금 해제', '프로젝트 비밀번호를 입력하세요:');
     if (!password) {
         return; // 취소됨
     }
@@ -169,6 +172,80 @@ function updateLockButtonUI(): void {
         if (lockText) lockText.textContent = '해제됨';
         lockButton.title = '클릭하여 편집 모드 비활성화';
     }
+}
+
+/* ===== 비밀번호 입력 모달 기능 ===== */
+
+/**
+ * 비밀번호 입력 모달을 표시하고 사용자 입력을 받습니다
+ * @param title 모달 제목 (선택사항)
+ * @param label 입력 필드 라벨 (선택사항)
+ * @returns Promise<string | null> 입력된 비밀번호 또는 null (취소 시)
+ */
+function showPasswordModal(title?: string, label?: string): Promise<string | null> {
+    return new Promise((resolve) => {
+        const modal = document.getElementById('passwordInputModal') as HTMLElement;
+        const modalTitle = document.getElementById('passwordModalTitle') as HTMLElement;
+        const modalLabel = document.getElementById('passwordModalLabel') as HTMLElement;
+        const input = document.getElementById('passwordModalInput') as HTMLInputElement;
+        const confirmBtn = document.getElementById('passwordModalConfirmBtn') as HTMLButtonElement;
+        const cancelBtn = document.getElementById('passwordModalCancelBtn') as HTMLButtonElement;
+        const closeBtn = document.getElementById('passwordModalCloseBtn') as HTMLButtonElement;
+
+        // 모달 텍스트 설정
+        if (title) modalTitle.textContent = title;
+        if (label) modalLabel.textContent = label;
+
+        // 입력 필드 초기화 및 포커스
+        input.value = '';
+        modal.style.display = 'flex';
+        setTimeout(() => input.focus(), 100);
+
+        // 확인 버튼 핸들러
+        const handleConfirm = () => {
+            const password = input.value.trim();
+            if (password) {
+                cleanup();
+                resolve(password);
+            } else {
+                alert('비밀번호를 입력해주세요.');
+                input.focus();
+            }
+        };
+
+        // 취소 버튼 핸들러
+        const handleCancel = () => {
+            cleanup();
+            resolve(null);
+        };
+
+        // Enter 키 핸들러
+        const handleKeyPress = (e: KeyboardEvent) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                handleConfirm();
+            } else if (e.key === 'Escape') {
+                e.preventDefault();
+                handleCancel();
+            }
+        };
+
+        // 이벤트 리스너 등록
+        confirmBtn.addEventListener('click', handleConfirm);
+        cancelBtn.addEventListener('click', handleCancel);
+        closeBtn.addEventListener('click', handleCancel);
+        input.addEventListener('keypress', handleKeyPress);
+
+        // 정리 함수
+        function cleanup() {
+            modal.style.display = 'none';
+            input.value = '';
+            confirmBtn.removeEventListener('click', handleConfirm);
+            cancelBtn.removeEventListener('click', handleCancel);
+            closeBtn.removeEventListener('click', handleCancel);
+            input.removeEventListener('keypress', handleKeyPress);
+        }
+    });
 }
 
 /* ===== 키보드 단축키 도움말 기능 ===== */

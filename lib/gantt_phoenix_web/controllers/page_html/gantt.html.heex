@@ -19,9 +19,9 @@
             <span class="lock-text">잠금</span>
         </button>
         <label for="startDateInput">시작일:</label>
-        <input type="date" id="startDateInput" value="2025-03-01">
+        <input type="date" id="startDateInput" value={"#{Date.utc_today().year}-01-01"}>
         <label for="endDateInput">종료일:</label>
-        <input type="date" id="endDateInput" value="2025-04-30">
+        <input type="date" id="endDateInput" value={"#{Date.utc_today().year + 1}-12-31"}>
         <button id="applyDatesButton">날짜 적용</button>
         <button id="todayButton">오늘</button>
         <button id="toggleTaskNameBtn">작업명 위치 변경</button>
@@ -267,6 +267,26 @@
             <textarea id="fullscreenDescription" class="fullscreen-textarea"></textarea>
             <div id="fullscreenDescriptionPreview" class="markdown-preview fullscreen-preview" style="display: none;"></div>
             <input type="file" id="fullscreenImageFileInput" accept="image/*" style="display: none;">
+        </div>
+    </div>
+</div>
+
+<!-- 비밀번호 입력 모달 -->
+<div class="modal-overlay" id="passwordInputModal" style="display: none; z-index: 10001;">
+    <div class="modal-content" style="max-width: 400px;">
+        <div class="modal-header">
+            <h3 id="passwordModalTitle">비밀번호 입력</h3>
+            <button class="modal-close" id="passwordModalCloseBtn">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label for="passwordModalInput" id="passwordModalLabel">프로젝트 비밀번호를 입력하세요:</label>
+                <input type="password" id="passwordModalInput" placeholder="비밀번호" autocomplete="off">
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" id="passwordModalCancelBtn">취소</button>
+            <button class="btn btn-primary" id="passwordModalConfirmBtn">확인</button>
         </div>
     </div>
 </div>
