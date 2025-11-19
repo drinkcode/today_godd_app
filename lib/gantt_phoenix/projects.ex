@@ -22,7 +22,7 @@ defmodule GanttPhoenix.Projects do
       from p in Project,
       where: p.is_public != false or is_nil(p.is_public),
       order_by: [desc: p.created_at],
-      select: %{id: p.id, name: p.name, description: p.description, is_public: p.is_public, created_at: p.created_at}
+      select: %{id: p.id, name: p.name, description: p.description, is_public: p.is_public, require_password_for_access: p.require_password_for_access, created_at: p.created_at}
     )
   end
 
@@ -129,7 +129,7 @@ defmodule GanttPhoenix.Projects do
     Repo.one!(
       from p in Project,
       where: p.id == ^id,
-      select: %{id: p.id, name: p.name, is_public: p.is_public}
+      select: %{id: p.id, name: p.name, is_public: p.is_public, require_password_for_access: p.require_password_for_access}
     )
   end
 

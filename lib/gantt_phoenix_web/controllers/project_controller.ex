@@ -119,37 +119,57 @@ defmodule GanttPhoenixWeb.ProjectController do
     end
   end
 
-  def update(conn, %{"id" => id, "name" => _name} = params) do
+  def update(conn, %{"id" => id, "name" => _name, "password" => password} = params) do
     # Check authorization
     authorized = get_session(conn, :authorized_projects) || []
 
     if id in authorized do
-      attrs = %{
-        name: Map.get(params, "name"),
-        description: Map.get(params, "description"),
-        is_public: Map.get(params, "is_public"),
-        require_password_for_access: Map.get(params, "require_password_for_access")
-      }
+      # Verify password before update
+      case Projects.authenticate_project(id, password) do
+        {:ok, _project} ->
+          attrs = %{
+            name: Map.get(params, "name"),
+            description: Map.get(params, "description"),
+            is_public: Map.get(params, "is_public"),
+            require_password_for_access: Map.get(params, "require_password_for_access")
+          }
 
-      case Projects.update_project_info(id, attrs) do
-        {:ok, project} ->
-          json(conn, %{success: true, project: project})
+          case Projects.update_project_info(id, attrs) do
+            {:ok, project} ->
+              json(conn, %{success: true, project: project})
+
+            {:error, :not_found} ->
+              conn
+              |> put_status(:not_found)
+              |> json(%{error: "프로젝트를 찾을 수 없습니다."})
+
+            {:error, changeset} ->
+              conn
+              |> put_status(:bad_request)
+              |> json(%{error: "프로젝트 정보 업데이트에 실패했습니다.", details: changeset})
+          end
+
+        {:error, :invalid_password} ->
+          conn
+          |> put_status(:unauthorized)
+          |> json(%{error: "비밀번호가 올바르지 않습니다."})
 
         {:error, :not_found} ->
           conn
           |> put_status(:not_found)
           |> json(%{error: "프로젝트를 찾을 수 없습니다."})
-
-        {:error, changeset} ->
-          conn
-          |> put_status(:bad_request)
-          |> json(%{error: "프로젝트 정보 업데이트에 실패했습니다.", details: changeset})
       end
     else
       conn
       |> put_status(:forbidden)
       |> json(%{error: "프로젝트에 대한 권한이 없습니다."})
     end
+  end
+
+  def update(conn, %{"id" => _id}) do
+    conn
+    |> put_status(:bad_request)
+    |> json(%{error: "비밀번호가 필요합니다."})
   end
 
   def update_password(conn, %{"id" => id, "current_password" => current_password, "new_password" => new_password}) do

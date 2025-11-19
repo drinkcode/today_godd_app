@@ -19,6 +19,7 @@ defmodule GanttPhoenixWeb.Router do
     pipe_through :browser
 
     get "/", PageController, :home
+    get "/project/:id", PageController, :home
   end
 
   # API routes

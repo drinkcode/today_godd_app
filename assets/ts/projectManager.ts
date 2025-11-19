@@ -327,6 +327,15 @@ const createProjectManager = () => {
                             </div>
                         </div>
 
+                        <!-- 비밀번호 확인 -->
+                        <div class="form-group">
+                            <label for="settings-password">비밀번호 확인 *</label>
+                            <input type="password" id="settings-password" placeholder="프로젝트 비밀번호를 입력하세요" required>
+                            <p style="color: #666; font-size: 12px; margin-top: 5px;">
+                                설정을 변경하려면 프로젝트 비밀번호가 필요합니다.
+                            </p>
+                        </div>
+
                         <button type="submit" class="btn btn-primary">정보 업데이트</button>
                     </form>
                 </div>
@@ -680,11 +689,17 @@ const createProjectManager = () => {
 
         const nameInput = document.getElementById('settings-project-name') as HTMLInputElement;
         const descInput = document.getElementById('settings-project-description') as HTMLTextAreaElement;
+        const passwordInput = document.getElementById('settings-password') as HTMLInputElement;
         const visibilityRadio = document.querySelector('input[name="settings-visibility"]:checked') as HTMLInputElement;
         const securityRadio = document.querySelector('input[name="settings-security"]:checked') as HTMLInputElement;
 
         if (!nameInput.value.trim()) {
             alert('프로젝트 이름을 입력해주세요.');
+            return;
+        }
+
+        if (!passwordInput.value) {
+            alert('비밀번호를 입력해주세요.');
             return;
         }
 
@@ -699,10 +714,14 @@ const createProjectManager = () => {
                 nameInput.value.trim(),
                 descInput.value.trim() || undefined,
                 isPublic,
-                requirePasswordForAccess
+                requirePasswordForAccess,
+                passwordInput.value
             );
 
             alert('프로젝트 정보가 업데이트되었습니다.');
+
+            // 비밀번호 필드 초기화
+            passwordInput.value = '';
 
             // 프로젝트 목록 갱신
             currentProjects = await (window as any).postgresApi.getProjects();
@@ -937,7 +956,7 @@ const createProjectManager = () => {
 
                 // URL 업데이트 (페이지 새로고침 없이)
                 if (!skipUrlUpdate) {
-                    const newUrl = `${window.location.origin}/?project=${projectId}`;
+                    const newUrl = `${window.location.origin}/project/${projectId}`;
                     window.history.pushState({ projectId }, '', newUrl);
                 }
 
@@ -987,7 +1006,7 @@ const createProjectManager = () => {
 
                             // URL 업데이트 (페이지 새로고침 없이)
                             if (!skipUrlUpdate) {
-                                const newUrl = `${window.location.origin}/?project=${projectId}`;
+                                const newUrl = `${window.location.origin}/project/${projectId}`;
                                 window.history.pushState({ projectId }, '', newUrl);
                             }
 
@@ -1055,7 +1074,7 @@ const createProjectManager = () => {
 
             if (result.success) {
                 // 접속 URL 복사 옵션 제공
-                const accessUrl = result.accessUrl || `${window.location.origin}/?project=${result.project.id}`;
+                const accessUrl = result.accessUrl || `${window.location.origin}/project/${result.project.id}`;
                 const copyUrl = confirm(
                     `프로젝트가 생성되었습니다!\n\n` +
                     `접속 URL: ${accessUrl}\n\n` +
@@ -1505,8 +1524,8 @@ const createProjectManager = () => {
      */
     const init = (): void => {
         // URL 파라미터에서 프로젝트 ID 확인
-        const urlParams = new URLSearchParams(window.location.search);
-        const projectIdFromUrl = urlParams.get('project');
+        const pathMatch = window.location.pathname.match(/^\/project\/([^\/]+)$/);
+        const projectIdFromUrl = pathMatch ? pathMatch[1] : null;
 
         if (projectIdFromUrl) {
             // URL에 프로젝트 ID가 있으면 해당 프로젝트로 접속 시도
@@ -1521,8 +1540,8 @@ const createProjectManager = () => {
 
         // 브라우저 뒤로가기/앞으로가기 처리
         window.addEventListener('popstate', () => {
-            const urlParams = new URLSearchParams(window.location.search);
-            const projectId = urlParams.get('project');
+            const pathMatch = window.location.pathname.match(/^\/project\/([^\/]+)$/);
+            const projectId = pathMatch ? pathMatch[1] : null;
             if (projectId) {
                 selectProjectFromUrl(projectId);
             } else {

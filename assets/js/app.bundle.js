@@ -3112,7 +3112,7 @@
       /**
        * 프로젝트 정보 업데이트
        */
-      updateProject: async (projectId, name, description, isPublic, requirePasswordForAccess) => {
+      updateProject: async (projectId, name, description, isPublic, requirePasswordForAccess, password) => {
         try {
           const response = await fetch(`${window.location.origin}/api/projects/${projectId}`, {
             method: "PUT",
@@ -3124,7 +3124,8 @@
               name,
               description,
               is_public: isPublic,
-              require_password_for_access: requirePasswordForAccess
+              require_password_for_access: requirePasswordForAccess,
+              password
             })
           });
           if (!response.ok) {
@@ -3460,6 +3461,15 @@
                             </div>
                         </div>
 
+                        <!-- \uBE44\uBC00\uBC88\uD638 \uD655\uC778 -->
+                        <div class="form-group">
+                            <label for="settings-password">\uBE44\uBC00\uBC88\uD638 \uD655\uC778 *</label>
+                            <input type="password" id="settings-password" placeholder="\uD504\uB85C\uC81D\uD2B8 \uBE44\uBC00\uBC88\uD638\uB97C \uC785\uB825\uD558\uC138\uC694" required>
+                            <p style="color: #666; font-size: 12px; margin-top: 5px;">
+                                \uC124\uC815\uC744 \uBCC0\uACBD\uD558\uB824\uBA74 \uD504\uB85C\uC81D\uD2B8 \uBE44\uBC00\uBC88\uD638\uAC00 \uD544\uC694\uD569\uB2C8\uB2E4.
+                            </p>
+                        </div>
+
                         <button type="submit" class="btn btn-primary">\uC815\uBCF4 \uC5C5\uB370\uC774\uD2B8</button>
                     </form>
                 </div>
@@ -3715,10 +3725,15 @@
       if (!currentProjectId) return;
       const nameInput = document.getElementById("settings-project-name");
       const descInput = document.getElementById("settings-project-description");
+      const passwordInput = document.getElementById("settings-password");
       const visibilityRadio = document.querySelector('input[name="settings-visibility"]:checked');
       const securityRadio = document.querySelector('input[name="settings-security"]:checked');
       if (!nameInput.value.trim()) {
         alert("\uD504\uB85C\uC81D\uD2B8 \uC774\uB984\uC744 \uC785\uB825\uD574\uC8FC\uC138\uC694.");
+        return;
+      }
+      if (!passwordInput.value) {
+        alert("\uBE44\uBC00\uBC88\uD638\uB97C \uC785\uB825\uD574\uC8FC\uC138\uC694.");
         return;
       }
       const isPublic = visibilityRadio?.value === "public";
@@ -3730,9 +3745,11 @@
           nameInput.value.trim(),
           descInput.value.trim() || void 0,
           isPublic,
-          requirePasswordForAccess
+          requirePasswordForAccess,
+          passwordInput.value
         );
         alert("\uD504\uB85C\uC81D\uD2B8 \uC815\uBCF4\uAC00 \uC5C5\uB370\uC774\uD2B8\uB418\uC5C8\uC2B5\uB2C8\uB2E4.");
+        passwordInput.value = "";
         currentProjects = await window.postgresApi.getProjects();
         updateProjectDisplay();
       } catch (error) {
@@ -3898,7 +3915,7 @@
           }
           updateProjectDisplay();
           if (!skipUrlUpdate) {
-            const newUrl = `${window.location.origin}/?project=${projectId}`;
+            const newUrl = `${window.location.origin}/project/${projectId}`;
             window.history.pushState({ projectId }, "", newUrl);
           }
           await loadTasksOrder();
@@ -3935,7 +3952,7 @@
                 }
                 updateProjectDisplay();
                 if (!skipUrlUpdate) {
-                  const newUrl = `${window.location.origin}/?project=${projectId}`;
+                  const newUrl = `${window.location.origin}/project/${projectId}`;
                   window.history.pushState({ projectId }, "", newUrl);
                 }
                 await loadTasksOrder();
@@ -3985,7 +4002,7 @@
           requirePasswordForAccess
         );
         if (result.success) {
-          const accessUrl = result.accessUrl || `${window.location.origin}/?project=${result.project.id}`;
+          const accessUrl = result.accessUrl || `${window.location.origin}/project/${result.project.id}`;
           const copyUrl = confirm(
             `\uD504\uB85C\uC81D\uD2B8\uAC00 \uC0DD\uC131\uB418\uC5C8\uC2B5\uB2C8\uB2E4!
 
@@ -4392,8 +4409,8 @@ URL\uC744 \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBCF5\uC0AC\uD558\uC2DC\uACA0\uC2B5\uB
       document.head.appendChild(style);
     };
     const init = () => {
-      const urlParams = new URLSearchParams(window.location.search);
-      const projectIdFromUrl = urlParams.get("project");
+      const pathMatch = window.location.pathname.match(/^\/project\/([^\/]+)$/);
+      const projectIdFromUrl = pathMatch ? pathMatch[1] : null;
       if (projectIdFromUrl) {
         selectProjectFromUrl(projectIdFromUrl);
       } else {
@@ -4401,8 +4418,8 @@ URL\uC744 \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBCF5\uC0AC\uD558\uC2DC\uACA0\uC2B5\uB
       }
       addProjectSwitchButton();
       window.addEventListener("popstate", () => {
-        const urlParams2 = new URLSearchParams(window.location.search);
-        const projectId = urlParams2.get("project");
+        const pathMatch2 = window.location.pathname.match(/^\/project\/([^\/]+)$/);
+        const projectId = pathMatch2 ? pathMatch2[1] : null;
         if (projectId) {
           selectProjectFromUrl(projectId);
         } else {
