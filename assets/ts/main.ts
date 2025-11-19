@@ -46,6 +46,9 @@ async function initializeApp(): Promise<void> {
     // 편집 잠금/해제 버튼 초기화
     initializeEditLockButton();
 
+    // 키보드 단축키 도움말 초기화
+    initializeKeyboardShortcuts();
+
     // 간트 차트 렌더링
     renderGantt();
 }
@@ -166,6 +169,51 @@ function updateLockButtonUI(): void {
         if (lockText) lockText.textContent = '해제됨';
         lockButton.title = '클릭하여 편집 모드 비활성화';
     }
+}
+
+/* ===== 키보드 단축키 도움말 기능 ===== */
+
+/**
+ * 키보드 단축키 도움말 초기화
+ * @description 키보드 아이콘 버튼과 슬라이드 패널의 동작을 설정합니다
+ */
+function initializeKeyboardShortcuts(): void {
+    const shortcutsBtn = document.getElementById('keyboardShortcutsBtn');
+    const shortcutsPanel = document.getElementById('keyboardShortcutsPanel');
+    const closeBtn = document.getElementById('shortcutsCloseBtn');
+
+    if (!shortcutsBtn || !shortcutsPanel || !closeBtn) {
+        console.warn('키보드 단축키 도움말 요소를 찾을 수 없습니다.');
+        return;
+    }
+
+    // 키보드 아이콘 버튼 클릭 - 패널 열기
+    shortcutsBtn.addEventListener('click', () => {
+        shortcutsPanel.classList.add('active');
+    });
+
+    // 닫기 버튼 클릭 - 패널 닫기
+    closeBtn.addEventListener('click', () => {
+        shortcutsPanel.classList.remove('active');
+    });
+
+    // 외부 클릭 시 패널 닫기
+    document.addEventListener('click', (e: MouseEvent) => {
+        const target = e.target as HTMLElement;
+        // 패널이 열려있고, 클릭한 곳이 패널 외부이며, 버튼도 아닌 경우
+        if (shortcutsPanel.classList.contains('active') &&
+            !shortcutsPanel.contains(target) &&
+            !shortcutsBtn.contains(target)) {
+            shortcutsPanel.classList.remove('active');
+        }
+    });
+
+    // ESC 키로 패널 닫기
+    document.addEventListener('keydown', (e: KeyboardEvent) => {
+        if (e.key === 'Escape' && shortcutsPanel.classList.contains('active')) {
+            shortcutsPanel.classList.remove('active');
+        }
+    });
 }
 
 /* ===== PWA Service Worker 함수 ===== */

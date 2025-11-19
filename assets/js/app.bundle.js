@@ -4860,6 +4860,7 @@ URL\uC744 \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBCF5\uC0AC\uD558\uC2DC\uACA0\uC2B5\uB
     }
     registerServiceWorker();
     initializeEditLockButton();
+    initializeKeyboardShortcuts();
     renderGantt();
   }
   function updateEditButtonStates() {
@@ -4941,6 +4942,32 @@ URL\uC744 \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBCF5\uC0AC\uD558\uC2DC\uACA0\uC2B5\uB
       if (lockText) lockText.textContent = "\uD574\uC81C\uB428";
       lockButton.title = "\uD074\uB9AD\uD558\uC5EC \uD3B8\uC9D1 \uBAA8\uB4DC \uBE44\uD65C\uC131\uD654";
     }
+  }
+  function initializeKeyboardShortcuts() {
+    const shortcutsBtn = document.getElementById("keyboardShortcutsBtn");
+    const shortcutsPanel = document.getElementById("keyboardShortcutsPanel");
+    const closeBtn = document.getElementById("shortcutsCloseBtn");
+    if (!shortcutsBtn || !shortcutsPanel || !closeBtn) {
+      console.warn("\uD0A4\uBCF4\uB4DC \uB2E8\uCD95\uD0A4 \uB3C4\uC6C0\uB9D0 \uC694\uC18C\uB97C \uCC3E\uC744 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4.");
+      return;
+    }
+    shortcutsBtn.addEventListener("click", () => {
+      shortcutsPanel.classList.add("active");
+    });
+    closeBtn.addEventListener("click", () => {
+      shortcutsPanel.classList.remove("active");
+    });
+    document.addEventListener("click", (e) => {
+      const target = e.target;
+      if (shortcutsPanel.classList.contains("active") && !shortcutsPanel.contains(target) && !shortcutsBtn.contains(target)) {
+        shortcutsPanel.classList.remove("active");
+      }
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && shortcutsPanel.classList.contains("active")) {
+        shortcutsPanel.classList.remove("active");
+      }
+    });
   }
   function registerServiceWorker() {
     if (!("serviceWorker" in navigator)) {

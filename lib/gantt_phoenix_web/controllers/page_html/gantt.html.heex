@@ -271,6 +271,75 @@
     </div>
 </div>
 
+<!-- 키보드 단축키 도움말 (데스크탑 전용) -->
+<button id="keyboardShortcutsBtn" class="keyboard-shortcuts-btn" title="키보드 단축키">
+    ⌨️
+</button>
+
+<div id="keyboardShortcutsPanel" class="keyboard-shortcuts-panel">
+    <div class="shortcuts-header">
+        <h3>키보드 단축키</h3>
+        <button class="shortcuts-close" id="shortcutsCloseBtn">&times;</button>
+    </div>
+    <div class="shortcuts-body">
+        <div class="shortcuts-section">
+            <h4>전역 단축키</h4>
+            <div class="shortcut-item">
+                <span class="shortcut-description">선택된 작업 삭제</span>
+                <kbd class="shortcut-key">Delete</kbd>
+            </div>
+            <div class="shortcut-item">
+                <span class="shortcut-description">모든 그룹 접기</span>
+                <div class="shortcut-keys">
+                    <kbd class="shortcut-key">Ctrl</kbd>
+                    <span class="key-plus">+</span>
+                    <kbd class="shortcut-key">[</kbd>
+                </div>
+            </div>
+            <div class="shortcut-item">
+                <span class="shortcut-description">모든 그룹 펼치기</span>
+                <div class="shortcut-keys">
+                    <kbd class="shortcut-key">Ctrl</kbd>
+                    <span class="key-plus">+</span>
+                    <kbd class="shortcut-key">]</kbd>
+                </div>
+            </div>
+            <div class="shortcut-item">
+                <span class="shortcut-description">그룹 색상 표시 토글</span>
+                <div class="shortcut-keys">
+                    <kbd class="shortcut-key">Shift</kbd>
+                    <span class="key-plus">+</span>
+                    <kbd class="shortcut-key">C</kbd>
+                </div>
+            </div>
+        </div>
+
+        <div class="shortcuts-section">
+            <h4>모달 단축키</h4>
+            <div class="shortcut-item">
+                <span class="shortcut-description">마크다운 미리보기</span>
+                <div class="shortcut-keys">
+                    <kbd class="shortcut-key">Ctrl</kbd>
+                    <span class="key-plus">+</span>
+                    <kbd class="shortcut-key">E</kbd>
+                </div>
+            </div>
+            <div class="shortcut-item">
+                <span class="shortcut-description">저장</span>
+                <div class="shortcut-keys">
+                    <kbd class="shortcut-key">Ctrl</kbd>
+                    <span class="key-plus">+</span>
+                    <kbd class="shortcut-key">S</kbd>
+                </div>
+            </div>
+            <div class="shortcut-item">
+                <span class="shortcut-description">모달 닫기 (저장)</span>
+                <kbd class="shortcut-key">ESC</kbd>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script>
 // 프로젝트 매니저 초기화
 (function() {
