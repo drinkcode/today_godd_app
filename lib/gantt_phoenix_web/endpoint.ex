@@ -8,7 +8,8 @@ defmodule GanttPhoenixWeb.Endpoint do
     store: :cookie,
     key: "_gantt_phoenix_key",
     signing_salt: "FEsiMiaQ",
-    same_site: "Lax"
+    same_site: "Lax",
+    max_age: 7200  # 2시간 (초 단위) - 프로젝트 인증 정보 유지 시간
   ]
 
   socket "/live", Phoenix.LiveView.Socket, websocket: [connect_info: [session: @session_options]]

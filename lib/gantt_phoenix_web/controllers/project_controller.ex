@@ -74,28 +74,44 @@ defmodule GanttPhoenixWeb.ProjectController do
   end
 
   def auth(conn, %{"id" => id}) do
-    # No password provided, check if project requires password
-    try do
-      case Projects.get_project!(id) do
-        %{password_hash: nil} = project ->
-          # Store project ID in session (최대 10개, 중복 제거)
-          authorized = get_session(conn, :authorized_projects) || []
-          authorized = [id | Enum.reject(authorized, &(&1 == id))] |> Enum.take(10)
+    # No password provided, check if already authorized in session
+    authorized = get_session(conn, :authorized_projects) || []
 
+    if id in authorized do
+      # Already authorized - allow access without password
+      try do
+        project = Projects.get_project!(id)
+        json(conn, %{success: true, project: project})
+      rescue
+        Ecto.NoResultsError ->
           conn
-          |> put_session(:authorized_projects, authorized)
-          |> json(%{success: true, project: project})
-
-        _project ->
-          conn
-          |> put_status(:unauthorized)
-          |> json(%{error: "비밀번호가 필요합니다.", requiresPassword: true})
+          |> put_status(:not_found)
+          |> json(%{error: "프로젝트를 찾을 수 없습니다."})
       end
-    rescue
-      Ecto.NoResultsError ->
-        conn
-        |> put_status(:not_found)
-        |> json(%{error: "프로젝트를 찾을 수 없습니다."})
+    else
+      # Not authorized yet - check if project requires password
+      try do
+        case Projects.get_project!(id) do
+          %{password_hash: nil} = project ->
+            # No password required - store in session and allow access
+            authorized = [id | Enum.reject(authorized, &(&1 == id))] |> Enum.take(10)
+
+            conn
+            |> put_session(:authorized_projects, authorized)
+            |> json(%{success: true, project: project})
+
+          _project ->
+            # Password required
+            conn
+            |> put_status(:unauthorized)
+            |> json(%{error: "비밀번호가 필요합니다.", requiresPassword: true})
+        end
+      rescue
+        Ecto.NoResultsError ->
+          conn
+          |> put_status(:not_found)
+          |> json(%{error: "프로젝트를 찾을 수 없습니다."})
+      end
     end
   end
 
