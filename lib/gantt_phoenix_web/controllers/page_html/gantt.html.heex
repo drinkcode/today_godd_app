@@ -14,6 +14,10 @@
 
 <div class="controls-panel" id="ganttControlsPanel">
     <div class="controls-panel-left">
+        <button id="editLockToggleButton" class="btn-lock locked" title="편집 잠금/해제">
+            <span class="lock-icon">🔒</span>
+            <span class="lock-text">잠금</span>
+        </button>
         <label for="startDateInput">시작일:</label>
         <input type="date" id="startDateInput" value="2025-03-01">
         <label for="endDateInput">종료일:</label>
@@ -21,9 +25,9 @@
         <button id="applyDatesButton">날짜 적용</button>
         <button id="todayButton">오늘</button>
         <button id="toggleTaskNameBtn">작업명 위치 변경</button>
-        <button id="addRootTaskButton" style="margin-left: 10px;">최상위 작업 추가</button>
-        <button id="addRootGroupButton">최상위 그룹 추가</button>
-        <button id="deleteSelectedButton">선택 항목 삭제</button>
+        <button id="addRootTaskButton" style="margin-left: 10px;" disabled>최상위 작업 추가</button>
+        <button id="addRootGroupButton" disabled>최상위 그룹 추가</button>
+        <button id="deleteSelectedButton" disabled>선택 항목 삭제</button>
         <button id="setDefaultValuesButton">초기값 설정</button>
         <button id="baselineToggleButton" style="margin-left: 10px;">기준선 설정</button>
         <button id="baselineRemoveButton">기준선 제거</button>

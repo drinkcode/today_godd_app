@@ -63,23 +63,26 @@ function enableTimeLineDragAndDrop(): void {
             const mouseEvent = e as MouseEvent;
             const target = mouseEvent.target as HTMLElement;
             const taskId: string = target.dataset.taskId || '';
-            
+
             // 리사이저 핸들을 클릭한 경우 드래그 시작하지 않음
             if (target.classList.contains('task-bar-resizer')) {
                 return;
             }
-            
+
             // 드래그할 작업 정보 저장
             originalTaskId = taskId;
             originalTaskDataRef = tasks.find(t => t.id === taskId) || null;
             if (!originalTaskDataRef) return;
-            
-            // 그룹도 이제 드래그 가능
-            
-            // 기본 동작 방지 및 작업 선택
+
+            // 기본 동작 방지 및 작업 선택 (잠금 상태에서도 허용)
             mouseEvent.preventDefault();
             selectTask(taskId);
-            
+
+            // 편집 잠금 상태에서는 드래그 시작하지 않음
+            if (isEditLocked) {
+                return; // 드래그는 막지만 작업 선택은 이미 완료됨
+            }
+
             // 초기 마우스 위치 저장 (최소 드래그 거리 계산용)
             initialMouseDownX = mouseEvent.clientX;
             initialMouseDownY = mouseEvent.clientY;
@@ -91,7 +94,7 @@ function enableTimeLineDragAndDrop(): void {
 
             // 타임라인 영역 정보 캐시 (성능 최적화)
             timelineContentRect = timelineContentWrapper.getBoundingClientRect();
-            
+
             // 드래그 클론 요소 생성 및 스타일 설정
             dragClone = originalTaskElement.cloneNode(true) as HTMLElement;
             dragClone.classList.remove('task-bar'); 
@@ -345,50 +348,55 @@ function enableTaskListDragAndDrop(): void {
     function onTaskItemMouseDown(this: Element, e: Event): void {
         const mouseEvent = e as MouseEvent;
         const target = mouseEvent.target as HTMLElement;
-        
+
         // 그룹 토글 버튼이나 액션 버튼 클릭 시 드래그 시작하지 않음
-        if (target.classList.contains('group-toggle') || 
-            target.closest('.group-toggle') || 
-            target.classList.contains('task-item-action-btn') || 
+        if (target.classList.contains('group-toggle') ||
+            target.closest('.group-toggle') ||
+            target.classList.contains('task-item-action-btn') ||
             target.closest('.task-item-action-btn')) {
             return;
         }
-        
+
         // 드래그할 작업 정보 저장
         const taskId: string = (this as HTMLElement).dataset.taskId || '';
         originalTaskId = taskId;
-        
+
         // 원본 작업 인덱스 저장
         originalTaskIndex = parseInt((this as HTMLElement).dataset.taskIndex || '-1');
-        
+
         // 작업 ID -> 인덱스 매핑 초기화 (최초 1회만)
         if (tasksIdMap.size === 0) {
             tasks.forEach((task, index) => {
                 tasksIdMap.set(task.id, index);
             });
         }
-        
+
         // 작업 데이터 확인
         const taskIndex: number | undefined = tasksIdMap.get(taskId);
         if (taskIndex === undefined) return;
-        
+
         originalTaskDataRef = tasks[taskIndex];
         if (!originalTaskDataRef) return;
-        
+
         // 기본 동작 방지 및 초기화
         mouseEvent.preventDefault();
         originalListItemElement = this as HTMLElement;
-        
-        // 작업 선택
+
+        // 작업 선택 (잠금 상태에서도 허용)
         selectTask(taskId);
-        
+
+        // 편집 잠금 상태에서는 드래그 시작하지 않음
+        if (isEditLocked) {
+            return; // 드래그는 막지만 작업 선택은 이미 완료됨
+        }
+
         // 드래그 준비
         isFirstDragMove = true;
         prepareDragCache();
-        
+
         // 드래그 클론 생성
         createDragClone(mouseEvent);
-        
+
         // 이벤트 리스너 등록
         document.addEventListener('mousemove', onTaskListItemMove);
         document.addEventListener('mouseup', onTaskListItemUp);

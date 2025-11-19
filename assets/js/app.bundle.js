@@ -14,6 +14,7 @@
   var isBaselineMode = false;
   var baselinePosition = null;
   var baselineTaskId = null;
+  var isEditLocked = true;
   function dateDiffInDays(date1, date2) {
     const d1 = new Date(date1);
     const d2 = new Date(date2);
@@ -795,6 +796,10 @@
     }
   }
   async function deleteSelectedTask() {
+    if (isEditLocked) {
+      alert("\u{1F512} \uD3B8\uC9D1\uD558\uB824\uBA74 \uC7A0\uAE08\uC744 \uD574\uC81C\uD558\uC138\uC694");
+      return;
+    }
     if (!selectedTaskId) return;
     const taskToDelete = tasks.find((t) => t.id === selectedTaskId);
     if (!taskToDelete) return;
@@ -1072,6 +1077,10 @@
     }
   }
   async function addTask(parentId = null, type = "task", name = null) {
+    if (isEditLocked) {
+      alert("\u{1F512} \uD3B8\uC9D1\uD558\uB824\uBA74 \uC7A0\uAE08\uC744 \uD574\uC81C\uD558\uC138\uC694");
+      return;
+    }
     const defaultValues = getDefaultValues();
     let startDate;
     if (defaultValues.useCurrentDateAsDefault) {
@@ -1450,6 +1459,10 @@
     });
   }
   function openEditTaskModal(taskId) {
+    if (isEditLocked) {
+      alert("\u{1F512} \uD3B8\uC9D1\uD558\uB824\uBA74 \uC7A0\uAE08\uC744 \uD574\uC81C\uD558\uC138\uC694");
+      return;
+    }
     const task = tasks.find((t) => t.id === taskId);
     if (!task) {
       console.error("\uD3B8\uC9D1\uD560 \uC791\uC5C5\uC744 \uCC3E\uC744 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4. ID:", taskId);
@@ -2437,6 +2450,9 @@
         if (!originalTaskDataRef) return;
         mouseEvent.preventDefault();
         selectTask(taskId);
+        if (isEditLocked) {
+          return;
+        }
         initialMouseDownX = mouseEvent.clientX;
         initialMouseDownY = mouseEvent.clientY;
         originalTaskElement = target;
@@ -2597,6 +2613,9 @@
       mouseEvent.preventDefault();
       originalListItemElement = this;
       selectTask(taskId);
+      if (isEditLocked) {
+        return;
+      }
       isFirstDragMove = true;
       prepareDragCache();
       createDragClone(mouseEvent);
@@ -2881,6 +2900,10 @@
       return;
     }
     if (e.key === "Delete" && selectedTaskId) {
+      if (isEditLocked) {
+        alert("\u{1F512} \uD3B8\uC9D1\uD558\uB824\uBA74 \uC7A0\uAE08\uC744 \uD574\uC81C\uD558\uC138\uC694");
+        return;
+      }
       await deleteSelectedTask();
     }
     if (e.ctrlKey && e.key === "[") {
@@ -4799,7 +4822,88 @@ URL\uC744 \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBCF5\uC0AC\uD558\uC2DC\uACA0\uC2B5\uB
       });
     }
     registerServiceWorker();
+    initializeEditLockButton();
     renderGantt();
+  }
+  function updateEditButtonStates() {
+    const editButtons = [
+      document.getElementById("addRootTaskButton"),
+      document.getElementById("addRootGroupButton"),
+      document.getElementById("deleteSelectedButton")
+    ];
+    editButtons.forEach((button) => {
+      if (button) {
+        if (isEditLocked) {
+          button.setAttribute("disabled", "disabled");
+          button.style.opacity = "0.5";
+          button.style.cursor = "not-allowed";
+        } else {
+          button.removeAttribute("disabled");
+          button.style.opacity = "1";
+          button.style.cursor = "pointer";
+        }
+      }
+    });
+  }
+  function initializeEditLockButton() {
+    const lockButton = document.getElementById("editLockToggleButton");
+    if (!lockButton) {
+      console.warn("\uD3B8\uC9D1 \uC7A0\uAE08 \uBC84\uD2BC\uC744 \uCC3E\uC744 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4.");
+      return;
+    }
+    lockButton.addEventListener("click", async () => {
+      if (isEditLocked) {
+        await attemptUnlock();
+      } else {
+        lockEditing();
+      }
+    });
+    updateLockButtonUI();
+    updateEditButtonStates();
+  }
+  async function attemptUnlock() {
+    const projectId = window.postgresApi?.getCurrentProject();
+    if (!projectId) {
+      alert("\uD504\uB85C\uC81D\uD2B8\uAC00 \uC120\uD0DD\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.");
+      return;
+    }
+    const password = prompt("\uD504\uB85C\uC81D\uD2B8 \uBE44\uBC00\uBC88\uD638\uB97C \uC785\uB825\uD558\uC138\uC694:");
+    if (!password) {
+      return;
+    }
+    try {
+      await window.postgresApi.authenticateProject(projectId, password);
+      isEditLocked = false;
+      updateLockButtonUI();
+      updateEditButtonStates();
+      alert("\uD3B8\uC9D1 \uBAA8\uB4DC\uAC00 \uD65C\uC131\uD654\uB418\uC5C8\uC2B5\uB2C8\uB2E4.");
+    } catch (error) {
+      alert(`\uC7A0\uAE08 \uD574\uC81C \uC2E4\uD328: ${error.message}`);
+    }
+  }
+  function lockEditing() {
+    isEditLocked = true;
+    updateLockButtonUI();
+    updateEditButtonStates();
+  }
+  function updateLockButtonUI() {
+    const lockButton = document.getElementById("editLockToggleButton");
+    if (!lockButton) return;
+    const lockIcon = lockButton.querySelector(".lock-icon");
+    const lockText = lockButton.querySelector(".lock-text");
+    if (isEditLocked) {
+      lockButton.classList.add("locked");
+      lockButton.classList.remove("unlocked");
+      if (lockIcon) lockIcon.textContent = "\u{1F512}";
+      if (lockText) lockText.textContent = "\uC7A0\uAE08";
+      lockButton.title = "\uD074\uB9AD\uD558\uC5EC \uD3B8\uC9D1 \uBAA8\uB4DC \uD65C\uC131\uD654";
+    } else {
+      lockButton.classList.remove("locked");
+      lockButton.classList.add("unlocked");
+      if (lockIcon) lockIcon.textContent = "\u{1F513}";
+      if (lockText) lockText.textContent = "\uD574\uC81C\uB428";
+      lockButton.title = "\uD074\uB9AD\uD558\uC5EC \uD3B8\uC9D1 \uBAA8\uB4DC \uBE44\uD65C\uC131\uD654";
+    }
   }
   function registerServiceWorker() {
     if (!("serviceWorker" in navigator)) {

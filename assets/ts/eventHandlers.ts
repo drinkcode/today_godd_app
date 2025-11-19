@@ -116,6 +116,11 @@ document.addEventListener('keydown', async function(e: KeyboardEvent) {
     
     // Delete 키: 선택된 작업 삭제
     if (e.key === 'Delete' && selectedTaskId) {
+        // 편집 잠금 상태 확인 (즉각적인 피드백을 위해)
+        if (isEditLocked) {
+            alert('🔒 편집하려면 잠금을 해제하세요');
+            return;
+        }
         await deleteSelectedTask();
     }
     

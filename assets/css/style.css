@@ -861,9 +861,93 @@ body {
 
 .controls-panel button.btn-orange:hover {
     background: linear-gradient(135deg, var(--theme-accent-dark) 0%, var(--theme-accent) 100%);
-    box-shadow: 
+    box-shadow:
         0 12px 32px var(--theme-accent-alpha-10),
         var(--shadow-md);
+}
+
+/* 편집 잠금/해제 버튼 스타일 */
+.btn-lock {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 16px;
+    border: none;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    margin-right: 15px;
+    position: relative;
+    overflow: hidden;
+}
+
+.btn-lock::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    border-radius: 8px;
+}
+
+.btn-lock:hover::before {
+    opacity: 1;
+}
+
+.btn-lock .lock-icon {
+    font-size: 18px;
+    line-height: 1;
+    transition: transform 0.3s ease;
+}
+
+.btn-lock:hover .lock-icon {
+    transform: scale(1.1);
+}
+
+.btn-lock .lock-text {
+    font-weight: 600;
+}
+
+/* 잠금 상태 - 회색 톤 */
+.btn-lock.locked {
+    background: linear-gradient(135deg, #6c757d 0%, #5a6268 100%);
+    color: white;
+    box-shadow:
+        0 2px 8px rgba(108, 117, 125, 0.15),
+        0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.btn-lock.locked::before {
+    background: linear-gradient(135deg, #5a6268 0%, #495057 100%);
+}
+
+.btn-lock.locked:hover {
+    box-shadow:
+        0 4px 12px rgba(108, 117, 125, 0.25),
+        0 2px 6px rgba(0, 0, 0, 0.15);
+    transform: translateY(-1px);
+}
+
+/* 해제 상태 - 테마 primary 색상 */
+.btn-lock.unlocked {
+    background: linear-gradient(135deg, var(--theme-primary) 0%, var(--theme-primary-dark) 100%);
+    color: white;
+    box-shadow:
+        0 2px 8px var(--theme-primary-alpha-15),
+        0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.btn-lock.unlocked::before {
+    background: linear-gradient(135deg, var(--theme-primary-dark) 0%, var(--theme-primary) 100%);
+}
+
+.btn-lock.unlocked:hover {
+    box-shadow:
+        0 4px 12px var(--theme-primary-alpha-30),
+        0 2px 6px rgba(0, 0, 0, 0.15);
+    transform: translateY(-1px);
 }
 
 /* Canvas 도구바 스타일 */

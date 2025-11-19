@@ -93,6 +93,12 @@ function expandAllGroups(): void {
  *              삭제 전 사용자에게 확인을 요청합니다.
  */
 async function deleteSelectedTask(): Promise<void> {
+    // 편집 잠금 상태 확인
+    if (isEditLocked) {
+        alert('🔒 편집하려면 잠금을 해제하세요');
+        return;
+    }
+
     // 선택된 작업이 없으면 종료
     if (!selectedTaskId) return;
     
@@ -658,6 +664,12 @@ async function addSubGroupBtnClickHandler(this: Element, e: Event): Promise<void
  * @description 베이스라인 위치를 고려하여 새 작업/그룹을 적절한 위치에 삽입합니다.
  */
 async function addTask(parentId: string | null = null, type: 'task' | 'group' = 'task', name: string | null = null): Promise<void> {
+    // 편집 잠금 상태 확인
+    if (isEditLocked) {
+        alert('🔒 편집하려면 잠금을 해제하세요');
+        return;
+    }
+
     // 기본값 설정 가져오기
     const defaultValues: DefaultValues = getDefaultValues();
     

@@ -43,8 +43,129 @@ async function initializeApp(): Promise<void> {
     // 개발용 대량 데이터 버튼 (필요시 주석 해제)
     // addMassiveDummyDataButton();
 
+    // 편집 잠금/해제 버튼 초기화
+    initializeEditLockButton();
+
     // 간트 차트 렌더링
     renderGantt();
+}
+
+/* ===== 편집 잠금/해제 기능 ===== */
+
+/**
+ * 편집 버튼들의 활성화/비활성화 상태 업데이트
+ * @description 잠금 상태에 따라 편집 관련 버튼들을 활성화/비활성화합니다
+ */
+function updateEditButtonStates(): void {
+    const editButtons = [
+        document.getElementById('addRootTaskButton'),
+        document.getElementById('addRootGroupButton'),
+        document.getElementById('deleteSelectedButton')
+    ];
+
+    editButtons.forEach(button => {
+        if (button) {
+            if (isEditLocked) {
+                button.setAttribute('disabled', 'disabled');
+                button.style.opacity = '0.5';
+                button.style.cursor = 'not-allowed';
+            } else {
+                button.removeAttribute('disabled');
+                button.style.opacity = '1';
+                button.style.cursor = 'pointer';
+            }
+        }
+    });
+}
+
+/**
+ * 편집 잠금/해제 버튼 초기화
+ * @description 잠금/해제 버튼의 이벤트 리스너를 설정하고 초기 상태를 표시합니다
+ */
+function initializeEditLockButton(): void {
+    const lockButton = document.getElementById('editLockToggleButton');
+    if (!lockButton) {
+        console.warn('편집 잠금 버튼을 찾을 수 없습니다.');
+        return;
+    }
+
+    lockButton.addEventListener('click', async () => {
+        if (isEditLocked) {
+            // 잠금 해제 시도
+            await attemptUnlock();
+        } else {
+            // 잠금
+            lockEditing();
+        }
+    });
+
+    // 초기 버튼 상태 업데이트
+    updateLockButtonUI();
+    updateEditButtonStates();
+}
+
+/**
+ * 잠금 해제 시도
+ * @description 비밀번호를 입력받아 프로젝트 인증 후 잠금 해제
+ */
+async function attemptUnlock(): Promise<void> {
+    const projectId = (window as any).postgresApi?.getCurrentProject();
+    if (!projectId) {
+        alert('프로젝트가 선택되지 않았습니다.');
+        return;
+    }
+
+    const password = prompt('프로젝트 비밀번호를 입력하세요:');
+    if (!password) {
+        return; // 취소됨
+    }
+
+    try {
+        await (window as any).postgresApi.authenticateProject(projectId, password);
+        // 인증 성공
+        isEditLocked = false;
+        updateLockButtonUI();
+        updateEditButtonStates();
+        alert('편집 모드가 활성화되었습니다.');
+    } catch (error: any) {
+        alert(`잠금 해제 실패: ${error.message}`);
+    }
+}
+
+/**
+ * 편집 잠금
+ * @description 편집 모드를 잠금 상태로 변경
+ */
+function lockEditing(): void {
+    isEditLocked = true;
+    updateLockButtonUI();
+    updateEditButtonStates();
+}
+
+/**
+ * 잠금 버튼 UI 업데이트
+ * @description 잠금 상태에 따라 버튼의 아이콘과 텍스트를 변경
+ */
+function updateLockButtonUI(): void {
+    const lockButton = document.getElementById('editLockToggleButton');
+    if (!lockButton) return;
+
+    const lockIcon = lockButton.querySelector('.lock-icon');
+    const lockText = lockButton.querySelector('.lock-text');
+
+    if (isEditLocked) {
+        lockButton.classList.add('locked');
+        lockButton.classList.remove('unlocked');
+        if (lockIcon) lockIcon.textContent = '🔒';
+        if (lockText) lockText.textContent = '잠금';
+        lockButton.title = '클릭하여 편집 모드 활성화';
+    } else {
+        lockButton.classList.remove('locked');
+        lockButton.classList.add('unlocked');
+        if (lockIcon) lockIcon.textContent = '🔓';
+        if (lockText) lockText.textContent = '해제됨';
+        lockButton.title = '클릭하여 편집 모드 비활성화';
+    }
 }
 
 /* ===== PWA Service Worker 함수 ===== */

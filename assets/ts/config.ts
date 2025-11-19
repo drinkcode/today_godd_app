@@ -61,3 +61,8 @@ let baselinePosition: number | null = null;
 
 /** 베이스라인이 설정된 작업의 ID */
 let baselineTaskId: string | null = null;
+
+/* ===== 편집 권한 관리 ===== */
+
+/** 편집 잠금 상태 (true: 잠금, false: 해제) */
+let isEditLocked: boolean = true;

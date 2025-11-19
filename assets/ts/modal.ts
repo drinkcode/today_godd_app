@@ -53,7 +53,12 @@ if (typeof (window as any).marked !== 'undefined') {
  * @returns {void}
  */
 function openEditTaskModal(taskId: string): void {
- 
+    // 편집 잠금 상태 확인
+    if (isEditLocked) {
+        alert('🔒 편집하려면 잠금을 해제하세요');
+        return;
+    }
+
     // 작업 찾기
     const task: Task | undefined = tasks.find(t => t.id === taskId);
     if (!task) {
