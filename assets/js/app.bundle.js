@@ -3149,52 +3149,6 @@
         }
       },
       /**
-       * 프로젝트 비밀번호 추가
-       */
-      addProjectPassword: async (projectId, newPassword) => {
-        try {
-          const response = await fetch(`${window.location.origin}/api/projects/${projectId}/password`, {
-            method: "PUT",
-            credentials: "include",
-            headers: {
-              "Content-Type": "application/json"
-            },
-            body: JSON.stringify({ new_password: newPassword })
-          });
-          if (!response.ok) {
-            const error = await response.json();
-            throw new Error(error.error || `HTTP error! status: ${response.status}`);
-          }
-          return await response.json();
-        } catch (error) {
-          console.error("\uBE44\uBC00\uBC88\uD638 \uCD94\uAC00 \uC2E4\uD328:", error);
-          throw error;
-        }
-      },
-      /**
-       * 프로젝트 비밀번호 제거
-       */
-      removeProjectPassword: async (projectId, currentPassword) => {
-        try {
-          const response = await fetch(`${window.location.origin}/api/projects/${projectId}/password`, {
-            method: "DELETE",
-            credentials: "include",
-            headers: {
-              "Content-Type": "application/json"
-            },
-            body: JSON.stringify({ current_password: currentPassword })
-          });
-          if (!response.ok) {
-            const error = await response.json();
-            throw new Error(error.error || `HTTP error! status: ${response.status}`);
-          }
-          return await response.json();
-        } catch (error) {
-          console.error("\uBE44\uBC00\uBC88\uD638 \uC81C\uAC70 \uC2E4\uD328:", error);
-          throw error;
-        }
-      },
-      /**
        * 프로젝트 삭제
        */
       deleteProject: async (projectId, password) => {
@@ -3514,6 +3468,9 @@
       container.innerHTML = `
             <div class="password-section">
                 <h5>\uBE44\uBC00\uBC88\uD638 \uBCC0\uACBD</h5>
+                <p style="color: #666; font-size: 13px; margin-bottom: 10px;">
+                    \uD504\uB85C\uC81D\uD2B8 \uBE44\uBC00\uBC88\uD638\uB97C \uC548\uC804\uD558\uAC8C \uBCC0\uACBD\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4.
+                </p>
                 <form id="change-password-form">
                     <div class="form-group">
                         <label for="current-password">\uD604\uC7AC \uBE44\uBC00\uBC88\uD638</label>
@@ -3524,34 +3481,6 @@
                         <input type="password" id="new-password" required>
                     </div>
                     <button type="submit" class="btn btn-primary">\uBE44\uBC00\uBC88\uD638 \uBCC0\uACBD</button>
-                </form>
-            </div>
-
-            <div class="password-section">
-                <h5>\uBE44\uBC00\uBC88\uD638 \uCD94\uAC00</h5>
-                <p style="color: #666; font-size: 13px; margin-bottom: 10px;">
-                    \uD504\uB85C\uC81D\uD2B8\uC5D0 \uBE44\uBC00\uBC88\uD638\uAC00 \uC5C6\uB294 \uACBD\uC6B0 \uC0C8\uB85C \uCD94\uAC00\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4.
-                </p>
-                <form id="add-password-form">
-                    <div class="form-group">
-                        <label for="add-new-password">\uC0C8 \uBE44\uBC00\uBC88\uD638</label>
-                        <input type="password" id="add-new-password" required>
-                    </div>
-                    <button type="submit" class="btn btn-primary">\uBE44\uBC00\uBC88\uD638 \uCD94\uAC00</button>
-                </form>
-            </div>
-
-            <div class="password-section" style="background: #fff5f5;">
-                <h5>\uBE44\uBC00\uBC88\uD638 \uC81C\uAC70</h5>
-                <p style="color: #666; font-size: 13px; margin-bottom: 10px;">
-                    \uD504\uB85C\uC81D\uD2B8 \uBE44\uBC00\uBC88\uD638\uB97C \uC81C\uAC70\uD558\uBA74 \uB204\uAD6C\uB098 \uC811\uADFC\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4.
-                </p>
-                <form id="remove-password-form">
-                    <div class="form-group">
-                        <label for="remove-current-password">\uD604\uC7AC \uBE44\uBC00\uBC88\uD638</label>
-                        <input type="password" id="remove-current-password" required>
-                    </div>
-                    <button type="submit" class="btn btn-danger">\uBE44\uBC00\uBC88\uD638 \uC81C\uAC70</button>
                 </form>
             </div>
         `;
@@ -3569,20 +3498,6 @@
         changePasswordForm.addEventListener("submit", async (e) => {
           e.preventDefault();
           await changePassword();
-        });
-      }
-      const addPasswordForm = document.getElementById("add-password-form");
-      if (addPasswordForm) {
-        addPasswordForm.addEventListener("submit", async (e) => {
-          e.preventDefault();
-          await addPassword();
-        });
-      }
-      const removePasswordForm = document.getElementById("remove-password-form");
-      if (removePasswordForm) {
-        removePasswordForm.addEventListener("submit", async (e) => {
-          e.preventDefault();
-          await removePassword();
         });
       }
       const deleteBtn = document.getElementById("delete-project-btn");
@@ -3636,47 +3551,6 @@
         newPasswordInput.value = "";
       } catch (error) {
         alert(`\uBE44\uBC00\uBC88\uD638 \uBCC0\uACBD \uC2E4\uD328: ${error.message}`);
-      }
-    };
-    const addPassword = async () => {
-      const currentProjectId = window.postgresApi.getCurrentProject();
-      if (!currentProjectId) return;
-      const newPasswordInput = document.getElementById("add-new-password");
-      if (!newPasswordInput.value) {
-        alert("\uBE44\uBC00\uBC88\uD638\uB97C \uC785\uB825\uD574\uC8FC\uC138\uC694.");
-        return;
-      }
-      try {
-        await window.postgresApi.addProjectPassword(
-          currentProjectId,
-          newPasswordInput.value
-        );
-        alert("\uBE44\uBC00\uBC88\uD638\uAC00 \uCD94\uAC00\uB418\uC5C8\uC2B5\uB2C8\uB2E4.");
-        newPasswordInput.value = "";
-      } catch (error) {
-        alert(`\uBE44\uBC00\uBC88\uD638 \uCD94\uAC00 \uC2E4\uD328: ${error.message}`);
-      }
-    };
-    const removePassword = async () => {
-      const currentProjectId = window.postgresApi.getCurrentProject();
-      if (!currentProjectId) return;
-      const currentPasswordInput = document.getElementById("remove-current-password");
-      if (!currentPasswordInput.value) {
-        alert("\uD604\uC7AC \uBE44\uBC00\uBC88\uD638\uB97C \uC785\uB825\uD574\uC8FC\uC138\uC694.");
-        return;
-      }
-      if (!confirm("\uC815\uB9D0\uB85C \uBE44\uBC00\uBC88\uD638\uB97C \uC81C\uAC70\uD558\uC2DC\uACA0\uC2B5\uB2C8\uAE4C? \uB204\uAD6C\uB098 \uC774 \uD504\uB85C\uC81D\uD2B8\uC5D0 \uC811\uADFC\uD560 \uC218 \uC788\uAC8C \uB429\uB2C8\uB2E4.")) {
-        return;
-      }
-      try {
-        await window.postgresApi.removeProjectPassword(
-          currentProjectId,
-          currentPasswordInput.value
-        );
-        alert("\uBE44\uBC00\uBC88\uD638\uAC00 \uC81C\uAC70\uB418\uC5C8\uC2B5\uB2C8\uB2E4.");
-        currentPasswordInput.value = "";
-      } catch (error) {
-        alert(`\uBE44\uBC00\uBC88\uD638 \uC81C\uAC70 \uC2E4\uD328: ${error.message}`);
       }
     };
     const deleteProject = async () => {

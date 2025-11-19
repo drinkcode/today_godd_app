@@ -219,58 +219,6 @@ const createPostgresApiService = () => {
         },
 
         /**
-         * 프로젝트 비밀번호 추가
-         */
-        addProjectPassword: async (projectId: string, newPassword: string): Promise<any> => {
-            try {
-                const response = await fetch(`${window.location.origin}/api/projects/${projectId}/password`, {
-                    method: 'PUT',
-                    credentials: 'include',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({ new_password: newPassword })
-                });
-
-                if (!response.ok) {
-                    const error = await response.json();
-                    throw new Error(error.error || `HTTP error! status: ${response.status}`);
-                }
-
-                return await response.json();
-            } catch (error) {
-                console.error('비밀번호 추가 실패:', error);
-                throw error;
-            }
-        },
-
-        /**
-         * 프로젝트 비밀번호 제거
-         */
-        removeProjectPassword: async (projectId: string, currentPassword: string): Promise<any> => {
-            try {
-                const response = await fetch(`${window.location.origin}/api/projects/${projectId}/password`, {
-                    method: 'DELETE',
-                    credentials: 'include',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({ current_password: currentPassword })
-                });
-
-                if (!response.ok) {
-                    const error = await response.json();
-                    throw new Error(error.error || `HTTP error! status: ${response.status}`);
-                }
-
-                return await response.json();
-            } catch (error) {
-                console.error('비밀번호 제거 실패:', error);
-                throw error;
-            }
-        },
-
-        /**
          * 프로젝트 삭제
          */
         deleteProject: async (projectId: string, password: string): Promise<any> => {

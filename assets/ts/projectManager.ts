@@ -391,11 +391,12 @@ const createProjectManager = () => {
         const container = document.getElementById('password-management');
         if (!container) return;
 
-        // 프로젝트 정보에서 비밀번호 존재 여부 확인
-        // 실제로는 API로 확인해야 하지만, 여기서는 UI만 렌더링
         container.innerHTML = `
             <div class="password-section">
                 <h5>비밀번호 변경</h5>
+                <p style="color: #666; font-size: 13px; margin-bottom: 10px;">
+                    프로젝트 비밀번호를 안전하게 변경할 수 있습니다.
+                </p>
                 <form id="change-password-form">
                     <div class="form-group">
                         <label for="current-password">현재 비밀번호</label>
@@ -406,34 +407,6 @@ const createProjectManager = () => {
                         <input type="password" id="new-password" required>
                     </div>
                     <button type="submit" class="btn btn-primary">비밀번호 변경</button>
-                </form>
-            </div>
-
-            <div class="password-section">
-                <h5>비밀번호 추가</h5>
-                <p style="color: #666; font-size: 13px; margin-bottom: 10px;">
-                    프로젝트에 비밀번호가 없는 경우 새로 추가할 수 있습니다.
-                </p>
-                <form id="add-password-form">
-                    <div class="form-group">
-                        <label for="add-new-password">새 비밀번호</label>
-                        <input type="password" id="add-new-password" required>
-                    </div>
-                    <button type="submit" class="btn btn-primary">비밀번호 추가</button>
-                </form>
-            </div>
-
-            <div class="password-section" style="background: #fff5f5;">
-                <h5>비밀번호 제거</h5>
-                <p style="color: #666; font-size: 13px; margin-bottom: 10px;">
-                    프로젝트 비밀번호를 제거하면 누구나 접근할 수 있습니다.
-                </p>
-                <form id="remove-password-form">
-                    <div class="form-group">
-                        <label for="remove-current-password">현재 비밀번호</label>
-                        <input type="password" id="remove-current-password" required>
-                    </div>
-                    <button type="submit" class="btn btn-danger">비밀번호 제거</button>
                 </form>
             </div>
         `;
@@ -458,24 +431,6 @@ const createProjectManager = () => {
             changePasswordForm.addEventListener('submit', async (e) => {
                 e.preventDefault();
                 await changePassword();
-            });
-        }
-
-        // 비밀번호 추가 폼
-        const addPasswordForm = document.getElementById('add-password-form');
-        if (addPasswordForm) {
-            addPasswordForm.addEventListener('submit', async (e) => {
-                e.preventDefault();
-                await addPassword();
-            });
-        }
-
-        // 비밀번호 제거 폼
-        const removePasswordForm = document.getElementById('remove-password-form');
-        if (removePasswordForm) {
-            removePasswordForm.addEventListener('submit', async (e) => {
-                e.preventDefault();
-                await removePassword();
             });
         }
 
@@ -551,68 +506,6 @@ const createProjectManager = () => {
             newPasswordInput.value = '';
         } catch (error: any) {
             alert(`비밀번호 변경 실패: ${error.message}`);
-        }
-    };
-
-    /**
-     * 비밀번호 추가
-     */
-    const addPassword = async (): Promise<void> => {
-        const currentProjectId = (window as any).postgresApi.getCurrentProject();
-        if (!currentProjectId) return;
-
-        const newPasswordInput = document.getElementById('add-new-password') as HTMLInputElement;
-
-        if (!newPasswordInput.value) {
-            alert('비밀번호를 입력해주세요.');
-            return;
-        }
-
-        try {
-            await (window as any).postgresApi.addProjectPassword(
-                currentProjectId,
-                newPasswordInput.value
-            );
-
-            alert('비밀번호가 추가되었습니다.');
-
-            // 폼 초기화
-            newPasswordInput.value = '';
-        } catch (error: any) {
-            alert(`비밀번호 추가 실패: ${error.message}`);
-        }
-    };
-
-    /**
-     * 비밀번호 제거
-     */
-    const removePassword = async (): Promise<void> => {
-        const currentProjectId = (window as any).postgresApi.getCurrentProject();
-        if (!currentProjectId) return;
-
-        const currentPasswordInput = document.getElementById('remove-current-password') as HTMLInputElement;
-
-        if (!currentPasswordInput.value) {
-            alert('현재 비밀번호를 입력해주세요.');
-            return;
-        }
-
-        if (!confirm('정말로 비밀번호를 제거하시겠습니까? 누구나 이 프로젝트에 접근할 수 있게 됩니다.')) {
-            return;
-        }
-
-        try {
-            await (window as any).postgresApi.removeProjectPassword(
-                currentProjectId,
-                currentPasswordInput.value
-            );
-
-            alert('비밀번호가 제거되었습니다.');
-
-            // 폼 초기화
-            currentPasswordInput.value = '';
-        } catch (error: any) {
-            alert(`비밀번호 제거 실패: ${error.message}`);
         }
     };
 

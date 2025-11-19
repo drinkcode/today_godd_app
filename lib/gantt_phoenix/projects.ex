@@ -175,45 +175,4 @@ defmodule GanttPhoenix.Projects do
         end
     end
   end
-
-  @doc """
-  Adds password to a project that doesn't have one.
-  """
-  def add_project_password(id, password) do
-    case Repo.get(Project, id) do
-      nil ->
-        {:error, :not_found}
-
-      %Project{password_hash: nil} = project ->
-        project
-        |> Project.registration_changeset(%{password: password})
-        |> Repo.update()
-
-      _project ->
-        {:error, :password_already_set}
-    end
-  end
-
-  @doc """
-  Removes password from a project.
-  Requires current password verification.
-  """
-  def remove_project_password(id, current_password) do
-    case Repo.get(Project, id) do
-      nil ->
-        {:error, :not_found}
-
-      %Project{password_hash: nil} ->
-        {:error, :no_password_set}
-
-      %Project{password_hash: hash} = project ->
-        if Pbkdf2.verify_pass(current_password, hash) do
-          project
-          |> Project.changeset(%{password_hash: nil})
-          |> Repo.update()
-        else
-          {:error, :invalid_password}
-        end
-    end
-  end
 end
