@@ -1,0 +1,398 @@
+<style>
+    :root {
+        /* 기본 테마 색상 (코랄 핑크) */
+        --theme-primary: #FF4081;
+        --theme-primary-light: #FF6B9D;
+        --theme-primary-dark: #E91E63;
+        --theme-primary-alpha-10: rgba(255, 64, 129, 0.1);
+        --theme-primary-alpha-20: rgba(255, 64, 129, 0.2);
+        --theme-primary-alpha-30: rgba(255, 64, 129, 0.3);
+
+        /* 기본 색상 */
+        --color-white: #FFFFFF;
+        --color-gray-50: #FAFAFA;
+        --color-gray-100: #F5F5F5;
+        --color-gray-200: #EEEEEE;
+        --color-gray-300: #E0E0E0;
+        --color-gray-600: #757575;
+        --color-gray-700: #616161;
+        --color-gray-800: #424242;
+        --color-gray-900: #212121;
+    }
+
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+    }
+
+    body {
+        font-family: 'Noto Sans KR', sans-serif;
+        background: var(--color-white);
+        color: var(--color-gray-900);
+        line-height: 1.6;
+        overflow-x: hidden;
+    }
+
+    /* 헤더 */
+    .projects-header {
+        position: fixed;
+        top: 0;
+        width: 100%;
+        background: rgba(255, 255, 255, 0.98);
+        backdrop-filter: blur(10px);
+        box-shadow: 0 2px 20px rgba(0, 0, 0, 0.05);
+        z-index: 1000;
+        transition: all 0.3s ease;
+    }
+
+    .projects-nav {
+        max-width: 1600px;
+        margin: 0 auto;
+        padding: 1.5rem 2rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    .projects-logo {
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: var(--theme-primary);
+        text-decoration: none;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .projects-logo svg {
+        width: 32px;
+        height: 32px;
+    }
+
+    .projects-nav-links {
+        display: flex;
+        gap: 2rem;
+        align-items: center;
+    }
+
+    .projects-nav-links a {
+        color: var(--color-gray-700);
+        text-decoration: none;
+        font-weight: 500;
+        transition: color 0.3s ease;
+    }
+
+    .projects-nav-links a:hover {
+        color: var(--theme-primary);
+    }
+
+    .projects-cta-button {
+        background: var(--theme-primary);
+        color: white;
+        padding: 0.75rem 1.5rem;
+        border-radius: 8px;
+        text-decoration: none;
+        font-weight: 500;
+        transition: all 0.3s ease;
+        box-shadow: 0 4px 12px var(--theme-primary-alpha-30);
+    }
+
+    .projects-cta-button:hover {
+        background: var(--theme-primary-dark);
+        transform: translateY(-2px);
+        box-shadow: 0 6px 20px var(--theme-primary-alpha-30);
+    }
+
+    /* 메인 컨텐츠 */
+    .projects-main {
+        padding: 8rem 2rem 4rem;
+        max-width: 1600px;
+        margin: 0 auto;
+    }
+
+    .projects-title {
+        text-align: center;
+        font-size: 2.5rem;
+        font-weight: 700;
+        margin-bottom: 1rem;
+        background: linear-gradient(135deg, var(--theme-primary) 0%, var(--theme-primary-dark) 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+    }
+
+    .projects-subtitle {
+        text-align: center;
+        font-size: 1.25rem;
+        color: var(--color-gray-600);
+        margin-bottom: 3rem;
+    }
+
+    /* 프로젝트 그리드 */
+    .projects-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(700px, 1fr));
+        gap: 2.5rem;
+        margin-top: 3rem;
+    }
+
+    .project-card {
+        background: white;
+        border-radius: 16px;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+        transition: all 0.3s ease;
+        border: 1px solid var(--color-gray-100);
+        overflow: hidden;
+        cursor: pointer;
+        text-decoration: none;
+        color: inherit;
+        display: block;
+    }
+
+    .project-card:hover {
+        transform: translateY(-8px);
+        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.15);
+    }
+
+    .project-thumbnail {
+        width: 100%;
+        height: 360px;
+        position: relative;
+        overflow: hidden;
+        background: #f9fafb;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .project-thumbnail img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: left center;
+    }
+
+    .no-thumbnail {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        color: #999;
+        text-align: center;
+        padding: 2rem;
+    }
+
+    .no-thumbnail svg {
+        opacity: 0.3;
+        margin-bottom: 1rem;
+    }
+
+    .no-thumbnail p {
+        font-size: 0.875rem;
+        margin: 0;
+    }
+
+    .project-content {
+        padding: 2rem;
+    }
+
+    .project-name {
+        font-size: 1.75rem;
+        font-weight: 700;
+        margin-bottom: 0.75rem;
+        color: var(--color-gray-900);
+        line-height: 1.3;
+    }
+
+    .project-description {
+        color: var(--color-gray-600);
+        font-size: 1rem;
+        line-height: 1.7;
+        margin-bottom: 1.25rem;
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        min-height: 3.4rem;
+    }
+
+    .project-meta {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 0.875rem;
+        color: var(--color-gray-500);
+        padding-top: 1rem;
+        border-top: 1px solid var(--color-gray-100);
+    }
+
+    .project-date {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .project-badge {
+        padding: 0.25rem 0.75rem;
+        border-radius: 12px;
+        font-size: 0.75rem;
+        font-weight: 500;
+        background: var(--theme-primary-alpha-10);
+        color: var(--theme-primary);
+    }
+
+    .empty-state {
+        text-align: center;
+        padding: 4rem 2rem;
+        color: var(--color-gray-600);
+    }
+
+    .empty-state-icon {
+        font-size: 4rem;
+        margin-bottom: 1rem;
+    }
+
+    .empty-state-title {
+        font-size: 1.5rem;
+        font-weight: 600;
+        margin-bottom: 0.5rem;
+        color: var(--color-gray-800);
+    }
+
+    .empty-state-description {
+        font-size: 1rem;
+        margin-bottom: 2rem;
+    }
+
+    /* 반응형 */
+    @media (max-width: 768px) {
+        .projects-title {
+            font-size: 2rem;
+        }
+
+        .projects-nav-links {
+            display: none;
+        }
+
+        .projects-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    @media (max-width: 1024px) and (min-width: 769px) {
+        .projects-grid {
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+        }
+    }
+</style>
+
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+
+<!-- 헤더 -->
+<header class="projects-header">
+    <nav class="projects-nav">
+        <a href="/introduce" class="projects-logo">
+            <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- 배경 원 -->
+                <circle cx="24" cy="24" r="22" fill="currentColor" opacity="0.1"/>
+
+                <!-- 5개의 라인 (오행을 상징) -->
+                <g stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+                    <!-- 첫 번째 줄 (가장 짧음) -->
+                    <line x1="14" y1="12" x2="26" y2="12"/>
+                    <!-- 두 번째 줄 -->
+                    <line x1="14" y1="18" x2="30" y2="18"/>
+                    <!-- 세 번째 줄 (가장 김) -->
+                    <line x1="14" y1="24" x2="34" y2="24"/>
+                    <!-- 네 번째 줄 -->
+                    <line x1="14" y1="30" x2="28" y2="30"/>
+                    <!-- 다섯 번째 줄 -->
+                    <line x1="14" y1="36" x2="24" y2="36"/>
+                </g>
+
+                <!-- 강조 포인트 (체크 또는 강조점) -->
+                <circle cx="11" cy="24" r="2" fill="currentColor"/>
+            </svg>
+            오행시
+        </a>
+        <div class="projects-nav-links">
+            <a href="/introduce">소개</a>
+            <a href="/projects">프로젝트</a>
+            <a href="/" class="projects-cta-button">시작하기</a>
+        </div>
+    </nav>
+</header>
+
+<!-- 메인 컨텐츠 -->
+<main class="projects-main">
+    <h1 class="projects-title">프로젝트 목록</h1>
+    <p class="projects-subtitle">나만의 오행시 프로젝트를 시작하세요</p>
+
+    <%= if Enum.empty?(@projects) do %>
+        <div class="empty-state">
+            <div class="empty-state-icon">📁</div>
+            <h2 class="empty-state-title">아직 프로젝트가 없습니다</h2>
+            <p class="empty-state-description">
+                첫 프로젝트를 만들어 오늘의 행복한 시간을 기록해보세요
+            </p>
+            <a href="/" class="projects-cta-button">프로젝트 만들기</a>
+        </div>
+    <% else %>
+        <div class="projects-grid">
+            <%= for project <- @projects do %>
+                <a href={"/project/#{project.id}"} class="project-card">
+                    <div class="project-thumbnail">
+                        <%= if project.thumbnail_url && !project.require_password_for_access do %>
+                            <img src={project.thumbnail_url} alt={"#{project.name} 썸네일"} loading="lazy" />
+                        <% else %>
+                            <div class="no-thumbnail">
+                                <%= if project.require_password_for_access do %>
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                                        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                                    </svg>
+                                    <p>비밀번호가 필요한 프로젝트입니다</p>
+                                <% else %>
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+                                        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                                        <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                                        <polyline points="21 15 16 10 5 21"></polyline>
+                                    </svg>
+                                    <p>아직 썸네일이 생성 되지 않았습니다</p>
+                                <% end %>
+                            </div>
+                        <% end %>
+                    </div>
+                    <div class="project-content">
+                        <h3 class="project-name"><%= project.name %></h3>
+                        <%= if project.description do %>
+                            <p class="project-description"><%= project.description %></p>
+                        <% end %>
+                        <div class="project-meta">
+                            <div class="project-date">
+                                <span>📅</span>
+                                <span><%= format_date(project.created_at) %></span>
+                            </div>
+                            <%= if project.is_public do %>
+                                <span class="project-badge">공개</span>
+                            <% end %>
+                        </div>
+                    </div>
+                </a>
+            <% end %>
+        </div>
+    <% end %>
+</main>
+
+<script>
+    // 헤더 스크롤 효과
+    window.addEventListener('scroll', () => {
+        const header = document.querySelector('.projects-header');
+        if (window.scrollY > 100) {
+            header.style.boxShadow = '0 2px 20px rgba(0, 0, 0, 0.1)';
+        } else {
+            header.style.boxShadow = '0 2px 20px rgba(0, 0, 0, 0.05)';
+        }
+    });
+</script>

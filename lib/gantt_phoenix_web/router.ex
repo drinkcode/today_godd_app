@@ -20,6 +20,7 @@ defmodule GanttPhoenixWeb.Router do
 
     get "/", PageController, :home
     get "/project/:id", PageController, :home
+    get "/projects", PageController, :projects
     get "/introduce", PageController, :introduce
   end
 
@@ -35,6 +36,7 @@ defmodule GanttPhoenixWeb.Router do
     put "/projects/:id", ProjectController, :update
     delete "/projects/:id", ProjectController, :delete
     put "/projects/:id/password", ProjectController, :update_password
+    post "/projects/:id/thumbnail", ProjectController, :update_thumbnail
 
     # Canvas - Initialize
     post "/postgres/initialize", CanvasController, :initialize

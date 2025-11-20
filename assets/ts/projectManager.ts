@@ -130,7 +130,23 @@ const createProjectManager = () => {
         const hasCurrentProject = !!currentProjectId;
 
         modalContent.innerHTML = `
-            <h2>프로젝트 선택</h2>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2 style="margin: 0;">프로젝트 선택</h2>
+                <a href="/projects" style="
+                    color: #FF4081;
+                    text-decoration: none;
+                    font-size: 14px;
+                    font-weight: 500;
+                    display: flex;
+                    align-items: center;
+                    gap: 4px;
+                ">
+                    전체 보기
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                        <path d="M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708z"/>
+                    </svg>
+                </a>
+            </div>
             <div class="tabs">
                 <button class="tab-btn active" data-tab="select">기존 프로젝트</button>
                 <button class="tab-btn" data-tab="create">새 프로젝트</button>
@@ -826,8 +842,9 @@ const createProjectManager = () => {
         if (!listContainer) return;
 
         try {
-            // 공개 프로젝트 목록 가져오기
-            currentProjects = await (window as any).postgresApi.getProjects();
+            // 공개 프로젝트 목록 가져오기 (최신 10개만)
+            const allProjects = await (window as any).postgresApi.getProjects();
+            currentProjects = allProjects.slice(0, 10);
 
             // 최근 사용한 프로젝트 목록 가져오기 (새 형식 우선, 하위 호환성)
             let recentProjects = JSON.parse(localStorage.getItem('recentProjectsWithNames') || '[]');
@@ -874,7 +891,7 @@ const createProjectManager = () => {
 
             // 공개 프로젝트
             if (currentProjects.length > 0) {
-                html += '<h4>공개 프로젝트</h4>';
+                html += '<h4>공개 프로젝트 (최신 10개)</h4>';
                 currentProjects.forEach(project => {
                     html += `
                         <div class="project-item" data-project-id="${project.id}">

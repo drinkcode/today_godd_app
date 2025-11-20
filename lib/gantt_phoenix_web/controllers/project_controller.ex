@@ -258,4 +258,36 @@ defmodule GanttPhoenixWeb.ProjectController do
     |> put_status(:bad_request)
     |> json(%{error: "비밀번호가 필요합니다."})
   end
+
+  def update_thumbnail(conn, %{"id" => id, "thumbnail_url" => thumbnail_url}) do
+    # Check authorization
+    authorized = get_session(conn, :authorized_projects) || []
+
+    if id in authorized do
+      case Projects.update_thumbnail(id, thumbnail_url) do
+        {:ok, _project} ->
+          json(conn, %{success: true, message: "썸네일이 업데이트되었습니다."})
+
+        {:error, :not_found} ->
+          conn
+          |> put_status(:not_found)
+          |> json(%{error: "프로젝트를 찾을 수 없습니다."})
+
+        {:error, _} ->
+          conn
+          |> put_status(:bad_request)
+          |> json(%{error: "썸네일 업데이트에 실패했습니다."})
+      end
+    else
+      conn
+      |> put_status(:forbidden)
+      |> json(%{error: "프로젝트에 대한 권한이 없습니다."})
+    end
+  end
+
+  def update_thumbnail(conn, _params) do
+    conn
+    |> put_status(:bad_request)
+    |> json(%{error: "썸네일 URL이 필요합니다."})
+  end
 end

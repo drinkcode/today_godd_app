@@ -198,12 +198,103 @@ function resetAllScrollPositions(): void {
  * '오늘' 버튼 클릭 핸들러
  * @description 타임라인을 오늘 날짜를 중심으로 스크롤
  */
+// debounce를 위한 타이머
+let captureDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+
 const todayButton = document.getElementById('todayButton') as HTMLButtonElement;
 if (todayButton) {
     todayButton.addEventListener('click', () => {
         const today: Date = getTodayDate();
         scrollToDate(today);
+
+        // 기존 타이머가 있으면 취소
+        if (captureDebounceTimer) {
+            clearTimeout(captureDebounceTimer);
+        }
+
+        // 2초 후에 캡처 실행 (연속 클릭 시 타이머 리셋)
+        captureDebounceTimer = setTimeout(async () => {
+            console.log('[오늘 버튼] 캡처 시작 (debounced)');
+            await captureThumbnail();
+            captureDebounceTimer = null;
+        }, 2000);
     });
+}
+
+/**
+ * 간트 차트 영역을 캡처하여 썸네일로 업로드합니다.
+ */
+async function captureThumbnail(): Promise<void> {
+    const ganttContainer = document.getElementById('ganttContainer');
+    if (!ganttContainer) {
+        console.warn('Gantt container not found for thumbnail capture');
+        return;
+    }
+
+    try {
+        // html2canvas 동적 import
+        const html2canvas = (await import('html2canvas')).default;
+
+        console.log('[Capture] 캡처 시작');
+
+        // ganttContainer 캡처
+        const canvas = await html2canvas(ganttContainer, {
+            width: 900,
+            height: 480,
+            scale: 1,
+            logging: false,
+            backgroundColor: '#ffffff'
+        });
+
+        // Canvas를 PNG Blob으로 변환
+        const blob = await new Promise<Blob>((resolve) => {
+            canvas.toBlob((blob) => {
+                if (blob) resolve(blob);
+            }, 'image/png');
+        });
+
+        // fileupload.godd.app에 업로드
+        const formData = new FormData();
+        formData.append('file', blob, 'thumbnail.png');
+
+        const uploadResponse = await fetch('https://fileupload.godd.app/api/upload', {
+            method: 'POST',
+            body: formData
+        });
+
+        if (!uploadResponse.ok) {
+            throw new Error(`Upload failed: ${uploadResponse.statusText}`);
+        }
+
+        const uploadResult = await uploadResponse.json();
+        console.log('[Upload] Upload response:', uploadResult);
+
+        // 파일 ID 추출
+        const fileId = uploadResult.id || uploadResult.fileId || uploadResult.file_id;
+
+        if (!fileId) {
+            console.error('[Upload] No file ID in response:', uploadResult);
+            throw new Error('No file ID in upload response');
+        }
+
+        // 다운로드 URL 생성
+        const thumbnailUrl = `https://fileupload.godd.app/api/files/${fileId}/download`;
+        console.log('[Upload] Generated thumbnail URL:', thumbnailUrl);
+
+        // 서버에 썸네일 URL 전송
+        const projectId = (window as any).postgresApi?.getCurrentProject();
+        console.log('[Capture] Project ID:', projectId);
+        console.log('[Capture] updateProjectThumbnail exists?', typeof (window as any).updateProjectThumbnail);
+
+        if (projectId && typeof (window as any).updateProjectThumbnail === 'function') {
+            await (window as any).updateProjectThumbnail(projectId, thumbnailUrl);
+            console.log('✅ 썸네일 업데이트 완료:', thumbnailUrl);
+        } else {
+            console.error('❌ 썸네일 업데이트 실패: projectId 또는 함수가 없음');
+        }
+    } catch (error) {
+        console.error('썸네일 캡처 실패:', error);
+    }
 }
 
 /* ===== 작업 및 그룹 추가 버튼 핸들러 ===== */

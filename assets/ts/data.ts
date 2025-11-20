@@ -275,6 +275,41 @@ async function saveTasksOrder(): Promise<void> {
     }
 }
 
+/**
+ * 프로젝트 썸네일 URL을 업데이트합니다.
+ *
+ * @param projectId - 프로젝트 ID
+ * @param thumbnailUrl - 썸네일 이미지 URL
+ */
+async function updateProjectThumbnail(projectId: string, thumbnailUrl: string): Promise<void> {
+    console.log('[Thumbnail] Updating thumbnail for project:', projectId);
+    console.log('[Thumbnail] Thumbnail URL:', thumbnailUrl);
+
+    try {
+        const response = await fetch(`/api/projects/${projectId}/thumbnail`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ thumbnail_url: thumbnailUrl }),
+        });
+
+        const result = await response.json();
+        console.log('[Thumbnail] Server response:', result);
+
+        if (!response.ok) {
+            console.error('[Thumbnail] Failed to update:', response.status, result);
+        } else {
+            console.log('[Thumbnail] ✅ Successfully updated!');
+        }
+    } catch (error) {
+        console.error('[Thumbnail] Error:', error);
+    }
+}
+
+// 전역 함수로 노출 (eventHandlers.ts에서 사용)
+(window as any).updateProjectThumbnail = updateProjectThumbnail;
+
 // ============================================================================
 // 🔍 데이터 검증 및 정리 함수들
 // 

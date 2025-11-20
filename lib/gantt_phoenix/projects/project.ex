@@ -13,6 +13,7 @@ defmodule GanttPhoenix.Projects.Project do
     field :is_public, :boolean, default: false
     field :is_premium, :boolean, default: false
     field :require_password_for_access, :boolean, default: false
+    field :thumbnail_url, :string
 
     timestamps(type: :utc_datetime, inserted_at: :created_at, updated_at: :updated_at)
   end

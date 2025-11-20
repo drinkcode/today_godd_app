@@ -22,7 +22,15 @@ defmodule GanttPhoenix.Projects do
       from p in Project,
       where: p.is_public != false or is_nil(p.is_public),
       order_by: [desc: p.created_at],
-      select: %{id: p.id, name: p.name, description: p.description, is_public: p.is_public, require_password_for_access: p.require_password_for_access, created_at: p.created_at}
+      select: %{
+        id: p.id,
+        name: p.name,
+        description: p.description,
+        is_public: p.is_public,
+        require_password_for_access: p.require_password_for_access,
+        created_at: p.created_at,
+        thumbnail_url: p.thumbnail_url
+      }
     )
   end
 
@@ -173,6 +181,21 @@ defmodule GanttPhoenix.Projects do
         else
           {:error, :invalid_password}
         end
+    end
+  end
+
+  @doc """
+  Updates the thumbnail URL for a project.
+  """
+  def update_thumbnail(id, thumbnail_url) when is_binary(thumbnail_url) do
+    case Repo.get(Project, id) do
+      nil ->
+        {:error, :not_found}
+
+      project ->
+        project
+        |> Ecto.Changeset.change(%{thumbnail_url: thumbnail_url})
+        |> Repo.update()
     end
   end
 end

@@ -12,6 +12,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "html2canvas": "^1.4.1",
     "phoenix": "^1.8.1"
   },
   "devDependencies": {
