@@ -465,6 +465,15 @@
       console.error("Error saving tasks to API (in catch block):", error);
     }
   }
+  function fixSelfReferencingTasks(tasks2) {
+    return tasks2.map((task) => {
+      if (task.id === task.parentId) {
+        console.warn(`Self-referencing task found: ${task.id}. Removing parentId.`);
+        return { ...task, parentId: null };
+      }
+      return task;
+    });
+  }
   function validateAndCleanupTasks(tasksArray) {
     const cleanedTasks = fixSelfReferencingTasks(tasksArray);
     const taskMap = new Map(cleanedTasks.map((task) => [task.id, task]));
@@ -541,6 +550,9 @@
       }
     } catch (error) {
       console.error("API\uC5D0\uC11C \uC791\uC5C5 \uB85C\uB4DC \uC624\uB958:", error);
+      if (error.message.includes("401") || error.message.includes("Unauthorized")) {
+        throw error;
+      }
       if (!error.message.includes("404")) {
         alert(`\uC791\uC5C5 \uB85C\uB4DC \uC624\uB958: ${error.message}
 \uBE48 \uBAA9\uB85D \uB610\uB294 \uC774\uC804\uC5D0 \uB85C\uB4DC\uB41C \uB370\uC774\uD130(\uC788\uB294 \uACBD\uC6B0)\uB85C \uB300\uCCB4\uD569\uB2C8\uB2E4.`);
@@ -4752,7 +4764,7 @@ URL\uC744 \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBCF5\uC0AC\uD558\uC2DC\uACA0\uC2B5\uB
       /**
        * Join a project channel
        */
-      joinProject: (pId, cb) => {
+      joinProject: (pId, cb, password) => {
         return new Promise((resolve, reject) => {
           if (!socket) {
             reject(new Error("Socket not connected"));
@@ -4764,14 +4776,22 @@ URL\uC744 \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBCF5\uC0AC\uD558\uC2DC\uACA0\uC2B5\uB
           projectId = pId;
           callbacks = cb || {};
           console.log(`[PhoenixSocket] Joining project channel: project:${pId}`);
-          channel = socket.channel(`project:${pId}`, {});
+          console.log(`[PhoenixSocket] Password for join:`, password ? "***" : "(empty)");
+          const payload = password ? { password } : {};
+          console.log(`[PhoenixSocket] Join payload:`, payload);
+          channel = socket.channel(`project:${pId}`, payload);
           setupChannelListeners();
           channel.join().receive("ok", (resp) => {
             console.log("[PhoenixSocket] Joined project channel successfully", resp);
             resolve();
           }).receive("error", (resp) => {
-            console.error("[PhoenixSocket] Unable to join project channel", resp);
-            reject(new Error(resp.reason || "Failed to join channel"));
+            console.log("Unable to join", resp);
+            if (resp && (resp.reason === "unauthorized" || resp.reason === "not_found")) {
+              console.log("[PhoenixSocket] Unauthorized or Not Found. Leaving channel to stop retries.");
+              channel.leave();
+              channel = null;
+            }
+            reject(new Error(resp.reason || "Join failed"));
           }).receive("timeout", () => {
             console.error("[PhoenixSocket] Timeout joining project channel");
             reject(new Error("Timeout joining channel"));
@@ -4879,9 +4899,10 @@ URL\uC744 \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBCF5\uC0AC\uD558\uC2DC\uACA0\uC2B5\uB
     window.phoenixSocket = phoenixSocket;
   }
   var realtimeSyncEnabled = false;
-  async function initRealtimeSync(projectId) {
+  async function initRealtimeSync(projectId, password) {
     try {
       console.log("[SyncManager] \uC2E4\uC2DC\uAC04 \uB3D9\uAE30\uD654 \uCD08\uAE30\uD654 \uC911...", projectId);
+      console.log("[SyncManager] Password provided:", password ? "***" : "(empty)");
       const phoenixSocket2 = window.phoenixSocket;
       if (!phoenixSocket2) {
         throw new Error("PhoenixSocket not initialized");
@@ -4908,12 +4929,17 @@ URL\uC744 \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBCF5\uC0AC\uD558\uC2DC\uACA0\uC2B5\uB
           console.log("[SyncManager] \uC791\uC5C5 \uC21C\uC11C \uBCC0\uACBD \uC774\uBCA4\uD2B8 \uC218\uC2E0:", payload);
           await reloadTasksFromServer();
         }
-      });
+      }, password);
       realtimeSyncEnabled = true;
       console.log("[SyncManager] \uC2E4\uC2DC\uAC04 \uB3D9\uAE30\uD654 \uD65C\uC131\uD654\uB428");
     } catch (error) {
-      console.error("[SyncManager] \uC2E4\uC2DC\uAC04 \uB3D9\uAE30\uD654 \uCD08\uAE30\uD654 \uC2E4\uD328:", error);
+      if (error.message.includes("unauthorized")) {
+        console.warn("[SyncManager] \uC2E4\uC2DC\uAC04 \uB3D9\uAE30\uD654 \uC778\uC99D \uD544\uC694 (\uBE44\uBC00\uBC88\uD638 \uC785\uB825 \uB300\uAE30 \uC911)");
+      } else {
+        console.error("[SyncManager] \uC2E4\uC2DC\uAC04 \uB3D9\uAE30\uD654 \uCD08\uAE30\uD654 \uC2E4\uD328:", error);
+      }
       realtimeSyncEnabled = false;
+      throw error;
     }
   }
   async function reloadTasksFromServer() {
@@ -4985,12 +5011,16 @@ URL\uC744 \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBCF5\uC0AC\uD558\uC2DC\uACA0\uC2B5\uB
       }
     });
   }
-  document.addEventListener("DOMContentLoaded", () => {
-    initCrossTabSync();
-  });
-  window.initRealtimeSync = initRealtimeSync;
-  window.broadcastTaskChange = broadcastTaskChange;
-  window.handleTaskDeletion = handleTaskDeletion;
+  if (typeof document !== "undefined") {
+    document.addEventListener("DOMContentLoaded", () => {
+      initCrossTabSync();
+    });
+  }
+  if (typeof window !== "undefined") {
+    window.initRealtimeSync = initRealtimeSync;
+    window.broadcastTaskChange = broadcastTaskChange;
+    window.handleTaskDeletion = handleTaskDeletion;
+  }
   function initMobileViewToggle() {
     const taskListTab = document.getElementById("taskListTab");
     const timelineTab = document.getElementById("timelineTab");
@@ -5021,8 +5051,30 @@ URL\uC744 \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBCF5\uC0AC\uD558\uC2DC\uACA0\uC2B5\uB
   });
   window.initMobileViewToggle = initMobileViewToggle;
   async function initializeApp() {
-    setDefaultTaskProperties();
-    await loadTasksOrder();
+    if (typeof setDefaultTaskProperties === "function") {
+      setDefaultTaskProperties();
+    }
+    let password = "";
+    try {
+      await loadTasksOrder();
+    } catch (error) {
+      console.error("Initial load error:", error);
+      if (error.message.includes("401") || error.message.includes("Unauthorized")) {
+        console.log("[Main] Authentication required for initial load");
+        password = await showPasswordModal("\uD504\uB85C\uC81D\uD2B8 \uC7A0\uAE08 \uD574\uC81C", "\uC774 \uD504\uB85C\uC81D\uD2B8\uB294 \uBE44\uBC00\uBC88\uD638\uB85C \uBCF4\uD638\uB418\uC5B4 \uC788\uC2B5\uB2C8\uB2E4.");
+        if (password) {
+          try {
+            const projectId2 = window.postgresApi?.getCurrentProject();
+            if (projectId2) {
+              await window.postgresApi.authenticateProject(projectId2, password);
+              await loadTasksOrder();
+            }
+          } catch (authError) {
+            alert(`\uC778\uC99D \uC2E4\uD328: ${authError.message}`);
+          }
+        }
+      }
+    }
     const savedTaskListWidth = localStorage.getItem("ganttTaskListWidth");
     if (savedTaskListWidth) {
       taskListPanel.style.width = savedTaskListWidth;
@@ -5030,9 +5082,12 @@ URL\uC744 \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBCF5\uC0AC\uD558\uC2DC\uACA0\uC2B5\uB
     const projectId = window.postgresApi?.getCurrentProject();
     if (projectId && typeof initRealtimeSync === "function") {
       console.log("[Main] Initializing realtime sync for project:", projectId);
-      initRealtimeSync(projectId).catch((error) => {
+      try {
+        console.log("[Main] Calling initRealtimeSync with password:", password ? "***" : "(empty)");
+        await initRealtimeSync(projectId, password);
+      } catch (error) {
         console.error("[Main] Failed to initialize realtime sync:", error);
-      });
+      }
     }
     registerServiceWorker();
     initializeEditLockButton();
@@ -5091,6 +5146,12 @@ URL\uC744 \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBCF5\uC0AC\uD558\uC2DC\uACA0\uC2B5\uB
       isEditLocked = false;
       updateLockButtonUI();
       updateEditButtonStates();
+      if (typeof initRealtimeSync === "function") {
+        console.log("[Main] Re-initializing realtime sync with password");
+        initRealtimeSync(projectId, password).catch((error) => {
+          console.error("[Main] Failed to re-initialize realtime sync:", error);
+        });
+      }
       alert("\uD3B8\uC9D1 \uBAA8\uB4DC\uAC00 \uD65C\uC131\uD654\uB418\uC5C8\uC2B5\uB2C8\uB2E4.");
     } catch (error) {
       alert(`\uC7A0\uAE08 \uD574\uC81C \uC2E4\uD328: ${error.message}`);

@@ -15,9 +15,10 @@ let realtimeSyncEnabled = false;
 /**
  * Phoenix Socket을 통한 실시간 동기화 초기화
  */
-async function initRealtimeSync(projectId: string): Promise<void> {
+async function initRealtimeSync(projectId: string, password?: string): Promise<void> {
     try {
         console.log('[SyncManager] 실시간 동기화 초기화 중...', projectId);
+        console.log('[SyncManager] Password provided:', password ? '***' : '(empty)');
 
         // Socket 연결
         const phoenixSocket = (window as any).phoenixSocket;
@@ -56,13 +57,19 @@ async function initRealtimeSync(projectId: string): Promise<void> {
                 // json.godd.app에서 최신 데이터 가져오기
                 await reloadTasksFromServer();
             }
-        });
+        }, password);
 
         realtimeSyncEnabled = true;
         console.log('[SyncManager] 실시간 동기화 활성화됨');
     } catch (error) {
-        console.error('[SyncManager] 실시간 동기화 초기화 실패:', error);
+        // unauthorized 에러는 비밀번호 보호된 프로젝트에서 초기 접속 시 발생할 수 있는 정상이므로 경고 수준으로 로그
+        if ((error as Error).message.includes('unauthorized')) {
+            console.warn('[SyncManager] 실시간 동기화 인증 필요 (비밀번호 입력 대기 중)');
+        } else {
+            console.error('[SyncManager] 실시간 동기화 초기화 실패:', error);
+        }
         realtimeSyncEnabled = false;
+        throw error;
     }
 }
 
@@ -166,12 +173,16 @@ function initCrossTabSync(): void {
 }
 
 // 초기화 시 실행
-document.addEventListener('DOMContentLoaded', () => {
-    // 크로스 탭 동기화 초기화
-    initCrossTabSync();
-});
+if (typeof document !== 'undefined') {
+    document.addEventListener('DOMContentLoaded', () => {
+        // 크로스 탭 동기화 초기화
+        initCrossTabSync();
+    });
+}
 
 // 전역 함수로 노출 (다른 모듈에서 사용 가능)
-(window as any).initRealtimeSync = initRealtimeSync;
-(window as any).broadcastTaskChange = broadcastTaskChange;
-(window as any).handleTaskDeletion = handleTaskDeletion;
+if (typeof window !== 'undefined') {
+    (window as any).initRealtimeSync = initRealtimeSync;
+    (window as any).broadcastTaskChange = broadcastTaskChange;
+    (window as any).handleTaskDeletion = handleTaskDeletion;
+}

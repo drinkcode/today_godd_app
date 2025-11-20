@@ -17,10 +17,36 @@
  */
 async function initializeApp(): Promise<void> {
     // 작업 기본 속성 설정
-    setDefaultTaskProperties();
+    if (typeof setDefaultTaskProperties === 'function') {
+        setDefaultTaskProperties();
+    }
+
+    let password = '';
 
     // 저장된 작업 데이터 로드
-    await loadTasksOrder();
+    try {
+        await loadTasksOrder();
+    } catch (error) {
+        console.error("Initial load error:", error);
+        if ((error as Error).message.includes('401') || (error as Error).message.includes('Unauthorized')) {
+            console.log('[Main] Authentication required for initial load');
+            // 비밀번호 모달 표시
+            password = await showPasswordModal('프로젝트 잠금 해제', '이 프로젝트는 비밀번호로 보호되어 있습니다.');
+
+            if (password) {
+                try {
+                    const projectId = (window as any).postgresApi?.getCurrentProject();
+                    if (projectId) {
+                        await (window as any).postgresApi.authenticateProject(projectId, password);
+                        // 인증 성공 후 다시 로드 시도
+                        await loadTasksOrder();
+                    }
+                } catch (authError) {
+                    alert(`인증 실패: ${(authError as Error).message}`);
+                }
+            }
+        }
+    }
 
     // 저장된 작업 목록 너비 복원
     const savedTaskListWidth: string | null = localStorage.getItem('ganttTaskListWidth');
@@ -32,9 +58,15 @@ async function initializeApp(): Promise<void> {
     const projectId = (window as any).postgresApi?.getCurrentProject();
     if (projectId && typeof initRealtimeSync === 'function') {
         console.log('[Main] Initializing realtime sync for project:', projectId);
-        initRealtimeSync(projectId).catch((error) => {
+
+        try {
+            // 비밀번호가 있으면 함께 전달
+            console.log('[Main] Calling initRealtimeSync with password:', password ? '***' : '(empty)');
+            await initRealtimeSync(projectId, password);
+        } catch (error) {
+            // 실시간 동기화 실패 시 에러 로그만 출력 (프로젝트 잠금 해제 시 입력한 비밀번호 사용)
             console.error('[Main] Failed to initialize realtime sync:', error);
-        });
+        }
     }
 
     // PWA Service Worker 등록
@@ -132,6 +164,15 @@ async function attemptUnlock(): Promise<void> {
         isEditLocked = false;
         updateLockButtonUI();
         updateEditButtonStates();
+
+        // 실시간 동기화 재연결 (비밀번호 포함)
+        if (typeof initRealtimeSync === 'function') {
+            console.log('[Main] Re-initializing realtime sync with password');
+            initRealtimeSync(projectId, password).catch((error) => {
+                console.error('[Main] Failed to re-initialize realtime sync:', error);
+            });
+        }
+
         alert('편집 모드가 활성화되었습니다.');
     } catch (error: any) {
         alert(`잠금 해제 실패: ${error.message}`);
@@ -309,7 +350,7 @@ function registerServiceWorker(): void {
     // 프로덕션 환경에서만 Service Worker 등록
     // 개발 환경에서는 Phoenix LiveReload와 충돌할 수 있음
     const isProduction = window.location.hostname !== 'localhost' &&
-                        window.location.hostname !== '127.0.0.1';
+        window.location.hostname !== '127.0.0.1';
 
     if (!isProduction) {
         console.log('[PWA] Service Worker registration skipped in development mode');
@@ -372,7 +413,7 @@ function registerServiceWorker(): void {
 function addMassiveDummyDataButton(): void {
     const controlsPanel: HTMLElement | null = document.querySelector('.controls-panel');
     if (!controlsPanel) return;
-    
+
     // 10,000개 작업 추가 버튼
     const massiveDataBtn: HTMLButtonElement = document.createElement('button');
     massiveDataBtn.id = 'addMassiveDataButton';
@@ -380,8 +421,8 @@ function addMassiveDummyDataButton(): void {
     massiveDataBtn.style.marginLeft = '10px';
     massiveDataBtn.style.backgroundColor = '#ff9800';
     massiveDataBtn.style.color = 'white';
-    
-    massiveDataBtn.addEventListener('click', async function() {
+
+    massiveDataBtn.addEventListener('click', async function () {
         const startTime: number = performance.now();
         if (confirm('정말로 10,000개의 더미 작업을 추가하시겠습니까? 브라우저 성능에 영향을 줄 수 있습니다.')) {
             const count: number = await generateMassiveDummyTasks(10000);
@@ -389,7 +430,7 @@ function addMassiveDummyDataButton(): void {
             alert(`${count}개의 더미 작업이 생성되었습니다.\n생성 및 렌더링 시간: ${((endTime - startTime) / 1000).toFixed(2)}초`);
         }
     });
-    
+
     // 모든 작업 삭제 버튼
     const clearDataBtn: HTMLButtonElement = document.createElement('button');
     clearDataBtn.id = 'clearMassiveDataButton';
@@ -397,8 +438,8 @@ function addMassiveDummyDataButton(): void {
     clearDataBtn.style.marginLeft = '5px';
     clearDataBtn.style.backgroundColor = '#f44336';
     clearDataBtn.style.color = 'white';
-    
-    clearDataBtn.addEventListener('click', async function() {
+
+    clearDataBtn.addEventListener('click', async function () {
         if (confirm('정말로 모든 작업 데이터를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.')) {
             // 기본 샘플 데이터로 초기화
             tasks = [
@@ -410,7 +451,7 @@ function addMassiveDummyDataButton(): void {
             alert('모든 작업이 삭제되었습니다.');
         }
     });
-    
+
     // 버튼들을 컨트롤 패널에 추가
     controlsPanel.appendChild(massiveDataBtn);
     controlsPanel.appendChild(clearDataBtn);

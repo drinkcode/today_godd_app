@@ -55,6 +55,7 @@ esbuild.build({
   platform: 'browser',
   format: 'iife',
   minify: process.argv.includes('--minify'),
+  drop: process.argv.includes('--minify') ? ['console', 'debugger'] : [],
 }).then(() => {
   // 임시 파일 삭제
   fs.unlinkSync(entryFile);

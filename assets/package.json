@@ -1,7 +1,7 @@
 {
   "name": "assets",
   "version": "1.0.0",
-  "description": "",
+  "description": "오행시 - 일상을 기록하는 일정표와 메모판",
   "main": "tailwind.config.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",

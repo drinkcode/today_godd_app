@@ -61,19 +61,19 @@ function getApiBaseUrl(): string {
 function generateDummyTasks(count: number = 100): Task[] {
     /** 작업용 색상 팔레트 - Material Design 색상 기반 */
     const taskColorPalette: string[] = ['#79bbff', '#ff8a80', '#ffb74d', '#ba68c8', '#4db6ac', '#aed581', '#ffd54f', '#dce775'];
-    
+
     /** 그룹용 색상 팔레트 - 회색 계열로 구분 */
     const groupColorPalette: string[] = ['#e0e0e0', '#d0d0d0', '#f0f0f0'];
-    
+
     /** 루트 그룹 개수 - 100개당 1개의 루트 그룹 생성 */
     const rootGroupCount: number = Math.max(1, Math.ceil(count / 100));
-    
+
     /** 루트 그룹당 하위 그룹 개수 */
     const subGroupsPerRoot: number = 3;
-    
+
     /** 하위 그룹당 작업 개수 */
     const tasksPerSubGroup: number = Math.ceil(count / (rootGroupCount * subGroupsPerRoot));
-    
+
     /**
      * 지정된 범위 내에서 랜덤한 시작/종료 날짜를 생성합니다.
      * 
@@ -84,21 +84,21 @@ function generateDummyTasks(count: number = 100): Task[] {
         const startDate: Date = new Date('2025-03-01');
         const endDate: Date = new Date('2025-04-25');
         const duration: number = Math.floor(Math.random() * 10) + 1;
-        
+
         const startTime: number = startDate.getTime();
         const endTime: number = endDate.getTime() - (duration * 24 * 60 * 60 * 1000);
         const randomStartTime: number = startTime + Math.random() * (endTime - startTime);
         const randomStartDate: Date = new Date(randomStartTime);
-        
+
         const randomEndDate: Date = new Date(randomStartDate);
         randomEndDate.setDate(randomEndDate.getDate() + duration);
-        
+
         return {
             start: formatDate(randomStartDate),
             end: formatDate(randomEndDate)
         };
     }
-    
+
     /**
      * 작업 또는 그룹을 위한 랜덤 색상을 선택합니다.
      * 
@@ -110,45 +110,45 @@ function generateDummyTasks(count: number = 100): Task[] {
         const colorPalette: string[] = isGroup ? groupColorPalette : taskColorPalette;
         return colorPalette[Math.floor(Math.random() * colorPalette.length)];
     }
-    
+
     /** 생성된 더미 작업들을 저장할 배열 */
     const generatedTasks: Task[] = [];
-    
+
     /** 현재까지 생성된 작업 수 추적 */
     let createdTaskCount: number = 0;
-    
+
     // 1단계: 루트 그룹 생성
     for (let i = 0; i < rootGroupCount && createdTaskCount < count; i++) {
         const rootGroupId: string = `dummy_root_${i}`;
         generatedTasks.push({
             id: rootGroupId,
-            name: `대규모 더미 프로젝트 ${i+1}`,
+            name: `대규모 더미 프로젝트 ${i + 1}`,
             isGroup: true,
             parentId: null,
             color: selectRandomColor(true),
             isCollapsed: i % 2 === 0
         });
         createdTaskCount++;
-        
+
         // 1-1단계: 각 루트 그룹에 하위 그룹 생성
         for (let j = 0; j < subGroupsPerRoot && createdTaskCount < count; j++) {
             const subGroupId: string = `dummy_sub_${i}_${j}`;
             generatedTasks.push({
                 id: subGroupId,
-                name: `더미 하위 그룹 ${i+1}-${j+1}`,
+                name: `더미 하위 그룹 ${i + 1}-${j + 1}`,
                 isGroup: true,
                 parentId: rootGroupId,
                 color: selectRandomColor(true),
-                isCollapsed: j % 3 === 0 
+                isCollapsed: j % 3 === 0
             });
             createdTaskCount++;
-            
+
             // 1-1-1단계: 각 하위 그룹에 작업 생성
             for (let k = 0; k < tasksPerSubGroup && createdTaskCount < count; k++) {
                 const dates = generateRandomDateRange();
                 generatedTasks.push({
                     id: `dummy_task_${i}_${j}_${k}`,
-                    name: `더미 작업 ${i+1}-${j+1}-${k+1}`,
+                    name: `더미 작업 ${i + 1}-${j + 1}-${k + 1}`,
                     isGroup: false,
                     parentId: subGroupId,
                     start: dates.start,
@@ -158,7 +158,7 @@ function generateDummyTasks(count: number = 100): Task[] {
                 createdTaskCount++;
             }
         }
-        
+
         // 2단계: 루트 그룹에 직속 작업 추가
         if (createdTaskCount < count) {
             const directTaskCount: number = Math.min(2, count - createdTaskCount);
@@ -166,7 +166,7 @@ function generateDummyTasks(count: number = 100): Task[] {
                 const dates = generateRandomDateRange();
                 generatedTasks.push({
                     id: `dummy_direct_${i}_${l}`,
-                    name: `최상위 직속 더미 작업 ${i+1}-${l+1}`,
+                    name: `최상위 직속 더미 작업 ${i + 1}-${l + 1}`,
                     isGroup: false,
                     parentId: rootGroupId,
                     start: dates.start,
@@ -177,7 +177,7 @@ function generateDummyTasks(count: number = 100): Task[] {
             }
         }
     }
-    
+
     // 3단계: 독립적인 작업 추가 (루트 레벨)
     if (createdTaskCount < count) {
         const independentTaskCount: number = Math.min(5, count - createdTaskCount);
@@ -185,7 +185,7 @@ function generateDummyTasks(count: number = 100): Task[] {
             const dates = generateRandomDateRange();
             generatedTasks.push({
                 id: `dummy_standalone_${m}`,
-                name: `독립 더미 작업 ${m+1}`,
+                name: `독립 더미 작업 ${m + 1}`,
                 isGroup: false,
                 parentId: null,
                 start: dates.start,
@@ -195,7 +195,7 @@ function generateDummyTasks(count: number = 100): Task[] {
             createdTaskCount++;
         }
     }
-    
+
     return generatedTasks;
 }
 
@@ -282,6 +282,21 @@ async function saveTasksOrder(): Promise<void> {
 // ============================================================================
 
 /**
+ * 자기 자신을 참조하는 잘못된 부모-자식 관계를 수정합니다.
+ * @param tasks 작업 목록
+ * @returns 수정된 작업 목록
+ */
+function fixSelfReferencingTasks(tasks: Task[]): Task[] {
+    return tasks.map(task => {
+        if (task.id === task.parentId) {
+            console.warn(`Self-referencing task found: ${task.id}. Removing parentId.`);
+            return { ...task, parentId: null };
+        }
+        return task;
+    });
+}
+
+/**
  * 작업 배열을 검증하고 오류를 수정합니다.
  * 
  * @param tasksArray - 검증할 작업 배열
@@ -297,33 +312,33 @@ async function saveTasksOrder(): Promise<void> {
 function validateAndCleanupTasks(tasksArray: Task[]): Task[] {
     // 먼저 자기 자신을 참조하는 작업들을 수정
     const cleanedTasks = fixSelfReferencingTasks(tasksArray);
-    
+
     // 빠른 검색을 위한 Map 생성
     const taskMap = new Map(cleanedTasks.map(task => [task.id, task]));
-    
+
     /** 검증을 통과한 유효한 작업들 */
     const validTasks: Task[] = [];
-    
+
     /** 부모를 찾을 수 없는 고아 작업들 */
     const orphanedTasks: Task[] = [];
-    
+
     console.log('=== 데이터 검증 시작 ===');
     console.log(`로드된 전체 작업 수: ${cleanedTasks.length}`);
-    
+
     for (const task of cleanedTasks) {
         // 1. 필수 필드 검증
         if (!task.id || !task.name) {
             console.warn('필수 필드(id 또는 name)가 누락된 작업:', task);
             continue;
         }
-        
+
         // 2. 부모-자식 관계 검증
         if (task.parentId) {
             const parent = taskMap.get(task.parentId);
             if (!parent) {
                 console.error(`고아 작업 발견: 작업 "${task.name}" (${task.id})의 부모 "${task.parentId}"가 존재하지 않음!`);
                 orphanedTasks.push(task);
-                
+
                 // 고아 작업을 최상위로 이동
                 task.parentId = null;
                 console.log(`수정됨: 고아 작업 "${task.name}"을 최상위 레벨로 이동`);
@@ -333,7 +348,7 @@ function validateAndCleanupTasks(tasksArray: Task[]): Task[] {
                 console.log(`수정됨: 작업 "${task.name}"을 최상위 레벨로 이동 (부모가 그룹이 아님)`);
             }
         }
-        
+
         // 3. 기본값 설정
         if (task.isGroup && typeof task.isCollapsed === 'undefined') {
             task.isCollapsed = false; // 그룹의 기본 상태는 펼쳐짐
@@ -350,7 +365,7 @@ function validateAndCleanupTasks(tasksArray: Task[]): Task[] {
 
         validTasks.push(task);
     }
-    
+
     // 검증 결과 출력
     if (orphanedTasks.length > 0) {
         console.error(`${orphanedTasks.length}개의 고아 작업이 발견되어 수정됨:`);
@@ -358,10 +373,10 @@ function validateAndCleanupTasks(tasksArray: Task[]): Task[] {
             console.error(`- "${task.name}" (${task.id})의 누락된 부모: ${task.parentId}`);
         });
     }
-    
+
     console.log(`정리 후 유효한 작업 수: ${validTasks.length}`);
     console.log('=== 데이터 검증 종료 ===');
-    
+
     return validTasks;
 }
 
@@ -394,10 +409,10 @@ async function loadTasksOrder(): Promise<void> {
             // 데이터 검증 및 정리
             const originalLength = loadedTasks.length;
             tasks = validateAndCleanupTasks(loadedTasks);
-            
+
             // 데이터가 수정되었다면 자동 저장
-            if (tasks.length !== originalLength || 
-                tasks.some((task, index) => 
+            if (tasks.length !== originalLength ||
+                tasks.some((task, index) =>
                     loadedTasks[index] && task.parentId !== loadedTasks[index].parentId)) {
                 console.log('데이터 오류가 감지되고 수정됨, 수정된 버전 저장 중...');
                 setTimeout(() => saveTasksOrder(), 1000); // 1초 후 저장 (렌더링 완료 후)
@@ -408,6 +423,12 @@ async function loadTasksOrder(): Promise<void> {
         }
     } catch (error) {
         console.error("API에서 작업 로드 오류:", error);
+
+        // 401 Unauthorized 에러는 상위로 전파하여 인증 흐름을 트리거함
+        if ((error as Error).message.includes('401') || (error as Error).message.includes('Unauthorized')) {
+            throw error;
+        }
+
         // 새 프로젝트일 경우 404 오류가 정상이므로 alert 표시하지 않음
         if (!(error as Error).message.includes('404')) {
             alert(`작업 로드 오류: ${(error as Error).message}\n빈 목록 또는 이전에 로드된 데이터(있는 경우)로 대체합니다.`);
@@ -547,14 +568,14 @@ function getBackupFilename(): string {
     const now = new Date();
     // 한국 시간으로 변환 (UTC+9)
     const koreanTime = new Date(now.getTime() + (9 * 60 * 60 * 1000));
-    
+
     const year = koreanTime.getFullYear().toString().slice(-2);
     const month = String(koreanTime.getMonth() + 1).padStart(2, '0');
     const day = String(koreanTime.getDate()).padStart(2, '0');
     const hour = String(koreanTime.getHours()).padStart(2, '0');
     const minute = String(koreanTime.getMinutes()).padStart(2, '0');
     const second = String(koreanTime.getSeconds()).padStart(2, '0');
-    
+
     const projectId = (window as any).postgresApi?.getCurrentProject() || 'gantt';
     return `${projectId}_${year}${month}${day}_${hour}${minute}${second}_backup`;
 }
@@ -573,7 +594,7 @@ async function createBackup(): Promise<void> {
     try {
         const backupFilename = getBackupFilename();
         const backupUrl = `https://json.godd.app/api/files/${backupFilename}/items`;
-        
+
         const response = await fetch(backupUrl, {
             method: 'POST',
             headers: {
@@ -581,17 +602,17 @@ async function createBackup(): Promise<void> {
             },
             body: JSON.stringify(tasks),
         });
-        
+
         if (!response.ok) {
             throw new Error(`Backup failed: ${response.status} ${response.statusText}`);
         }
-        
+
         console.log(`백업 생성 성공: ${backupFilename}`);
-        
+
         // 마지막 백업 시간 기록 (프로젝트별)
         const projectId = (window as any).postgresApi?.getCurrentProject() || 'gantt';
         localStorage.setItem(`lastBackupTime_${projectId}`, new Date().toISOString());
-        
+
     } catch (error) {
         console.error('백업 생성 실패:', error);
     }
@@ -610,11 +631,11 @@ function shouldCreateBackup(): boolean {
     const projectId = (window as any).postgresApi?.getCurrentProject() || 'gantt';
     const lastBackupTime = localStorage.getItem(`lastBackupTime_${projectId}`);
     if (!lastBackupTime) return true;
-    
+
     const lastBackup = new Date(lastBackupTime);
     const now = new Date();
     const eightHoursInMs = 8 * 60 * 60 * 1000;
-    
+
     return (now.getTime() - lastBackup.getTime()) >= eightHoursInMs;
 }
 
@@ -631,23 +652,23 @@ function startAutoBackup(): void {
     if (shouldCreateBackup()) {
         createBackup();
     }
-    
+
     // 작업이 변경될 때마다 백업 필요 여부 확인 (기존 saveTasksOrder 함수 확장)
     const originalSaveTasksOrder = saveTasksOrder;
-    (window as any).saveTasksOrder = async function() {
+    (window as any).saveTasksOrder = async function () {
         await originalSaveTasksOrder();
         if (shouldCreateBackup()) {
             createBackup();
         }
     };
-    
+
     // 30분마다 백업 필요 여부 체크 (페이지가 열려있는 동안만)
     setInterval(() => {
         if (shouldCreateBackup()) {
             createBackup();
         }
     }, 30 * 60 * 1000); // 30분
-    
+
     console.log('자동 백업 시스템 시작 - 30분마다 확인하고 8시간이 지났으면 백업');
 }
 
@@ -695,12 +716,12 @@ async function addTaskFromAPI(taskData: Partial<Task>): Promise<{ success: boole
     try {
         // 기본값 로드
         const defaultValues = getDefaultValues();
-        
+
         // 필수 필드 검증
         if (!taskData.name || !taskData.name.trim()) {
             return { success: false, message: '작업 이름은 필수입니다' };
         }
-        
+
         // 새 작업/그룹 생성
         const newTask: Task = {
             id: taskData.id || generateUniqueId(),
@@ -710,7 +731,7 @@ async function addTaskFromAPI(taskData: Partial<Task>): Promise<{ success: boole
             color: taskData.color || (taskData.isGroup ? defaultValues.groupColor : defaultValues.taskColor),
             description: taskData.description || '',
         };
-        
+
         // 그룹이 아닌 경우 날짜 처리
         if (!newTask.isGroup) {
             if (taskData.start && taskData.end) {
@@ -718,16 +739,16 @@ async function addTaskFromAPI(taskData: Partial<Task>): Promise<{ success: boole
                 newTask.end = taskData.end;
             } else {
                 // 기본 날짜 설정
-                const startDate = defaultValues.useCurrentDateAsDefault 
-                    ? new Date() 
+                const startDate = defaultValues.useCurrentDateAsDefault
+                    ? new Date()
                     : new Date(defaultValues.defaultStartDate || new Date());
                 const endDate = new Date(startDate);
                 endDate.setDate(endDate.getDate() + (defaultValues.taskDuration - 1));
-                
+
                 newTask.start = formatDate(startDate);
                 newTask.end = formatDate(endDate);
             }
-            
+
             // 날짜 검증
             const startDate = new Date(newTask.start!);
             const endDate = new Date(newTask.end!);
@@ -738,7 +759,7 @@ async function addTaskFromAPI(taskData: Partial<Task>): Promise<{ success: boole
             // 그룹인 경우 collapse 상태 설정
             newTask.isCollapsed = taskData.isCollapsed !== undefined ? taskData.isCollapsed : false;
         }
-        
+
         // 부모 검증
         if (newTask.parentId) {
             const parent = tasks.find(t => t.id === newTask.parentId);
@@ -749,30 +770,30 @@ async function addTaskFromAPI(taskData: Partial<Task>): Promise<{ success: boole
                 return { success: false, message: '부모는 그룹이어야 합니다' };
             }
         }
-        
+
         // ID 중복 검증
         if (tasks.find(t => t.id === newTask.id)) {
             return { success: false, message: `ID '${newTask.id}'인 작업이 이미 존재합니다` };
         }
-        
+
         // 작업 추가
         tasks.push(newTask);
-        
+
         // 저장 및 렌더링
         await saveTasksOrder();
         renderGantt();
-        
-        return { 
-            success: true, 
+
+        return {
+            success: true,
             message: `${newTask.isGroup ? '그룹' : '작업'} '${newTask.name}' 추가 성공`,
             taskId: newTask.id
         };
-        
+
     } catch (error) {
         console.error('API를 통한 작업 추가 오류:', error);
-        return { 
-            success: false, 
-            message: `작업 추가 오류: ${(error as Error).message}` 
+        return {
+            success: false,
+            message: `작업 추가 오류: ${(error as Error).message}`
         };
     }
 }
@@ -793,13 +814,13 @@ async function addTaskFromAPI(taskData: Partial<Task>): Promise<{ success: boole
 async function addMultipleTasksFromAPI(tasksData: Partial<Task>[]): Promise<{ success: boolean; message: string; results: Array<{ taskId?: string; success: boolean; message: string }> }> {
     const results: Array<{ taskId?: string; success: boolean; message: string }> = [];
     let successCount = 0;
-    
+
     for (const taskData of tasksData) {
         const result = await addTaskFromAPI(taskData);
         results.push(result);
         if (result.success) successCount++;
     }
-    
+
     return {
         success: successCount === tasksData.length,
         message: `${successCount}/${tasksData.length}개 작업 추가 성공`,

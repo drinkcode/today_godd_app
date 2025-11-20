@@ -1,0 +1,15 @@
+<svg width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+  <!-- 배경 -->
+  <rect width="512" height="512" fill="#FF4081"/>
+
+  <!-- "오행시" 텍스트 -->
+  <text
+    x="256"
+    y="280"
+    font-family="'Noto Sans KR', 'Malgun Gothic', sans-serif"
+    font-size="120"
+    font-weight="700"
+    fill="#FFFFFF"
+    text-anchor="middle"
+    dominant-baseline="middle">오행시</text>
+</svg>

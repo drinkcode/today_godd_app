@@ -1,7 +1,7 @@
 {
-  "name": "Gantt Chart",
-  "short_name": "Gantt",
-  "description": "협업 간트 차트 애플리케이션",
+  "name": "오행시",
+  "short_name": "오행시",
+  "description": "일상을 기록하는 일정표와 메모판",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#f9fafb",

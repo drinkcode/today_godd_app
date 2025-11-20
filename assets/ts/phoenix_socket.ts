@@ -128,7 +128,7 @@ const createPhoenixSocketManager = () => {
         /**
          * Join a project channel
          */
-        joinProject: (pId: string, cb?: SocketCallbacks): Promise<void> => {
+        joinProject: (pId: string, cb?: SocketCallbacks, password?: string): Promise<void> => {
             return new Promise((resolve, reject) => {
                 if (!socket) {
                     reject(new Error("Socket not connected"));
@@ -144,9 +144,13 @@ const createPhoenixSocketManager = () => {
                 callbacks = cb || {};
 
                 console.log(`[PhoenixSocket] Joining project channel: project:${pId}`);
+                console.log(`[PhoenixSocket] Password for join:`, password ? '***' : '(empty)');
 
                 // Create and join channel
-                channel = socket.channel(`project:${pId}`, {});
+                // 비밀번호가 있으면 payload에 포함
+                const payload = password ? { password } : {};
+                console.log(`[PhoenixSocket] Join payload:`, payload);
+                channel = socket.channel(`project:${pId}`, payload);
 
                 // Set up event listeners
                 setupChannelListeners();
@@ -158,8 +162,16 @@ const createPhoenixSocketManager = () => {
                         resolve();
                     })
                     .receive("error", (resp) => {
-                        console.error("[PhoenixSocket] Unable to join project channel", resp);
-                        reject(new Error(resp.reason || "Failed to join channel"));
+                        console.log("Unable to join", resp);
+
+                        // unauthorized 에러인 경우 채널을 떠나서 재시도 루프를 중단함
+                        if (resp && (resp.reason === 'unauthorized' || resp.reason === 'not_found')) {
+                            console.log('[PhoenixSocket] Unauthorized or Not Found. Leaving channel to stop retries.');
+                            channel.leave();
+                            channel = null; // 채널 참조 제거
+                        }
+
+                        reject(new Error(resp.reason || "Join failed"));
                     })
                     .receive("timeout", () => {
                         console.error("[PhoenixSocket] Timeout joining project channel");
