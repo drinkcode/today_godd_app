@@ -99,7 +99,7 @@
 
     .intro-cta-button {
         background: var(--theme-primary);
-        color: white;
+        color: white !important;
         padding: 0.75rem 1.5rem;
         border-radius: 8px;
         text-decoration: none;
@@ -110,6 +110,7 @@
 
     .intro-cta-button:hover {
         background: var(--theme-primary-dark);
+        color: white !important;
         transform: translateY(-2px);
         box-shadow: 0 6px 20px var(--theme-primary-alpha-30);
     }
@@ -309,166 +310,6 @@
         line-height: 1.8;
     }
 
-    /* 뷰 모드 섹션 */
-    .intro-view-modes {
-        padding: 4rem 2rem;
-        background: var(--color-gray-50);
-    }
-
-    .intro-view-modes-content {
-        max-width: 1200px;
-        margin: 0 auto;
-    }
-
-    .intro-view-toggle {
-        display: flex;
-        justify-content: center;
-        margin-bottom: 3rem;
-        background: white;
-        padding: 0.5rem;
-        border-radius: 12px;
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
-        width: fit-content;
-        margin-left: auto;
-        margin-right: auto;
-    }
-
-    .intro-view-toggle button {
-        padding: 0.75rem 2rem;
-        border: none;
-        background: transparent;
-        font-size: 1rem;
-        font-weight: 500;
-        cursor: pointer;
-        border-radius: 8px;
-        transition: all 0.3s ease;
-        color: var(--color-gray-600);
-    }
-
-    .intro-view-toggle button.active {
-        background: var(--theme-primary);
-        color: white;
-        box-shadow: 0 2px 10px var(--theme-primary-alpha-30);
-    }
-
-    .intro-view-content {
-        display: none;
-        animation: fadeIn 0.5s ease;
-    }
-
-    .intro-view-content.active {
-        display: block;
-    }
-
-    @keyframes fadeIn {
-        from { opacity: 0; transform: translateY(20px); }
-        to { opacity: 1; transform: translateY(0); }
-    }
-
-    .intro-view-demo {
-        background: white;
-        border-radius: 16px;
-        padding: 3rem;
-        box-shadow: 0 4px 30px rgba(0, 0, 0, 0.08);
-        text-align: center;
-    }
-
-    .intro-demo-image {
-        width: 100%;
-        max-width: 800px;
-        height: 400px;
-        background: var(--color-gray-100);
-        border-radius: 12px;
-        margin: 2rem auto;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1.5rem;
-        color: var(--color-gray-500);
-        position: relative;
-        overflow: hidden;
-    }
-
-    /* 일정표 데모 스타일 */
-    .intro-gantt-demo {
-        padding: 2rem;
-        background: white;
-        border-radius: 8px;
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
-    }
-
-    .intro-gantt-header {
-        display: grid;
-        grid-template-columns: 200px 1fr;
-        margin-bottom: 1rem;
-        font-weight: 600;
-        color: var(--color-gray-700);
-    }
-
-    .intro-gantt-row {
-        display: grid;
-        grid-template-columns: 200px 1fr;
-        padding: 0.75rem 0;
-        border-bottom: 1px solid var(--color-gray-200);
-        align-items: center;
-    }
-
-    .intro-gantt-bar {
-        height: 32px;
-        background: var(--theme-primary);
-        border-radius: 4px;
-        position: relative;
-        color: white;
-        display: flex;
-        align-items: center;
-        padding: 0 1rem;
-        font-size: 0.875rem;
-        box-shadow: 0 2px 8px var(--theme-primary-alpha-30);
-    }
-
-    /* 메모판 데모 스타일 */
-    .intro-canvas-demo {
-        position: relative;
-        height: 400px;
-        background: #f8f9fa;
-        border-radius: 8px;
-        overflow: hidden;
-    }
-
-    .intro-canvas-note {
-        position: absolute;
-        background: white;
-        padding: 1rem;
-        border-radius: 8px;
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-        min-width: 150px;
-        cursor: move;
-        transition: transform 0.2s ease;
-    }
-
-    .intro-canvas-note:hover {
-        transform: scale(1.05);
-        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
-    }
-
-    .intro-canvas-note h4 {
-        margin: 0 0 0.5rem 0;
-        color: var(--theme-primary);
-    }
-
-    .intro-canvas-note p {
-        margin: 0;
-        font-size: 0.875rem;
-        color: var(--color-gray-600);
-    }
-
-    .intro-canvas-connection {
-        stroke: var(--theme-primary);
-        stroke-width: 2;
-        fill: none;
-        opacity: 0.3;
-    }
-
     /* CTA 섹션 */
     .intro-cta-section {
         padding: 6rem 2rem;
@@ -545,10 +386,6 @@
             grid-template-columns: 1fr;
         }
 
-        .intro-view-toggle button {
-            padding: 0.5rem 1rem;
-            font-size: 0.875rem;
-        }
     }
 </style>
 
@@ -583,7 +420,6 @@
         </a>
         <div class="intro-nav-links">
             <a href="#features">주요 기능</a>
-            <a href="#views">뷰 모드</a>
             <a href="/projects">프로젝트</a>
             <a href="/" class="intro-cta-button">시작하기</a>
         </div>
@@ -673,81 +509,6 @@
     </div>
 </section>
 
-<!-- 뷰 모드 섹션 -->
-<section id="views" class="intro-view-modes">
-    <div class="intro-view-modes-content">
-        <h2 class="intro-section-title">두 가지 기록 방식</h2>
-        <p class="intro-section-subtitle">오늘 하루를 나만의 방식으로 기록하세요</p>
-
-        <div class="intro-view-toggle">
-            <button class="active" onclick="showView('gantt')">일정표 뷰</button>
-            <button onclick="showView('canvas')">메모판 뷰</button>
-        </div>
-
-        <div id="gantt-view" class="intro-view-content active">
-            <div class="intro-view-demo">
-                <h3 style="font-size: 1.75rem; margin-bottom: 1rem;">일정표 뷰</h3>
-                <p style="color: var(--color-gray-600); margin-bottom: 2rem;">
-                    시간 순서대로 하루 일정을 계획하고, 오늘의 흐름을 한눈에 확인하세요.
-                </p>
-                <div class="intro-gantt-demo">
-                    <div class="intro-gantt-header">
-                        <div>작업명</div>
-                        <div style="display: grid; grid-template-columns: repeat(7, 1fr); text-align: center;">
-                            <span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span><span>일</span>
-                        </div>
-                    </div>
-                    <div class="intro-gantt-row">
-                        <div>기획 단계</div>
-                        <div style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px;">
-                            <div class="intro-gantt-bar" style="grid-column: 1 / 4;">기획</div>
-                        </div>
-                    </div>
-                    <div class="intro-gantt-row">
-                        <div>디자인</div>
-                        <div style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px;">
-                            <div class="intro-gantt-bar" style="grid-column: 3 / 6; background: var(--theme-secondary);">UI/UX</div>
-                        </div>
-                    </div>
-                    <div class="intro-gantt-row">
-                        <div>개발</div>
-                        <div style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px;">
-                            <div class="intro-gantt-bar" style="grid-column: 4 / 8; background: var(--color-warning);">구현</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div id="canvas-view" class="intro-view-content">
-            <div class="intro-view-demo">
-                <h3 style="font-size: 1.75rem; margin-bottom: 1rem;">메모판 뷰</h3>
-                <p style="color: var(--color-gray-600); margin-bottom: 2rem;">
-                    자유롭게 메모를 배치하고 연결하여 오늘의 생각을 정리하세요.
-                </p>
-                <div class="intro-canvas-demo">
-                    <svg style="position: absolute; width: 100%; height: 100%;">
-                        <line class="intro-canvas-connection" x1="150" y1="80" x2="350" y2="120"/>
-                        <line class="intro-canvas-connection" x1="350" y1="160" x2="250" y2="280"/>
-                    </svg>
-                    <div class="intro-canvas-note" style="top: 50px; left: 50px;">
-                        <h4>이번 주 목표</h4>
-                        <p>주요 일정 정리</p>
-                    </div>
-                    <div class="intro-canvas-note" style="top: 100px; left: 300px; background: #e3f2fd;">
-                        <h4>오늘 할 일</h4>
-                        <p>회의 준비<br>보고서 작성</p>
-                    </div>
-                    <div class="intro-canvas-note" style="top: 250px; left: 150px; background: #f3e5f5;">
-                        <h4>중요 일정</h4>
-                        <p>월말 마감<br>프레젠테이션</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</section>
-
 <!-- CTA 섹션 -->
 <section class="intro-cta-section">
     <div class="intro-cta-content">
@@ -763,21 +524,6 @@
 </footer>
 
 <script>
-    // 뷰 전환 함수
-    function showView(view) {
-        // 버튼 활성화 상태 변경
-        document.querySelectorAll('.intro-view-toggle button').forEach(btn => {
-            btn.classList.remove('active');
-        });
-        event.target.classList.add('active');
-
-        // 뷰 컨텐츠 전환
-        document.querySelectorAll('.intro-view-content').forEach(content => {
-            content.classList.remove('active');
-        });
-        document.getElementById(view + '-view').classList.add('active');
-    }
-
     // 스크롤 애니메이션
     const observerOptions = {
         threshold: 0.1,
