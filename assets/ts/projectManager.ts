@@ -1525,6 +1525,11 @@ const createProjectManager = () => {
      * 초기화
      */
     const init = (): void => {
+        // /introduce 페이지에서는 프로젝트 매니저 초기화 생략
+        if (window.location.pathname === '/introduce') {
+            return;
+        }
+
         // URL 파라미터에서 프로젝트 ID 확인
         const pathMatch = window.location.pathname.match(/^\/project\/([^\/]+)$/);
         const projectIdFromUrl = pathMatch ? pathMatch[1] : null;

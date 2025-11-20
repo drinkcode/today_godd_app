@@ -20,6 +20,7 @@ defmodule GanttPhoenixWeb.Router do
 
     get "/", PageController, :home
     get "/project/:id", PageController, :home
+    get "/introduce", PageController, :introduce
   end
 
   # API routes

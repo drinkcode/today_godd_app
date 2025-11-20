@@ -4642,6 +4642,9 @@ URL\uC744 \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBCF5\uC0AC\uD558\uC2DC\uACA0\uC2B5\uB
       document.head.appendChild(style);
     };
     const init = () => {
+      if (window.location.pathname === "/introduce") {
+        return;
+      }
       const pathMatch = window.location.pathname.match(/^\/project\/([^\/]+)$/);
       const projectIdFromUrl = pathMatch ? pathMatch[1] : null;
       if (projectIdFromUrl) {

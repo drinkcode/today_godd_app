@@ -365,6 +365,11 @@
 (function() {
     function waitForProjectManager() {
         if (window.projectManager) {
+            // /introduce 페이지에서는 모달을 표시하지 않음
+            if (window.location.pathname === '/introduce') {
+                return;
+            }
+
             // URL에 프로젝트 ID가 없으면 자동으로 모달 표시
             const urlParams = new URLSearchParams(window.location.search);
             const projectId = urlParams.get('project');

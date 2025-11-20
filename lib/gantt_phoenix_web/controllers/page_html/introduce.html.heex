@@ -1,0 +1,816 @@
+<style>
+    :root {
+        /* 기본 테마 색상 (코랄 핑크) */
+        --theme-primary: #FF4081;
+        --theme-primary-light: #FF6B9D;
+        --theme-primary-dark: #E91E63;
+        --theme-primary-alpha-10: rgba(255, 64, 129, 0.1);
+        --theme-primary-alpha-20: rgba(255, 64, 129, 0.2);
+        --theme-primary-alpha-30: rgba(255, 64, 129, 0.3);
+        --theme-primary-alpha-90: rgba(255, 64, 129, 0.9);
+
+        /* 기본 색상 */
+        --color-white: #FFFFFF;
+        --color-gray-50: #FAFAFA;
+        --color-gray-100: #F5F5F5;
+        --color-gray-200: #EEEEEE;
+        --color-gray-300: #E0E0E0;
+        --color-gray-600: #757575;
+        --color-gray-700: #616161;
+        --color-gray-800: #424242;
+        --color-gray-900: #212121;
+
+        /* 강조 색상 */
+        --color-success: #4CC9F0;
+        --color-warning: #FF9800;
+        --color-danger: #F44336;
+
+        /* 보조 색상 */
+        --theme-secondary: #4FC3F7;
+        --theme-secondary-light: #81D4FA;
+    }
+
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+    }
+
+    body {
+        font-family: 'Noto Sans KR', sans-serif;
+        background: var(--color-white);
+        color: var(--color-gray-900);
+        line-height: 1.6;
+        overflow-x: hidden;
+    }
+
+    /* 헤더 */
+    .intro-header {
+        position: fixed;
+        top: 0;
+        width: 100%;
+        background: rgba(255, 255, 255, 0.98);
+        backdrop-filter: blur(10px);
+        box-shadow: 0 2px 20px rgba(0, 0, 0, 0.05);
+        z-index: 1000;
+        transition: all 0.3s ease;
+    }
+
+    .intro-nav {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 1.5rem 2rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    .intro-logo {
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: var(--theme-primary);
+        text-decoration: none;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .intro-logo svg {
+        width: 32px;
+        height: 32px;
+    }
+
+    .intro-nav-links {
+        display: flex;
+        gap: 2rem;
+        align-items: center;
+    }
+
+    .intro-nav-links a {
+        color: var(--color-gray-700);
+        text-decoration: none;
+        font-weight: 500;
+        transition: color 0.3s ease;
+    }
+
+    .intro-nav-links a:hover {
+        color: var(--theme-primary);
+    }
+
+    .intro-cta-button {
+        background: var(--theme-primary);
+        color: white;
+        padding: 0.75rem 1.5rem;
+        border-radius: 8px;
+        text-decoration: none;
+        font-weight: 500;
+        transition: all 0.3s ease;
+        box-shadow: 0 4px 12px var(--theme-primary-alpha-30);
+    }
+
+    .intro-cta-button:hover {
+        background: var(--theme-primary-dark);
+        transform: translateY(-2px);
+        box-shadow: 0 6px 20px var(--theme-primary-alpha-30);
+    }
+
+    /* 히어로 섹션 */
+    .intro-hero {
+        padding: 8rem 2rem 4rem;
+        text-align: center;
+        background: linear-gradient(135deg, var(--color-gray-50) 0%, var(--color-white) 100%);
+        position: relative;
+        overflow: hidden;
+    }
+
+    .intro-hero::before {
+        content: '';
+        position: absolute;
+        top: -50%;
+        right: -25%;
+        width: 800px;
+        height: 800px;
+        background: radial-gradient(circle, var(--theme-primary-alpha-10) 0%, transparent 70%);
+        border-radius: 50%;
+        animation: float 20s ease-in-out infinite;
+    }
+
+    .intro-hero::after {
+        content: '';
+        position: absolute;
+        bottom: -50%;
+        left: -25%;
+        width: 600px;
+        height: 600px;
+        background: radial-gradient(circle, var(--theme-secondary) 0%, transparent 70%);
+        opacity: 0.05;
+        border-radius: 50%;
+        animation: float 25s ease-in-out infinite reverse;
+    }
+
+    @keyframes float {
+        0%, 100% { transform: translate(0, 0) scale(1); }
+        50% { transform: translate(30px, -30px) scale(1.1); }
+    }
+
+    .intro-hero-content {
+        max-width: 800px;
+        margin: 0 auto;
+        position: relative;
+        z-index: 1;
+    }
+
+    .intro-hero h1 {
+        font-size: 3rem;
+        font-weight: 700;
+        margin-bottom: 1.5rem;
+        background: linear-gradient(135deg, var(--theme-primary) 0%, var(--theme-primary-dark) 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+    }
+
+    .intro-hero p {
+        font-size: 1.25rem;
+        color: var(--color-gray-700);
+        margin-bottom: 2rem;
+        line-height: 1.8;
+    }
+
+    .intro-hero-buttons {
+        display: flex;
+        gap: 1rem;
+        justify-content: center;
+        flex-wrap: wrap;
+    }
+
+    .intro-primary-button {
+        background: var(--theme-primary);
+        color: white;
+        padding: 1rem 2rem;
+        border-radius: 12px;
+        text-decoration: none;
+        font-weight: 600;
+        font-size: 1.1rem;
+        transition: all 0.3s ease;
+        box-shadow: 0 4px 20px var(--theme-primary-alpha-30);
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .intro-primary-button:hover {
+        background: var(--theme-primary-dark);
+        transform: translateY(-3px);
+        box-shadow: 0 8px 30px var(--theme-primary-alpha-30);
+    }
+
+    .intro-secondary-button {
+        background: white;
+        color: var(--theme-primary);
+        padding: 1rem 2rem;
+        border-radius: 12px;
+        text-decoration: none;
+        font-weight: 600;
+        font-size: 1.1rem;
+        transition: all 0.3s ease;
+        border: 2px solid var(--theme-primary);
+    }
+
+    .intro-secondary-button:hover {
+        background: var(--theme-primary-alpha-10);
+        transform: translateY(-3px);
+    }
+
+    /* 기능 섹션 */
+    .intro-features {
+        padding: 4rem 2rem;
+        max-width: 1200px;
+        margin: 0 auto;
+    }
+
+    .intro-section-title {
+        text-align: center;
+        font-size: 2.5rem;
+        font-weight: 700;
+        margin-bottom: 1rem;
+        color: var(--color-gray-900);
+    }
+
+    .intro-section-subtitle {
+        text-align: center;
+        font-size: 1.25rem;
+        color: var(--color-gray-600);
+        margin-bottom: 3rem;
+    }
+
+    .intro-feature-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+        gap: 2rem;
+        margin-top: 3rem;
+    }
+
+    .intro-feature-card {
+        background: white;
+        padding: 2rem;
+        border-radius: 16px;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+        transition: all 0.3s ease;
+        border: 1px solid var(--color-gray-100);
+        position: relative;
+        overflow: hidden;
+    }
+
+    .intro-feature-card::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 4px;
+        background: linear-gradient(90deg, var(--theme-primary) 0%, var(--theme-primary-light) 100%);
+        transform: scaleX(0);
+        transform-origin: left;
+        transition: transform 0.3s ease;
+    }
+
+    .intro-feature-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+    }
+
+    .intro-feature-card:hover::before {
+        transform: scaleX(1);
+    }
+
+    .intro-feature-icon {
+        width: 60px;
+        height: 60px;
+        background: var(--theme-primary-alpha-10);
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 1.5rem;
+        color: var(--theme-primary);
+        font-size: 1.5rem;
+    }
+
+    .intro-feature-title {
+        font-size: 1.5rem;
+        font-weight: 600;
+        margin-bottom: 1rem;
+        color: var(--color-gray-900);
+    }
+
+    .intro-feature-description {
+        color: var(--color-gray-600);
+        line-height: 1.8;
+    }
+
+    /* 뷰 모드 섹션 */
+    .intro-view-modes {
+        padding: 4rem 2rem;
+        background: var(--color-gray-50);
+    }
+
+    .intro-view-modes-content {
+        max-width: 1200px;
+        margin: 0 auto;
+    }
+
+    .intro-view-toggle {
+        display: flex;
+        justify-content: center;
+        margin-bottom: 3rem;
+        background: white;
+        padding: 0.5rem;
+        border-radius: 12px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+        width: fit-content;
+        margin-left: auto;
+        margin-right: auto;
+    }
+
+    .intro-view-toggle button {
+        padding: 0.75rem 2rem;
+        border: none;
+        background: transparent;
+        font-size: 1rem;
+        font-weight: 500;
+        cursor: pointer;
+        border-radius: 8px;
+        transition: all 0.3s ease;
+        color: var(--color-gray-600);
+    }
+
+    .intro-view-toggle button.active {
+        background: var(--theme-primary);
+        color: white;
+        box-shadow: 0 2px 10px var(--theme-primary-alpha-30);
+    }
+
+    .intro-view-content {
+        display: none;
+        animation: fadeIn 0.5s ease;
+    }
+
+    .intro-view-content.active {
+        display: block;
+    }
+
+    @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(20px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    .intro-view-demo {
+        background: white;
+        border-radius: 16px;
+        padding: 3rem;
+        box-shadow: 0 4px 30px rgba(0, 0, 0, 0.08);
+        text-align: center;
+    }
+
+    .intro-demo-image {
+        width: 100%;
+        max-width: 800px;
+        height: 400px;
+        background: var(--color-gray-100);
+        border-radius: 12px;
+        margin: 2rem auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.5rem;
+        color: var(--color-gray-500);
+        position: relative;
+        overflow: hidden;
+    }
+
+    /* 일정표 데모 스타일 */
+    .intro-gantt-demo {
+        padding: 2rem;
+        background: white;
+        border-radius: 8px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+    }
+
+    .intro-gantt-header {
+        display: grid;
+        grid-template-columns: 200px 1fr;
+        margin-bottom: 1rem;
+        font-weight: 600;
+        color: var(--color-gray-700);
+    }
+
+    .intro-gantt-row {
+        display: grid;
+        grid-template-columns: 200px 1fr;
+        padding: 0.75rem 0;
+        border-bottom: 1px solid var(--color-gray-200);
+        align-items: center;
+    }
+
+    .intro-gantt-bar {
+        height: 32px;
+        background: var(--theme-primary);
+        border-radius: 4px;
+        position: relative;
+        color: white;
+        display: flex;
+        align-items: center;
+        padding: 0 1rem;
+        font-size: 0.875rem;
+        box-shadow: 0 2px 8px var(--theme-primary-alpha-30);
+    }
+
+    /* 메모판 데모 스타일 */
+    .intro-canvas-demo {
+        position: relative;
+        height: 400px;
+        background: #f8f9fa;
+        border-radius: 8px;
+        overflow: hidden;
+    }
+
+    .intro-canvas-note {
+        position: absolute;
+        background: white;
+        padding: 1rem;
+        border-radius: 8px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        min-width: 150px;
+        cursor: move;
+        transition: transform 0.2s ease;
+    }
+
+    .intro-canvas-note:hover {
+        transform: scale(1.05);
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+    }
+
+    .intro-canvas-note h4 {
+        margin: 0 0 0.5rem 0;
+        color: var(--theme-primary);
+    }
+
+    .intro-canvas-note p {
+        margin: 0;
+        font-size: 0.875rem;
+        color: var(--color-gray-600);
+    }
+
+    .intro-canvas-connection {
+        stroke: var(--theme-primary);
+        stroke-width: 2;
+        fill: none;
+        opacity: 0.3;
+    }
+
+    /* CTA 섹션 */
+    .intro-cta-section {
+        padding: 6rem 2rem;
+        background: linear-gradient(135deg, var(--theme-primary) 0%, var(--theme-primary-dark) 100%);
+        text-align: center;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .intro-cta-section::before {
+        content: '';
+        position: absolute;
+        top: -50%;
+        left: -25%;
+        width: 600px;
+        height: 600px;
+        background: rgba(255, 255, 255, 0.1);
+        border-radius: 50%;
+        animation: float 15s ease-in-out infinite;
+    }
+
+    .intro-cta-content {
+        position: relative;
+        z-index: 1;
+    }
+
+    .intro-cta-section h2 {
+        color: white;
+        font-size: 2.5rem;
+        margin-bottom: 1rem;
+    }
+
+    .intro-cta-section p {
+        color: rgba(255, 255, 255, 0.9);
+        font-size: 1.25rem;
+        margin-bottom: 2rem;
+    }
+
+    .intro-cta-section .intro-primary-button {
+        background: white;
+        color: var(--theme-primary);
+        font-size: 1.25rem;
+        padding: 1rem 2.5rem;
+    }
+
+    .intro-cta-section .intro-primary-button:hover {
+        background: var(--color-gray-100);
+        transform: translateY(-3px);
+    }
+
+    /* 푸터 */
+    .intro-footer {
+        padding: 2rem;
+        text-align: center;
+        background: var(--color-gray-900);
+        color: var(--color-gray-400);
+    }
+
+    /* 반응형 */
+    @media (max-width: 768px) {
+        .intro-hero h1 {
+            font-size: 2rem;
+        }
+
+        .intro-hero p {
+            font-size: 1rem;
+        }
+
+        .intro-nav-links {
+            display: none;
+        }
+
+        .intro-feature-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .intro-view-toggle button {
+            padding: 0.5rem 1rem;
+            font-size: 0.875rem;
+        }
+    }
+</style>
+
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+
+<!-- 헤더 -->
+<header class="intro-header">
+    <nav class="intro-nav">
+        <a href="/introduce" class="intro-logo">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                <line x1="9" y1="9" x2="15" y2="9"/>
+                <line x1="9" y1="13" x2="15" y2="13"/>
+                <line x1="9" y1="17" x2="13" y2="17"/>
+            </svg>
+            또하루
+        </a>
+        <div class="intro-nav-links">
+            <a href="#features">주요 기능</a>
+            <a href="#views">뷰 모드</a>
+            <a href="/" class="intro-cta-button">시작하기</a>
+        </div>
+    </nav>
+</header>
+
+<!-- 히어로 섹션 -->
+<section class="intro-hero">
+    <div class="intro-hero-content">
+        <h1>오늘도 하루를 기록하세요</h1>
+        <p>
+            일정표로 하루를 계획하고, 메모판으로 생각을 정리하세요.<br>
+            매일의 소중한 순간들을 또하루와 함께 기록해보세요.
+        </p>
+        <div class="intro-hero-buttons">
+            <a href="/" class="intro-primary-button">
+                지금 시작하기
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="5" y1="12" x2="19" y2="12"/>
+                    <polyline points="12 5 19 12 12 19"/>
+                </svg>
+            </a>
+            <a href="#features" class="intro-secondary-button">자세히 알아보기</a>
+        </div>
+    </div>
+</section>
+
+<!-- 기능 섹션 -->
+<section id="features" class="intro-features">
+    <h2 class="intro-section-title">또하루의 특별한 기능</h2>
+    <p class="intro-section-subtitle">매일의 일상을 더 특별하게 기록하세요</p>
+
+    <div class="intro-feature-grid">
+        <div class="intro-feature-card">
+            <div class="intro-feature-icon">📅</div>
+            <h3 class="intro-feature-title">하루를 한눈에</h3>
+            <p class="intro-feature-description">
+                드래그 앤 드롭으로 간편하게 일정을 조정하고,
+                오늘 하루의 계획을 시각적으로 확인하세요.
+            </p>
+        </div>
+
+        <div class="intro-feature-card">
+            <div class="intro-feature-icon">📝</div>
+            <h3 class="intro-feature-title">생각을 자유롭게</h3>
+            <p class="intro-feature-description">
+                오늘의 감정, 아이디어, 메모를
+                자유롭게 기록하고 연결하세요.
+            </p>
+        </div>
+
+        <div class="intro-feature-card">
+            <div class="intro-feature-icon">🔄</div>
+            <h3 class="intro-feature-title">언제나 함께</h3>
+            <p class="intro-feature-description">
+                일정표와 메모판이 실시간으로 연동되어
+                하루의 기록이 자연스럽게 이어집니다.
+            </p>
+        </div>
+
+        <div class="intro-feature-card">
+            <div class="intro-feature-icon">🎨</div>
+            <h3 class="intro-feature-title">나만의 공간</h3>
+            <p class="intro-feature-description">
+                다양한 테마와 색상으로 나만의 일기장을 꾸미고,
+                매일을 특별하게 만들어보세요.
+            </p>
+        </div>
+
+        <div class="intro-feature-card">
+            <div class="intro-feature-icon">🔗</div>
+            <h3 class="intro-feature-title">생각의 연결</h3>
+            <p class="intro-feature-description">
+                일정과 메모를 자유롭게 연결하고,
+                하루의 이야기를 풍성하게 만들어보세요.
+            </p>
+        </div>
+
+        <div class="intro-feature-card">
+            <div class="intro-feature-icon">💾</div>
+            <h3 class="intro-feature-title">소중한 기록 보관</h3>
+            <p class="intro-feature-description">
+                매일의 기록을 안전하게 저장하고,
+                언제든 돌아보며 추억할 수 있습니다.
+            </p>
+        </div>
+    </div>
+</section>
+
+<!-- 뷰 모드 섹션 -->
+<section id="views" class="intro-view-modes">
+    <div class="intro-view-modes-content">
+        <h2 class="intro-section-title">두 가지 기록 방식</h2>
+        <p class="intro-section-subtitle">오늘 하루를 나만의 방식으로 기록하세요</p>
+
+        <div class="intro-view-toggle">
+            <button class="active" onclick="showView('gantt')">일정표 뷰</button>
+            <button onclick="showView('canvas')">메모판 뷰</button>
+        </div>
+
+        <div id="gantt-view" class="intro-view-content active">
+            <div class="intro-view-demo">
+                <h3 style="font-size: 1.75rem; margin-bottom: 1rem;">일정표 뷰</h3>
+                <p style="color: var(--color-gray-600); margin-bottom: 2rem;">
+                    시간 순서대로 하루 일정을 계획하고, 오늘의 흐름을 한눈에 확인하세요.
+                </p>
+                <div class="intro-gantt-demo">
+                    <div class="intro-gantt-header">
+                        <div>작업명</div>
+                        <div style="display: grid; grid-template-columns: repeat(7, 1fr); text-align: center;">
+                            <span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span><span>일</span>
+                        </div>
+                    </div>
+                    <div class="intro-gantt-row">
+                        <div>기획 단계</div>
+                        <div style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px;">
+                            <div class="intro-gantt-bar" style="grid-column: 1 / 4;">기획</div>
+                        </div>
+                    </div>
+                    <div class="intro-gantt-row">
+                        <div>디자인</div>
+                        <div style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px;">
+                            <div class="intro-gantt-bar" style="grid-column: 3 / 6; background: var(--theme-secondary);">UI/UX</div>
+                        </div>
+                    </div>
+                    <div class="intro-gantt-row">
+                        <div>개발</div>
+                        <div style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px;">
+                            <div class="intro-gantt-bar" style="grid-column: 4 / 8; background: var(--color-warning);">구현</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="canvas-view" class="intro-view-content">
+            <div class="intro-view-demo">
+                <h3 style="font-size: 1.75rem; margin-bottom: 1rem;">메모판 뷰</h3>
+                <p style="color: var(--color-gray-600); margin-bottom: 2rem;">
+                    자유롭게 메모를 배치하고 연결하여 오늘의 생각을 정리하세요.
+                </p>
+                <div class="intro-canvas-demo">
+                    <svg style="position: absolute; width: 100%; height: 100%;">
+                        <line class="intro-canvas-connection" x1="150" y1="80" x2="350" y2="120"/>
+                        <line class="intro-canvas-connection" x1="350" y1="160" x2="250" y2="280"/>
+                    </svg>
+                    <div class="intro-canvas-note" style="top: 50px; left: 50px;">
+                        <h4>이번 주 목표</h4>
+                        <p>주요 일정 정리</p>
+                    </div>
+                    <div class="intro-canvas-note" style="top: 100px; left: 300px; background: #e3f2fd;">
+                        <h4>오늘 할 일</h4>
+                        <p>회의 준비<br>보고서 작성</p>
+                    </div>
+                    <div class="intro-canvas-note" style="top: 250px; left: 150px; background: #f3e5f5;">
+                        <h4>중요 일정</h4>
+                        <p>월말 마감<br>프레젠테이션</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- CTA 섹션 -->
+<section class="intro-cta-section">
+    <div class="intro-cta-content">
+        <h2>오늘부터 또하루를 시작하세요</h2>
+        <p>매일의 소중한 순간을 기록하는 첫걸음</p>
+        <a href="/" class="intro-primary-button">또하루 시작하기</a>
+    </div>
+</section>
+
+<!-- 푸터 -->
+<footer class="intro-footer">
+    <p>&copy; 2024 또하루. All rights reserved.</p>
+</footer>
+
+<script>
+    // 뷰 전환 함수
+    function showView(view) {
+        // 버튼 활성화 상태 변경
+        document.querySelectorAll('.intro-view-toggle button').forEach(btn => {
+            btn.classList.remove('active');
+        });
+        event.target.classList.add('active');
+
+        // 뷰 컨텐츠 전환
+        document.querySelectorAll('.intro-view-content').forEach(content => {
+            content.classList.remove('active');
+        });
+        document.getElementById(view + '-view').classList.add('active');
+    }
+
+    // 스크롤 애니메이션
+    const observerOptions = {
+        threshold: 0.1,
+        rootMargin: '0px 0px -100px 0px'
+    };
+
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                entry.target.style.opacity = '1';
+                entry.target.style.transform = 'translateY(0)';
+            }
+        });
+    }, observerOptions);
+
+    // 기능 카드 애니메이션
+    document.querySelectorAll('.intro-feature-card').forEach((card, index) => {
+        card.style.opacity = '0';
+        card.style.transform = 'translateY(20px)';
+        card.style.transition = `all 0.5s ease ${index * 0.1}s`;
+        observer.observe(card);
+    });
+
+    // 부드러운 스크롤
+    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+        anchor.addEventListener('click', function (e) {
+            e.preventDefault();
+            const target = document.querySelector(this.getAttribute('href'));
+            if (target) {
+                target.scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'start'
+                });
+            }
+        });
+    });
+
+    // 헤더 스크롤 효과
+    let lastScroll = 0;
+    window.addEventListener('scroll', () => {
+        const currentScroll = window.pageYOffset;
+        const header = document.querySelector('.intro-header');
+
+        if (currentScroll > 100) {
+            header.style.boxShadow = '0 2px 20px rgba(0, 0, 0, 0.1)';
+        } else {
+            header.style.boxShadow = '0 2px 20px rgba(0, 0, 0, 0.05)';
+        }
+
+        lastScroll = currentScroll;
+    });
+</script>
