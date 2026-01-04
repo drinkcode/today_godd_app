@@ -45,17 +45,26 @@ const combinedContent = tsFiles.map(file => {
 const entryFile = 'ts/_bundle_entry.ts';
 fs.writeFileSync(entryFile, combinedContent);
 
+// 환경 설정 (--dev 또는 --prod 플래그로 결정)
+const isDev = process.argv.includes('--dev');
+const isProd = process.argv.includes('--prod');
+
+// 기본값은 production
+const isProduction = isProd || !isDev;
+
+console.log(`\n🔧 Build mode: ${isProduction ? 'PRODUCTION' : 'DEVELOPMENT'}\n`);
+
 // esbuild 실행
 esbuild.build({
   entryPoints: [entryFile],
   bundle: true,
   outfile: outputFile,
-  sourcemap: true,
+  sourcemap: !isProduction,
   target: 'es2020',
   platform: 'browser',
   format: 'iife',
-  minify: process.argv.includes('--minify'),
-  drop: process.argv.includes('--minify') ? ['console', 'debugger'] : [],
+  minify: isProduction,
+  drop: isProduction ? ['console', 'debugger'] : [],
 }).then(() => {
   // 임시 파일 삭제
   fs.unlinkSync(entryFile);

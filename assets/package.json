@@ -5,8 +5,8 @@
   "main": "tailwind.config.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "build:bundle": "node esbuild.config.js",
-    "build:bundle:min": "node esbuild.config.js --minify"
+    "build:dev": "node esbuild.config.js --dev",
+    "build:prod": "node esbuild.config.js --prod"
   },
   "keywords": [],
   "author": "",
