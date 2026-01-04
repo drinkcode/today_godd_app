@@ -21,7 +21,7 @@
 // ============================================================================
 
 /** API 기본 URL - JSON 저장소 서비스 */
-const API_BASE_URL_TEMPLATE: string = 'https://json.godd.app/api/files/{projectId}';
+const API_BASE_URL_TEMPLATE: string = '/api/files/{projectId}';
 
 /** 현재 작업 목록 - 애플리케이션의 모든 작업/그룹 데이터 */
 let tasks: Task[] = [];
@@ -628,7 +628,7 @@ function getBackupFilename(): string {
 async function createBackup(): Promise<void> {
     try {
         const backupFilename = getBackupFilename();
-        const backupUrl = `https://json.godd.app/api/files/${backupFilename}/items`;
+        const backupUrl = `/api/files/${backupFilename}/items`;
 
         const response = await fetch(backupUrl, {
             method: 'POST',
@@ -712,7 +712,7 @@ window.addEventListener('beforeunload', () => {
     if (shouldCreateBackup()) {
         // 동기적으로 백업 시도 (sendBeacon 사용 - 브라우저 종료 시에도 전송 가능)
         navigator.sendBeacon && navigator.sendBeacon(
-            `https://json.godd.app/api/files/${getBackupFilename()}/items`,
+            `/api/files/${getBackupFilename()}/items`,
             JSON.stringify(tasks)
         );
     }

@@ -33,28 +33,28 @@ async function initRealtimeSync(projectId: string, password?: string): Promise<v
             // 작업 생성 이벤트 수신
             onTaskCreated: async (payload) => {
                 console.log('[SyncManager] 작업 생성 이벤트 수신:', payload);
-                // json.godd.app에서 최신 데이터 가져오기
+                // 서버에서 최신 데이터 가져오기
                 await reloadTasksFromServer();
             },
 
             // 작업 수정 이벤트 수신
             onTaskUpdated: async (payload) => {
                 console.log('[SyncManager] 작업 수정 이벤트 수신:', payload);
-                // json.godd.app에서 최신 데이터 가져오기
+                // 서버에서 최신 데이터 가져오기
                 await reloadTasksFromServer();
             },
 
             // 작업 삭제 이벤트 수신
             onTaskDeleted: async (payload) => {
                 console.log('[SyncManager] 작업 삭제 이벤트 수신:', payload);
-                // json.godd.app에서 최신 데이터 가져오기
+                // 서버에서 최신 데이터 가져오기
                 await reloadTasksFromServer();
             },
 
             // 작업 순서 변경 이벤트 수신
             onTasksReordered: async (payload) => {
                 console.log('[SyncManager] 작업 순서 변경 이벤트 수신:', payload);
-                // json.godd.app에서 최신 데이터 가져오기
+                // 서버에서 최신 데이터 가져오기
                 await reloadTasksFromServer();
             }
         }, password);
@@ -74,7 +74,7 @@ async function initRealtimeSync(projectId: string, password?: string): Promise<v
 }
 
 /**
- * json.godd.app에서 최신 작업 데이터 다시 로드
+ * 서버에서 최신 작업 데이터 다시 로드
  */
 async function reloadTasksFromServer(): Promise<void> {
     try {

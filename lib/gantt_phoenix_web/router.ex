@@ -59,6 +59,11 @@ defmodule GanttPhoenixWeb.Router do
     # Canvas - State
     get "/postgres/:project_id/canvas-state", CanvasController, :get_state
     post "/postgres/:project_id/canvas-state", CanvasController, :upsert_state
+
+    # Task Items
+    get "/files/:project_id/items", TaskItemController, :index
+    post "/files/:project_id/items", TaskItemController, :update_all
+    delete "/files/:project_id/items/:id", TaskItemController, :delete
   end
 
   # Enable LiveDashboard in development

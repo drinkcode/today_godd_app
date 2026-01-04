@@ -12,7 +12,9 @@ defmodule GanttPhoenixWeb.ProjectController do
   end
 
   def create(conn, %{"name" => name} = params) do
+    name = String.trim(name)
     password = Map.get(params, "password")
+    password = if password, do: String.trim(password), else: nil
 
     project_params = %{
       id: UUID.uuid4(),
@@ -55,6 +57,7 @@ defmodule GanttPhoenixWeb.ProjectController do
   end
 
   def auth(conn, %{"id" => id, "password" => password}) do
+    password = String.trim(password)
     case Projects.authenticate_project(id, password) do
       {:ok, project} ->
         # Store project ID in session (최대 10개, 중복 제거)
@@ -125,6 +128,7 @@ defmodule GanttPhoenixWeb.ProjectController do
 
     if id in authorized do
       # Verify password before update
+      password = String.trim(password)
       case Projects.authenticate_project(id, password) do
         {:ok, _project} ->
           attrs = %{
@@ -177,6 +181,8 @@ defmodule GanttPhoenixWeb.ProjectController do
     authorized = get_session(conn, :authorized_projects) || []
 
     if id in authorized do
+      current_password = String.trim(current_password)
+      new_password = String.trim(new_password)
       case Projects.update_project_password(id, current_password, new_password) do
         {:ok, _project} ->
           json(conn, %{success: true, message: "비밀번호가 변경되었습니다."})
@@ -220,6 +226,7 @@ defmodule GanttPhoenixWeb.ProjectController do
 
     if id in authorized do
       # Verify password before deletion
+      password = String.trim(password)
       case Projects.authenticate_project(id, password) do
         {:ok, project} ->
           case Projects.delete_project(project) do

@@ -153,8 +153,8 @@ async function networkFirst(request) {
   try {
     const response = await fetch(request);
 
-    // 성공한 응답을 캐시에 저장
-    if (response && response.status === 200) {
+    // 성공한 응답을 캐시에 저장 (GET 요청만)
+    if (request.method === 'GET' && response && response.status === 200) {
       cache.put(request, response.clone());
     }
 

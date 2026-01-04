@@ -27,7 +27,7 @@ config :esbuild,
   version: "0.25.0",
   default: [
     args:
-      ~w(js/app.bundle.js --outfile=../priv/static/assets/js/app.bundle.js --allow-overwrite),
+      ~w(js/app.bundle.js --outfile=../priv/static/assets/js/app.bundle.js --allow-overwrite --log-override:duplicate-case=silent),
     cd: Path.expand("../assets", __DIR__),
     env: %{"NODE_PATH" => Path.expand("../deps", __DIR__)}
   ]

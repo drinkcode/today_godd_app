@@ -83,6 +83,7 @@ async function initializeApp(): Promise<void> {
 
     // 비밀번호 모달 함수를 전역으로 노출
     (window as any).showPasswordModal = showPasswordModal;
+    (window as any).lockEditing = lockEditing;
 
     // 간트 차트 렌더링
     renderGantt();

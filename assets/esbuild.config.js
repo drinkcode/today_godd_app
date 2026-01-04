@@ -65,6 +65,9 @@ esbuild.build({
   format: 'iife',
   minify: isProduction,
   drop: isProduction ? ['console', 'debugger'] : [],
+  logOverride: {
+    'duplicate-case': 'silent',
+  },
 }).then(() => {
   // 임시 파일 삭제
   fs.unlinkSync(entryFile);

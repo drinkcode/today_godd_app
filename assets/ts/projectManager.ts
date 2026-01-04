@@ -981,6 +981,7 @@ const createProjectManager = () => {
 
                 // 데이터 다시 로드
                 await loadTasksOrder();
+                if ((window as any).lockEditing) (window as any).lockEditing();
                 renderGantt();
             }
         } catch (error: any) {
@@ -1031,6 +1032,7 @@ const createProjectManager = () => {
 
                             // 데이터 다시 로드
                             await loadTasksOrder();
+                            if ((window as any).lockEditing) (window as any).lockEditing();
                             renderGantt();
                         }
                     } catch (authError: any) {
@@ -1257,7 +1259,7 @@ const createProjectManager = () => {
 
             // 확인 버튼
             confirmBtn?.addEventListener('click', () => {
-                const password = passwordInput.value;
+                const password = passwordInput.value.trim();
                 if (passwordModalElement) {
                     passwordModalElement.remove();
                     passwordModalElement = null;
@@ -1268,7 +1270,7 @@ const createProjectManager = () => {
             // 엔터 키로 확인
             passwordInput.addEventListener('keypress', (e) => {
                 if (e.key === 'Enter') {
-                    const password = passwordInput.value;
+                    const password = passwordInput.value.trim();
                     if (passwordModalElement) {
                         passwordModalElement.remove();
                         passwordModalElement = null;
