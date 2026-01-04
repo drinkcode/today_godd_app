@@ -70,7 +70,7 @@ async function initializeApp(): Promise<void> {
     }
 
     // PWA Service Worker 등록
-    registerServiceWorker();
+    // registerServiceWorker();
 
     // 개발용 대량 데이터 버튼 (필요시 주석 해제)
     // addMassiveDummyDataButton();

@@ -47,7 +47,7 @@ RUN npm ci --progress=false --no-audit --loglevel=error
 COPY assets ./
 
 # Build JavaScript bundle with minification
-RUN npm run build:bundle:min
+RUN npm run build:prod
 
 # ================================================================================
 # Final build stage

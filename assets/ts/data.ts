@@ -428,6 +428,14 @@ function validateAndCleanupTasks(tasksArray: Task[]): Task[] {
  */
 async function loadTasksOrder(): Promise<void> {
     try {
+        const projectId = (window as any).postgresApi?.getCurrentProject();
+        // 백업 파일은 API로 로드할 수 없으므로 요청 차단
+        if (projectId && typeof projectId === 'string' && projectId.endsWith('_backup')) {
+            console.warn('Backup file detected. Skipping API load for:', projectId);
+            tasks = [];
+            return;
+        }
+
         const apiUrl = getApiBaseUrl();
         if (!apiUrl) {
             console.warn('No project selected. Cannot load tasks.');
@@ -611,7 +619,19 @@ function getBackupFilename(): string {
     const minute = String(koreanTime.getMinutes()).padStart(2, '0');
     const second = String(koreanTime.getSeconds()).padStart(2, '0');
 
-    const projectId = (window as any).postgresApi?.getCurrentProject() || 'gantt';
+    let projectId = (window as any).postgresApi?.getCurrentProject() || 'gantt';
+    
+    // 이미 백업 파일인 경우 원본 프로젝트 ID 추출 (파일명이 계속 길어지는 것 방지)
+    // 예: project_250101_120000_backup -> project
+    if (typeof projectId === 'string') {
+        // _backup 접미사 제거
+        if (projectId.endsWith('_backup')) {
+            projectId = projectId.replace(/_backup$/, '');
+        }
+        // 날짜/시간 패턴 제거 (_YYMMDD_HHMMSS)
+        projectId = projectId.replace(/_\d{6}_\d{6}$/, '');
+    }
+
     return `${projectId}_${year}${month}${day}_${hour}${minute}${second}_backup`;
 }
 

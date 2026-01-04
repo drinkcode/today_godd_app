@@ -198,4 +198,25 @@ defmodule GanttPhoenix.Projects do
         |> Repo.update()
     end
   end
+
+  @doc """
+  Ensures a backup project record exists.
+  If not, creates one with minimal fields to satisfy foreign key constraints.
+  """
+  def ensure_backup_project_exists(id) do
+    case Repo.get(Project, id) do
+      nil ->
+        %Project{}
+        |> Project.changeset(%{
+          id: id,
+          name: "Backup File",
+          is_public: false,
+          require_password_for_access: false,
+          description: "Auto-generated backup file"
+        })
+        |> Repo.insert()
+      project ->
+        {:ok, project}
+    end
+  end
 end

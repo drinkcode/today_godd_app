@@ -100,6 +100,12 @@ self.addEventListener('fetch', (event) => {
 
   // API 요청은 Network First 전략
   if (url.pathname.startsWith('/api/')) {
+    // 파일 관련 API(백업 등)는 캐싱하지 않고 네트워크 직접 사용 (Network Only)
+    if (url.pathname.startsWith('/api/files/')) {
+      event.respondWith(fetch(request));
+      return;
+    }
+
     event.respondWith(networkFirst(request));
     return;
   }
