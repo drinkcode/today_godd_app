@@ -474,7 +474,7 @@ async function loadTasksOrder(): Promise<void> {
 
         // 새 프로젝트일 경우 404 오류가 정상이므로 alert 표시하지 않음
         if (!(error as Error).message.includes('404')) {
-            alert(`작업 로드 오류: ${(error as Error).message}\n빈 목록 또는 이전에 로드된 데이터(있는 경우)로 대체합니다.`);
+            // alert(`작업 로드 오류: ${(error as Error).message}\n빈 목록 또는 이전에 로드된 데이터(있는 경우)로 대체합니다.`);
         }
         tasks = [];
     }
