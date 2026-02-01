@@ -85,6 +85,11 @@ async function initializeApp(): Promise<void> {
     (window as any).showPasswordModal = showPasswordModal;
     (window as any).lockEditing = lockEditing;
 
+    // 세션 유지 기능 시작
+    if (typeof (window as any).startSessionKeepAlive === 'function') {
+        (window as any).startSessionKeepAlive();
+    }
+
     // 간트 차트 렌더링
     renderGantt();
 }

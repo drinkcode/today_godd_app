@@ -323,15 +323,20 @@ async function saveTaskChanges(): Promise<void> {
         taskToUpdate.end = taskEndDate;
     }
     
-    // 변경사항 저장 및 화면 갱신
-    await saveTasksOrder();
-    renderGantt();
+    try {
+        // 변경사항 저장 및 화면 갱신
+        await saveTasksOrder();
+        renderGantt();
 
-    // 색상 매니저에 색상 저장
-    colorManager.addColor(taskColor);
-    
-    // 성공 알림 표시 (모달은 닫지 않음)
-    showNotification('저장되었습니다!', 'success');
+        // 색상 매니저에 색상 저장
+        colorManager.addColor(taskColor);
+        
+        // 성공 알림 표시 (모달은 닫지 않음)
+        showNotification('저장되었습니다!', 'success');
+    } catch (error) {
+        console.error('Save failed:', error);
+        showNotification('저장 실패: 인터넷 연결이나 접속을 확인해주세요.', 'error');
+    }
 }
 
 /* ==========================================================================

@@ -272,6 +272,7 @@ async function saveTasksOrder(): Promise<void> {
 
     } catch (error) {
         console.error("Error saving tasks to API (in catch block):", error);
+        throw error;
     }
 }
 
@@ -307,8 +308,50 @@ async function updateProjectThumbnail(projectId: string, thumbnailUrl: string): 
     }
 }
 
+/**
+ * 세션 유지를 위한 주기적인 서버 핑 함수
+ * 5분마다 API를 호출하여 세션 만료를 방지합니다.
+ * 또한 브라우저가 온라인 상태로 복귀했을 때 즉시 핑을 보냅니다.
+ */
+function startSessionKeepAlive(): void {
+    const KEEPALIVE_INTERVAL = 5 * 60 * 1000; // 5분
+
+    const pingServer = async () => {
+        const projectId = (window as any).postgresApi?.getCurrentProject();
+        if (!projectId) return;
+
+        try {
+            const apiUrl = getApiBaseUrl();
+            if (apiUrl) {
+                // 세션 갱신을 위해 가벼운 요청을 보냅니다 (GET)
+                // 데이터는 사용하지 않으므로 무시합니다.
+                const response = await fetch(`${apiUrl}/items`, { method: 'HEAD' });
+                if (response.ok) {
+                    console.log('[KeepAlive] 세션 유지 핑 성공');
+                } else {
+                    console.warn('[KeepAlive] 세션 유지 핑 실패 status:', response.status);
+                }
+            }
+        } catch (error) {
+            console.warn('[KeepAlive] 세션 유지 핑 에러:', error);
+        }
+    };
+
+    console.log('[KeepAlive] 세션 유지 기능이 시작되었습니다.');
+
+    // 1. 주기적 실행
+    setInterval(pingServer, KEEPALIVE_INTERVAL);
+
+    // 2. 인터넷 재연결 시 즉시 실행
+    window.addEventListener('online', () => {
+        console.log('[KeepAlive] 인터넷 재연결 감지! 즉시 서버 핑을 보냅니다.');
+        pingServer();
+    });
+}
+
 // 전역 함수로 노출 (eventHandlers.ts에서 사용)
 (window as any).updateProjectThumbnail = updateProjectThumbnail;
+(window as any).startSessionKeepAlive = startSessionKeepAlive;
 
 // ============================================================================
 // 🔍 데이터 검증 및 정리 함수들
