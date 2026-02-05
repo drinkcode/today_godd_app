@@ -83,6 +83,11 @@ RUN mix local.hex --force && \
 # Run assets deployment (Tailwind CSS compilation)
 RUN mix assets.deploy
 
+RUN mix phx.digest
+
+# Force update of priv directory in _build by removing the old one and recompiling
+RUN rm -rf _build/prod/lib/gantt_phoenix/priv && mix compile
+
 # Build the release
 RUN mix release
 

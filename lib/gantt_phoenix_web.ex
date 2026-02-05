@@ -17,7 +17,7 @@ defmodule GanttPhoenixWeb do
   those modules here.
   """
 
-  def static_paths, do: ~w(assets fonts images favicon.ico favicon-16x16.png favicon-32x32.png apple-touch-icon.png robots.txt manifest.json sw.js)
+  def static_paths, do: ~w(assets fonts images robots.txt manifest.json sw.js)
 
   def router do
     quote do

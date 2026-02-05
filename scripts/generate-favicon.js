@@ -4,7 +4,7 @@ const path = require('path');
 
 // 경로 설정
 const svgPath = path.join(__dirname, '..', 'priv', 'static', 'images', 'icons', 'icon-base.svg');
-const outputDir = path.join(__dirname, '..', 'priv', 'static');
+const outputDir = path.join(__dirname, '..', 'priv', 'static', 'images');
 
 // SVG 파일이 존재하는지 확인
 if (!fs.existsSync(svgPath)) {
