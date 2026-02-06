@@ -1544,8 +1544,14 @@ const createProjectManager = () => {
      * 초기화
      */
     const init = (): void => {
-        // /introduce 페이지에서는 프로젝트 매니저 초기화 생략
-        if (window.location.pathname === '/introduce') {
+        // 간트 차트 컨테이너가 없으면 초기화하지 않음 (프로젝트 목록이나 소개 페이지 등)
+        const ganttContainer = document.getElementById('ganttContainer');
+        if (!ganttContainer) {
+            return;
+        }
+
+        // /introduce, /projects 페이지에서는 프로젝트 매니저 초기화 생략
+        if (window.location.pathname === '/introduce' || window.location.pathname === '/projects') {
             return;
         }
 
