@@ -76,6 +76,32 @@ function getClosestDateInRange(date: Date, startDate: Date, endDate: Date): Date
     return new Date(date);
 }
 
+/**
+ * 모든 작업의 시작일과 종료일을 포함하는 전체 날짜 범위를 계산합니다.
+ * @param allTasks - 작업 배열
+ * @returns 시작일과 종료일 객체 (작업이 없으면 null)
+ */
+function getTasksDateRange(allTasks: Task[]): { start: Date; end: Date } | null {
+    let minDate: Date | null = null;
+    let maxDate: Date | null = null;
+
+    allTasks.forEach(task => {
+        if (task.start && task.end) {
+            const s = new Date(task.start);
+            const e = new Date(task.end);
+            if (!isNaN(s.getTime()) && !isNaN(e.getTime())) {
+                if (!minDate || s < minDate) minDate = s;
+                if (!maxDate || e > maxDate) maxDate = e;
+            }
+        }
+    });
+
+    if (minDate && maxDate) {
+        return { start: minDate, end: maxDate };
+    }
+    return null;
+}
+
 // ====================================
 // 작업 계층 구조 관리 함수
 // Task Hierarchy Management Functions

@@ -96,6 +96,22 @@ function renderGantt(): void {
         allTasksReordered = reorderTasksForHierarchy(tasks); 
         const tasksMap: Map<string, Task> = new Map(allTasksReordered.map(task => [task.id, task]));
 
+        // 모바일 환경 체크 (768px 이하)
+        if (window.innerWidth <= 768 && tasks.length > 0) {
+            const range = getTasksDateRange(tasks);
+            if (range) {
+                // 모든 작업이 보이도록 타임라인 범위 확장 (앞뒤로 2일 버퍼)
+                const newStart = new Date(range.start);
+                newStart.setDate(newStart.getDate() - 2);
+                const newEnd = new Date(range.end);
+                newEnd.setDate(newEnd.getDate() + 2);
+                
+                // 전역 날짜 설정 업데이트
+                currentTimelineStartDate = newStart;
+                currentTimelineEndDate = newEnd;
+            }
+        }
+
         // 타임라인 범위 내의 날짜 배열 생성
         datesInRange = [];
         const start: Date = new Date(currentTimelineStartDate);

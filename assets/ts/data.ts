@@ -257,13 +257,14 @@ async function saveTasksOrder(): Promise<void> {
 
 
         // 타임라인 설정 로컬 저장 (프로젝트별로 저장)
-        const projectId = (window as any).postgresApi?.getCurrentProject();
-        if (!projectId) {
-            console.warn('No project selected for timeline settings.');
-            return;
+        // 모바일(768px 이하)에서는 자동 계산된 범위를 저장하지 않음
+        if (window.innerWidth > 768) {
+            const projectId = (window as any).postgresApi?.getCurrentProject();
+            if (projectId) {
+                localStorage.setItem(`ganttTimelineStart_${projectId}`, currentTimelineStartDate.toISOString().split('T')[0]);
+                localStorage.setItem(`ganttTimelineEnd_${projectId}`, currentTimelineEndDate.toISOString().split('T')[0]);
+            }
         }
-        localStorage.setItem(`ganttTimelineStart_${projectId}`, currentTimelineStartDate.toISOString().split('T')[0]);
-        localStorage.setItem(`ganttTimelineEnd_${projectId}`, currentTimelineEndDate.toISOString().split('T')[0]);
 
         // 실시간 동기화: 작업 순서 변경 이벤트 브로드캐스트
         if (typeof broadcastTaskChange === 'function') {
