@@ -249,6 +249,12 @@ async function closeEditTaskModal(): Promise<void> {
         textarea.style.display = 'block';
         preview.style.display = 'none';
     }
+
+    // 추가 설정(Bottom Sheet) 초기화
+    const extraSettings = document.getElementById('taskEditExtraSettings');
+    const extraSettingsBackdrop = document.getElementById('taskEditExtraSettingsBackdrop');
+    if (extraSettings) extraSettings.classList.remove('show');
+    if (extraSettingsBackdrop) extraSettingsBackdrop.classList.remove('show');
 }
 
 /**
@@ -659,11 +665,43 @@ function initModalEventListeners(): void {
     const modalSaveBtn = document.getElementById('modalSaveBtn') as HTMLButtonElement;
     const modalCancelBtn = document.getElementById('modalCancelBtn') as HTMLButtonElement;
     const modalCloseBtn = document.getElementById('modalCloseBtn') as HTMLButtonElement;
+    const moreBtn = document.getElementById('taskEditMoreBtn') as HTMLButtonElement;
+    const extraSettings = document.getElementById('taskEditExtraSettings') as HTMLElement;
+    const extraSettingsBackdrop = document.getElementById('taskEditExtraSettingsBackdrop') as HTMLElement;
 
     if (modalSaveBtn) modalSaveBtn.onclick = saveTaskChanges;
     if (modalCancelBtn) modalCancelBtn.onclick = closeEditTaskModal;
     if (modalCloseBtn) modalCloseBtn.onclick = closeEditTaskModal;
-    // 외부 클릭 핸들러 제거 - 모달은 버튼이나 Escape 키로만 닫힘
+
+    // 추가 설정(more) 버튼 토글 - 모바일에서는 Bottom Sheet로 동작
+    if (moreBtn && extraSettings && extraSettingsBackdrop) {
+        moreBtn.onclick = (e) => {
+            // 모바일 환경(768px 이하)에서만 Bottom Sheet 동작
+            if (window.innerWidth > 768) return;
+
+            console.log('[Modal] More button clicked (Mobile)');
+            e.stopPropagation();
+            const isShowing = extraSettings.classList.toggle('show');
+            extraSettingsBackdrop.classList.toggle('show', isShowing);
+
+            if (isShowing) {
+                // Bottom Sheet가 열릴 때 색상 팔레트 다시 렌더링 (칩들이 보이도록)
+                if (typeof (window as any).colorManager?.renderColorPalette === 'function') {
+                    (window as any).colorManager.renderColorPalette();
+                }
+            }
+        };
+
+        // Backdrop 클릭 시 Bottom Sheet 닫기
+        extraSettingsBackdrop.onclick = (e) => {
+            if (window.innerWidth > 768) return;
+            
+            console.log('[Modal] Backdrop clicked');
+            e.stopPropagation();
+            extraSettings.classList.remove('show');
+            extraSettingsBackdrop.classList.remove('show');
+        };
+    }
 }
 
 /* ==========================================================================
