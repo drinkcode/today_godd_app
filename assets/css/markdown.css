@@ -1,0 +1,387 @@
+/* 마크다운 미리보기 스타일 */
+.markdown-preview {
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+    padding: 16px;
+    background-color: white;
+    min-height: 200px;
+    max-height: 400px;
+    overflow-y: auto;
+    color: #24292f;
+    font-size: 14px;
+    line-height: 1.6;
+    width: 100%;
+    box-sizing: border-box;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;
+}
+
+.markdown-preview h1, .markdown-preview h2, .markdown-preview h3,
+.markdown-preview h4, .markdown-preview h5, .markdown-preview h6 {
+    margin-top: 24px;
+    margin-bottom: 12px;
+    font-weight: 600;
+    line-height: 1.25;
+    color: #1f2328;
+}
+
+.markdown-preview h1 {
+    font-size: 2em;
+    border-bottom: 1px solid #d0d7de;
+    padding-bottom: 0.3em;
+}
+.markdown-preview h2 {
+    font-size: 1.5em;
+    border-bottom: 1px solid #d0d7de;
+    padding-bottom: 0.3em;
+}
+.markdown-preview h3 { font-size: 1.25em; }
+.markdown-preview h4 { font-size: 1em; }
+.markdown-preview h5 { font-size: 0.875em; }
+.markdown-preview h6 { font-size: 0.85em; color: #656d76; }
+
+.markdown-preview p {
+    margin: 0;
+    margin-bottom: 0.5em; /* paragraph 간격을 0.5em으로 최소화 */
+}
+
+.markdown-preview p:last-child {
+    margin-bottom: 0; /* 마지막 paragraph는 아래 margin 제거 */
+}
+
+.markdown-preview p:first-child {
+    margin-top: 0; /* 첫 번째 paragraph는 위 margin 제거 */
+}
+
+/* 빈 paragraph에 최소 높이 부여 (연속 개행 표시용) */
+.markdown-preview p:empty,
+.markdown-preview p:has(> br:only-child) {
+    min-height: 1em;
+    margin-bottom: 0;
+}
+
+.markdown-preview ul, .markdown-preview ol {
+    margin-top: 0;
+    margin-bottom: 16px;
+    padding-left: 2em;
+}
+
+.markdown-preview li + li {
+    margin-top: 0.25em;
+}
+
+/* 인라인 코드 스타일 */
+.markdown-preview code {
+    background-color: #f0f0f0;
+    color: #e06c75;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+    font-size: 0.9em;
+}
+
+/* 코드 블록 스타일 (atom-one-dark 테마와 조화) */
+.markdown-preview pre {
+    background-color: #282c34;
+    border: 1px solid #3e4451;
+    border-radius: 6px;
+    padding: 16px;
+    overflow-x: auto;
+    margin: 16px 0;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+/* 코드 블록 내부의 코드는 배경색을 제거 (pre가 배경색 제공) */
+.markdown-preview pre code {
+    background-color: transparent;
+    color: #abb2bf;
+    padding: 0;
+    border-radius: 0;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.markdown-preview blockquote {
+    border-left: 4px solid #d0d7de;
+    margin: 16px 0;
+    padding: 0 1em;
+    color: #656d76;
+}
+
+/* 링크 스타일 */
+.markdown-preview a {
+    color: #0969da;
+    text-decoration: none;
+}
+
+.markdown-preview a:hover {
+    text-decoration: underline;
+}
+
+/* 수평선 스타일 */
+.markdown-preview hr {
+    height: 0.25em;
+    padding: 0;
+    margin: 24px 0;
+    background-color: #d0d7de;
+    border: 0;
+}
+
+/* 표 스타일 */
+.markdown-preview table {
+    border-spacing: 0;
+    border-collapse: collapse;
+    margin-top: 0;
+    margin-bottom: 16px;
+    width: 100%;
+}
+
+.markdown-preview table th,
+.markdown-preview table td {
+    padding: 6px 13px;
+    border: 1px solid #d0d7de;
+}
+
+.markdown-preview table th {
+    font-weight: 600;
+    background-color: #f6f8fa;
+}
+
+.markdown-preview table tr {
+    background-color: #ffffff;
+    border-top: 1px solid #d0d7de;
+}
+
+.markdown-preview table tr:nth-child(2n) {
+    background-color: #f6f8fa;
+}
+
+/* 체크리스트 스타일 */
+.markdown-preview input[type="checkbox"] {
+    margin-right: 0.5em;
+}
+
+/* 강조(bold, italic) 스타일 */
+.markdown-preview strong {
+    font-weight: 600;
+}
+
+.markdown-preview em {
+    font-style: italic;
+}
+
+/* YouTube 임베드 스타일 */
+.youtube-embed-container {
+    position: relative;
+    width: 100%;
+    padding-bottom: 56.25%; /* 16:9 비율 */
+    margin: 16px 0;
+    overflow: hidden;
+    border-radius: 8px;
+    background: #000;
+}
+
+.youtube-embed-container iframe {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    border: none;
+}
+
+/* 마크다운 에디터 하이라이팅 */
+.markdown-editor-container {
+    position: relative;
+}
+
+.markdown-editor-wrapper {
+    position: relative;
+    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+    height: 200px;
+    min-height: 200px;
+}
+
+.markdown-editor {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 2;
+    background: transparent;
+    color: transparent;
+    caret-color: #333;
+    resize: none;
+    outline: none;
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+    padding: 12px;
+    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+    font-size: 14px;
+    line-height: 1.5;
+    box-sizing: border-box;
+    margin: 0;
+    word-wrap: break-word;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+}
+
+.markdown-highlight {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+    pointer-events: none;
+    background: white;
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+    padding: 12px;
+    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+    font-size: 14px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    overflow: hidden;
+    box-sizing: border-box;
+    margin: 0;
+    overflow-wrap: break-word;
+}
+
+/* 마크다운 문법 하이라이팅 */
+.markdown-highlight .md-header {
+    color: #0066cc;
+    font-weight: bold;
+}
+
+.markdown-highlight .md-bold {
+    color: #cc6600;
+    font-weight: bold;
+}
+
+.markdown-highlight .md-italic {
+    color: #cc6600;
+    font-style: italic;
+}
+
+.markdown-highlight .md-code {
+    background-color: #f0f0f0;
+    color: #d63384;
+    padding: 2px 4px;
+    border-radius: 3px;
+    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+}
+
+.markdown-highlight .md-link {
+    color: #0066cc;
+    text-decoration: underline;
+}
+
+.markdown-highlight .md-list {
+    color: #666;
+}
+
+.markdown-highlight .md-quote {
+    color: #666;
+    border-left: 3px solid #ddd;
+    padding-left: 10px;
+}
+
+.markdown-highlight .md-strikethrough {
+    color: #999;
+    text-decoration: line-through;
+}
+
+/* Responsive images in markdown preview */
+.markdown-preview img {
+    max-width: 100%;
+    height: auto;
+    display: block;
+    margin: 10px 0;
+    border-radius: 4px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+/* Drag and drop styles */
+.textarea-wrapper.drag-over {
+    position: relative;
+}
+
+.textarea-wrapper.drag-over::after {
+    content: '이미지를 여기에 드롭하세요';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(67, 97, 238, 0.1);
+    border: 2px dashed var(--primary-color);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    color: var(--primary-color);
+    pointer-events: none;
+    z-index: 100;
+}
+
+.fullscreen-modal-body.drag-over::after {
+    content: '이미지를 여기에 드롭하세요';
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    right: 20px;
+    bottom: 20px;
+    background: rgba(67, 97, 238, 0.1);
+    border: 2px dashed var(--primary-color);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    color: var(--primary-color);
+    pointer-events: none;
+    z-index: 100;
+}
+
+/* Upload progress */
+.upload-progress {
+    position: absolute;
+    bottom: 20px;
+    right: 20px;
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    padding: 10px 15px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    z-index: 200;
+}
+
+.upload-progress.error {
+    border-color: #dc3545;
+    color: #dc3545;
+}
+
+.upload-progress.success {
+    border-color: #28a745;
+    color: #28a745;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+.upload-spinner {
+    width: 16px;
+    height: 16px;
+    border: 2px solid #f3f3f3;
+    border-top: 2px solid var(--primary-color);
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}

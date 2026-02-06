@@ -2,7 +2,14 @@
 @import "tailwindcss/components";
 @import "tailwindcss/utilities";
 
-/* Import Gantt chart styles */
-@import "./style.css";
+/* Shared */
+@import "./theme.css";
+@import "./base.css";
 
-/* This file is for your main application CSS */
+/* Components */
+@import "./markdown.css";
+
+/* Pages / Layouts */
+@import "./gantt.css";
+@import "./introduce.css";
+@import "./projects.css";

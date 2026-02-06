@@ -39,7 +39,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href={~p"/images/apple-touch-icon.png"} />
 
     <!-- PWA Description -->
-    <meta name="description" content="일상을 기록하는 일정표와 메모판" />
+    <meta name="description" content="오늘도 행복한 시간을 기록하세요. 일상을 기록하는 메모장" />
     <!-- Marked.js for Markdown parsing -->
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <!-- Highlight.js for Code Syntax Highlighting -->
@@ -48,7 +48,7 @@
     <!-- Phoenix.js for WebSocket -->
     <script src="https://cdn.jsdelivr.net/npm/phoenix@1.7.10/priv/static/phoenix.min.js"></script>
   </head>
-  <body>
+  <body class="gantt-layout">
     <%= @inner_content %>
     <!-- Bundled TypeScript Application -->
     <script src={~p"/assets/js/app.bundle.js"}></script>
