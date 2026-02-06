@@ -184,8 +184,8 @@ function openEditTaskModal(taskId: string, readOnly: boolean = false): void {
     if (readOnly) {
         if (imageUploadBtn) imageUploadBtn.style.display = 'none';
         if (fullscreenToggleBtn) fullscreenToggleBtn.style.display = 'none';
-        // 마크다운 미리보기는 허용 (읽기용)
-        if (markdownToggleBtn) markdownToggleBtn.style.display = '';
+        // 잠금 상태일 때는 편집 모드로 변환되지 않게 하고 토글 버튼을 숨김 (사용자 요청)
+        if (markdownToggleBtn) markdownToggleBtn.style.display = 'none';
     } else {
         if (imageUploadBtn) imageUploadBtn.style.display = '';
         if (fullscreenToggleBtn) fullscreenToggleBtn.style.display = '';
@@ -198,9 +198,8 @@ function openEditTaskModal(taskId: string, readOnly: boolean = false): void {
         // 키보드 단축키 툴팁 설정
         markdownToggleBtn.title = '마크다운 미리보기 (Ctrl+E)';
 
-        // 저장된 편집 모드 상태 복원
-        const savedEditMode = localStorage.getItem('noteEditMode');
-        if (savedEditMode === 'preview' && currentMarkdownToggle) {
+        // 기본으로 미리보기 모드 활성화 (사용자 요청: 기본으로 미리보기 모드)
+        if (currentMarkdownToggle) {
             currentMarkdownToggle();
         }
     }
@@ -506,7 +505,13 @@ function initMarkdownToggle(textarea: HTMLTextAreaElement, preview: HTMLElement,
     };
     
     // 버튼 클릭 이벤트 설정
-    toggleBtn.onclick = toggleMarkdown;
+    toggleBtn.onclick = () => {
+        const modal = textarea.closest('#taskEditModal, #fullscreenModal') as HTMLElement;
+        if (modal && modal.getAttribute('data-readonly') === 'true') {
+            return;
+        }
+        toggleMarkdown();
+    };
     
     // 전역 접근을 위해 현재 토글 함수 저장
     currentMarkdownToggle = toggleMarkdown;
@@ -514,6 +519,12 @@ function initMarkdownToggle(textarea: HTMLTextAreaElement, preview: HTMLElement,
     // 키보드 단축키 핸들러 (Ctrl+E)
     const handleKeydown = (e: KeyboardEvent): void => {
         if (e.ctrlKey && e.key.toLowerCase() === 'e') {
+            // 읽기 전용 모드(잠금 상태)인 경우 토글 방지
+            const modal = textarea.closest('#taskEditModal, #fullscreenModal') as HTMLElement;
+            if (modal && modal.getAttribute('data-readonly') === 'true') {
+                return;
+            }
+
             e.preventDefault();
             e.stopPropagation();
             e.stopImmediatePropagation();
