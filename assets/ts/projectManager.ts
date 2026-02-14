@@ -1,7 +1,7 @@
 import { postgresApi } from './postgresApi';
 import { loadTasksOrder } from './data';
 import { renderGantt } from './render';
-import { showPasswordModal as showPasswordModalGlobal, lockEditing } from './auth';
+import { showPasswordModal as showPasswordModalGlobal, lockEditing, tryRestoreUnlockState } from './auth';
 
 /**
  * 프로젝트 관리 UI 컴포넌트
@@ -986,7 +986,8 @@ const createProjectManager = () => {
 
                 // 데이터 다시 로드
                 await loadTasksOrder();
-                lockEditing();
+                lockEditing(false);
+                await tryRestoreUnlockState();
                 renderGantt();
             }
         } catch (error: any) {
@@ -1037,7 +1038,8 @@ const createProjectManager = () => {
 
                             // 데이터 다시 로드
                             await loadTasksOrder();
-                            lockEditing();
+                            lockEditing(false);
+                            await tryRestoreUnlockState();
                             renderGantt();
                         }
                     } catch (authError: any) {

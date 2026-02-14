@@ -9,7 +9,7 @@ defmodule GanttPhoenixWeb.Endpoint do
     key: "_gantt_phoenix_key",
     signing_salt: "FEsiMiaQ",
     same_site: "Lax",
-    max_age: 7200  # 2시간 (초 단위) - 프로젝트 인증 정보 유지 시간
+    max_age: 604_800  # 7일 (초 단위) - 프로젝트 인증 정보 유지 시간
   ]
 
   socket "/live", Phoenix.LiveView.Socket, websocket: [connect_info: [session: @session_options]]

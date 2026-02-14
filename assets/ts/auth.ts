@@ -8,6 +8,7 @@ import { state } from './config';
 import { loadTasksOrder } from './data';
 import { postgresApi } from './postgresApi';
 import { initRealtimeSync } from './syncManager';
+import { lsKeyEditUnlocked } from './constants';
 
 /* ===== 비밀번호 입력 모달 기능 ===== */
 
@@ -141,8 +142,14 @@ export function updateLockButtonUI(): void {
  * 편집 잠금
  * @description 편집 모드를 잠금 상태로 변경
  */
-export function lockEditing(): void {
+export function lockEditing(removeFlag = true): void {
     state.isEditLocked = true;
+    if (removeFlag) {
+        const projectId = postgresApi?.getCurrentProject();
+        if (projectId) {
+            localStorage.removeItem(lsKeyEditUnlocked(projectId));
+        }
+    }
     updateLockButtonUI();
     updateEditButtonStates();
 }
@@ -167,6 +174,7 @@ async function attemptUnlock(): Promise<void> {
         await postgresApi.authenticateProject(projectId, password);
         // 인증 성공
         state.isEditLocked = false;
+        localStorage.setItem(lsKeyEditUnlocked(projectId), 'true');
         updateLockButtonUI();
         updateEditButtonStates();
 
@@ -206,4 +214,30 @@ export function initializeEditLockButton(): void {
     // 초기 버튼 상태 업데이트
     updateLockButtonUI();
     updateEditButtonStates();
+}
+
+/**
+ * 페이지 로드 시 잠금해제 상태 복원 시도
+ * @description localStorage 플래그와 백엔드 세션을 확인하여 이전 잠금해제 상태를 복원합니다
+ */
+export async function tryRestoreUnlockState(): Promise<void> {
+    const projectId = postgresApi?.getCurrentProject();
+    if (!projectId) return;
+
+    const key = lsKeyEditUnlocked(projectId);
+    if (localStorage.getItem(key) !== 'true') return;
+
+    try {
+        // 비밀번호 없이 세션 유효성 확인
+        await postgresApi.authenticateProject(projectId);
+        // 세션 유효 → 자동 잠금해제
+        state.isEditLocked = false;
+        updateLockButtonUI();
+        updateEditButtonStates();
+        console.log('[Auth] 이전 잠금해제 상태 복원됨');
+    } catch {
+        // 세션 만료 → 플래그 제거, 잠금 유지
+        localStorage.removeItem(key);
+        console.log('[Auth] 세션 만료로 잠금해제 복원 실패');
+    }
 }

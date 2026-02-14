@@ -29,6 +29,7 @@ export const LS_KEY_TASK_LIST_WIDTH = 'ganttTaskListWidth';
 export const lsKeyTimelineStart = (pid: string) => `ganttTimelineStart_${pid}`;
 export const lsKeyTimelineEnd = (pid: string) => `ganttTimelineEnd_${pid}`;
 export const lsKeyBaselineData = (pid: string) => `ganttBaselineData_${pid}`;
+export const lsKeyEditUnlocked = (pid: string) => `ganttEditUnlocked_${pid}`;
 
 // ===== API 경로 =====
 export const API_FILES_TEMPLATE = '/api/files/{projectId}';
