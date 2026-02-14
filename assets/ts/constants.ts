@@ -1,0 +1,35 @@
+/**
+ * 애플리케이션 전역 상수 정의
+ *
+ * 매직 넘버와 문자열을 한 곳에 모아 유지보수성을 높입니다.
+ */
+
+// ===== 타이밍 상수 =====
+export const FRAME_THROTTLE_MS = 16;           // 60fps (dragdrop.ts:139)
+export const DOUBLE_TAP_DELAY_MS = 300;        // tasks.ts:338
+export const KEEP_ALIVE_INTERVAL_MS = 5 * 60 * 1000;    // data.ts:322
+export const BACKUP_INTERVAL_MS = 8 * 60 * 60 * 1000;   // data.ts:750
+export const BACKUP_CHECK_INTERVAL_MS = 30 * 60 * 1000;  // data.ts:772
+export const SESSION_CHECK_INTERVAL_MS = 60 * 60 * 1000;  // main.ts:385
+export const MS_PER_DAY = 24 * 60 * 60 * 1000;           // data.ts 5곳
+
+// ===== UI 상수 =====
+export const MOBILE_BREAKPOINT = 768;          // data.ts:262, modal.ts
+export const MAX_FILE_SIZE = 10 * 1024 * 1024; // imageUpload.ts:159 (10MB)
+export const MIN_DRAG_DISTANCE = 5;            // dragdrop.ts:63
+export const HEADER_HEIGHT_BASELINE = 180;     // tasks.ts:446
+
+// ===== 기본 색상 =====
+export const DEFAULT_TASK_COLOR = '#4CAF50';
+export const DEFAULT_GROUP_COLOR = '#2196F3';
+
+// ===== localStorage 키 =====
+export const LS_KEY_DEFAULT_VALUES = 'ganttDefaultValues';
+export const LS_KEY_TASK_LIST_WIDTH = 'ganttTaskListWidth';
+export const lsKeyTimelineStart = (pid: string) => `ganttTimelineStart_${pid}`;
+export const lsKeyTimelineEnd = (pid: string) => `ganttTimelineEnd_${pid}`;
+export const lsKeyBaselineData = (pid: string) => `ganttBaselineData_${pid}`;
+
+// ===== API 경로 =====
+export const API_FILES_TEMPLATE = '/api/files/{projectId}';
+export const API_POSTGRES_BASE = '/api/postgres';

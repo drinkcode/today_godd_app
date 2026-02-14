@@ -1,4 +1,11 @@
-/// <reference path="types.ts" />
+import type { Task } from './types';
+import { state, DAY_WIDTH, ROW_HEIGHT } from './config';
+import { formatDate, dateDiffInDays, addDaysToDate, reorderTasksForHierarchy, isTaskEffectivelyVisible, getBlockToMove, getTaskMovementBoundaries, getActualIndexInTasksArray, moveGroupAndChildren, updateAllGroupDates, collectDescendantIds } from './utils';
+import { saveTasksOrder } from './data';
+import { renderGantt, renderVisibleTasks, taskListScrollable, timelineScrollable, timelineContentWrapper } from './render';
+import { selectTask } from './tasks';
+import { broadcastTaskChange } from './syncManager';
+import { FRAME_THROTTLE_MS, MIN_DRAG_DISTANCE } from './constants';
 
 /* ===================================
  * 유틸리티 함수 섹션
@@ -14,7 +21,7 @@
  * @description 지정된 시간 간격 내에 여러 번 호출되어도 한 번만 실행되도록 제한합니다.
  *              드래그 이벤트처럼 빈번하게 발생하는 이벤트의 성능 최적화에 사용됩니다.
  */
-function throttle<T extends any[]>(func: (...args: T) => void, limit: number): (...args: T) => void {
+export function throttle<T extends any[]>(func: (...args: T) => void, limit: number): (...args: T) => void {
     let inThrottle: boolean;
     return function(this: any, ...args: T) {
         const context = this;
@@ -40,10 +47,10 @@ function throttle<T extends any[]>(func: (...args: T) => void, limit: number): (
  * @description 작업 바를 드래그하여 시작/종료 날짜를 변경하고,
  *              수직 위치도 함께 변경하여 작업 순서를 재배열할 수 있습니다.
  */
-function enableTimeLineDragAndDrop(): void {
+export function enableTimeLineDragAndDrop(): void {
     // 모든 작업 바 요소들을 선택
     const taskBars: NodeListOf<Element> = document.querySelectorAll('.task-bar');
-    
+
     // 드래그 상태 관리 변수들
     let dragClone: HTMLElement | null = null;              // 드래그 중인 작업 바의 복제본
     let originalTaskElement: HTMLElement | null = null;    // 원본 작업 바 요소
@@ -54,7 +61,6 @@ function enableTimeLineDragAndDrop(): void {
     let cloneOffsetY: number = 0;                          // 마우스 위치와 클론 요소 간 Y 오프셋
     let initialMouseDownX: number = 0;                     // 마우스 다운 시작 X 좌표
     let initialMouseDownY: number = 0;                     // 마우스 다운 시작 Y 좌표
-    const MIN_DRAG_DISTANCE: number = 5;                   // 드래그로 인식하는 최소 이동 거리(픽셀)
     let timelineContentRect: DOMRect | null = null;        // 타임라인 컨텐츠 영역의 위치/크기 캐시
 
     // 각 작업 바에 마우스 다운 이벤트 리스너 등록
@@ -71,7 +77,7 @@ function enableTimeLineDragAndDrop(): void {
 
             // 드래그할 작업 정보 저장
             originalTaskId = taskId;
-            originalTaskDataRef = tasks.find(t => t.id === taskId) || null;
+            originalTaskDataRef = state.tasks.find(t => t.id === taskId) || null;
             if (!originalTaskDataRef) return;
 
             // 기본 동작 방지
@@ -79,18 +85,18 @@ function enableTimeLineDragAndDrop(): void {
 
             // Ctrl/Shift가 눌려있지 않고, 선택되지 않은 항목이면 단일 선택
             // Ctrl/Shift는 click 이벤트에서 처리하여 중복 호출 방지
-            if (!selectedTaskIds.has(taskId) &&
+            if (!state.selectedTaskIds.has(taskId) &&
                 !mouseEvent.ctrlKey && !mouseEvent.metaKey && !mouseEvent.shiftKey) {
                 selectTask(taskId, mouseEvent);
             }
 
             // 편집 잠금 상태에서는 드래그 시작하지 않음
-            if (isEditLocked) {
+            if (state.isEditLocked) {
                 return; // 드래그는 막지만 작업 선택은 이미 완료됨
             }
 
             // 클릭한 작업이 선택된 항목이 아니면 드래그하지 않음 (다중 선택 지원)
-            if (!selectedTaskIds.has(taskId)) {
+            if (!state.selectedTaskIds.has(taskId)) {
                 return;
             }
 
@@ -108,21 +114,21 @@ function enableTimeLineDragAndDrop(): void {
 
             // 드래그 클론 요소 생성 및 스타일 설정
             dragClone = originalTaskElement.cloneNode(true) as HTMLElement;
-            dragClone.classList.remove('task-bar'); 
+            dragClone.classList.remove('task-bar');
             dragClone.classList.add('task-bar-clone');
-            
+
             // 원본 요소의 크기와 위치 정보 가져오기
             const originalRect: DOMRect = originalTaskElement.getBoundingClientRect();
             dragClone.style.width = originalRect.width + 'px';
-            
+
             // 마우스 위치와 요소 간의 오프셋 계산
-            cloneOffsetX = mouseEvent.clientX - originalRect.left; 
+            cloneOffsetX = mouseEvent.clientX - originalRect.left;
             cloneOffsetY = mouseEvent.clientY - originalRect.top;
-            
+
             // 클론 요소의 초기 위치 설정
             dragClone.style.left = (mouseEvent.clientX - cloneOffsetX) + 'px';
             dragClone.style.top = (mouseEvent.clientY - cloneOffsetY) + 'px';
-            
+
             // DOM에 클론 추가 및 이벤트 리스너 등록
             document.body.appendChild(dragClone);
             document.addEventListener('mousemove', throttledTimeLineMouseMove);
@@ -130,20 +136,20 @@ function enableTimeLineDragAndDrop(): void {
         });
     });
 
-    // 마우스 이동 이벤트를 60fps로 제한 (16ms = 1000ms/60fps)
-    const throttledTimeLineMouseMove = throttle(onTimeLineMouseMove, 16);
-    
+    // 마우스 이동 이벤트를 60fps로 제한
+    const throttledTimeLineMouseMove = throttle(onTimeLineMouseMove, FRAME_THROTTLE_MS);
+
     /**
      * 타임라인 드래그 중 마우스 이동 처리
      * @param e - 마우스 이벤트
      * @description 드래그 클론 요소의 위치를 마우스 위치에 따라 업데이트합니다.
      */
-    function onTimeLineMouseMove(e: MouseEvent): void { 
+    function onTimeLineMouseMove(e: MouseEvent): void {
         if (!dragClone) return;
-        
+
         // 클론 요소의 위치를 마우스 위치에 맞춰 업데이트
-        dragClone.style.left = (e.clientX - cloneOffsetX) + 'px'; 
-        dragClone.style.top = (e.clientY - cloneOffsetY) + 'px'; 
+        dragClone.style.left = (e.clientX - cloneOffsetX) + 'px';
+        dragClone.style.top = (e.clientY - cloneOffsetY) + 'px';
     }
 
     /**
@@ -155,7 +161,7 @@ function enableTimeLineDragAndDrop(): void {
         // 유효성 검사
         if (!dragClone || !originalTaskDataRef) {
             cleanupTimeLineDrag();
-            return; 
+            return;
         }
 
         // 마우스 이동 거리 계산
@@ -164,60 +170,60 @@ function enableTimeLineDragAndDrop(): void {
         const movedDistance: number = Math.sqrt(Math.pow(mouseUpX - initialMouseDownX, 2) + Math.pow(mouseUpY - initialMouseDownY, 2));
 
         // 드래그 클론 제거 및 이벤트 리스너 해제
-        document.body.removeChild(dragClone); 
+        document.body.removeChild(dragClone);
         dragClone = null;
-        
+
         document.removeEventListener('mousemove', throttledTimeLineMouseMove);
         document.removeEventListener('mouseup', onTimeLineMouseUp);
 
         // 최소 드래그 거리 미달 시 클릭으로 처리
         if (movedDistance < MIN_DRAG_DISTANCE) {
             cleanupTimeLineDrag();
-            return; 
+            return;
         }
-        
+
         // 타임라인 영역 정보 확인
         if (!timelineContentRect) {
             timelineContentRect = timelineContentWrapper.getBoundingClientRect();
         }
-        
+
         // 새로운 날짜 위치 계산
         const cloneLeftRelativeToTimelineContent: number = (mouseUpX - cloneOffsetX) - timelineContentRect.left;
         let newDaysOffset: number = Math.round(cloneLeftRelativeToTimelineContent / DAY_WIDTH);
-        
+
         // 날짜 범위 제한 적용
-        const maxPossibleOffset: number = datesInRange.length > 0 ? datesInRange.length - Math.max(1, taskDurationDays) : 0;
+        const maxPossibleOffset: number = state.datesInRange.length > 0 ? state.datesInRange.length - Math.max(1, taskDurationDays) : 0;
         newDaysOffset = Math.max(0, Math.min(newDaysOffset, maxPossibleOffset));
-        if (datesInRange.length === 0 && newDaysOffset > 0) newDaysOffset = 0;
+        if (state.datesInRange.length === 0 && newDaysOffset > 0) newDaysOffset = 0;
 
         // 새로운 시작/종료 날짜 계산
-        const newStartDate: Date = addDaysToDate(new Date(currentTimelineStartDate), newDaysOffset);
+        const newStartDate: Date = addDaysToDate(new Date(state.timelineStartDate), newDaysOffset);
         const newEndDate: Date = addDaysToDate(new Date(newStartDate), Math.max(1, taskDurationDays) - 1);
-        
+
         // 작업 데이터 업데이트
-        const taskIndex: number = tasks.findIndex(t => t.id === originalTaskId);
+        const taskIndex: number = state.tasks.findIndex(t => t.id === originalTaskId);
         if (taskIndex !== -1) {
-            const task = tasks[taskIndex];
+            const task = state.tasks[taskIndex];
             const oldStartDate = new Date(task.start || '');
             const daysDelta = dateDiffInDays(oldStartDate, newStartDate);
 
             // 다중 선택된 항목들을 모두 이동
-            const selectedIds = Array.from(selectedTaskIds);
+            const selectedIds = Array.from(state.selectedTaskIds);
             const movedTaskIds = new Set<string>(); // 이미 이동된 작업 추적
 
             selectedIds.forEach(taskId => {
                 if (movedTaskIds.has(taskId)) return; // 이미 이동한 작업은 스킵
 
-                const selectedTask = tasks.find(t => t.id === taskId);
+                const selectedTask = state.tasks.find(t => t.id === taskId);
                 if (!selectedTask || !selectedTask.start) return;
 
                 if (selectedTask.isGroup) {
                     // 그룹인 경우: 그룹과 모든 하위 작업을 함께 이동
-                    moveGroupAndChildren(selectedTask.id, daysDelta, tasks);
+                    moveGroupAndChildren(selectedTask.id, daysDelta, state.tasks);
                     // 하위 작업 ID들을 movedTaskIds에 추가
                     const addDescendants = (parentId: string) => {
                         movedTaskIds.add(parentId);
-                        tasks.forEach(t => {
+                        state.tasks.forEach(t => {
                             if (t.parentId === parentId) {
                                 addDescendants(t.id);
                             }
@@ -238,32 +244,32 @@ function enableTimeLineDragAndDrop(): void {
             });
 
             // 모든 그룹 날짜 업데이트
-            updateAllGroupDates(tasks);
-            
+            updateAllGroupDates(state.tasks);
+
             // 수직 위치 변경 확인 (작업 순서 재배열)
             const mouseYRelativeToTaskList: number = mouseUpY - taskListScrollable.getBoundingClientRect().top + taskListScrollable.scrollTop;
             const newTaskIndex: number = Math.floor(mouseYRelativeToTaskList / ROW_HEIGHT);
-            
+
             let positionChanged: boolean = false;
-            
+
             // 유효한 새 위치이고 실제로 위치가 변경된 경우
-            if (newTaskIndex >= 0 && newTaskIndex < visibleTasksCache.length && 
+            if (newTaskIndex >= 0 && newTaskIndex < state.visibleTasksCache.length &&
                 Math.abs(newTaskIndex - parseInt((originalTaskElement as HTMLElement).dataset.taskIndex || '0')) > 0) {
-                
+
                 // 대상 작업 정보 가져오기
-                const targetTask: Task = visibleTasksCache[newTaskIndex];
-                const movedTask: Task = tasks.splice(taskIndex, 1)[0];
-                
+                const targetTask: Task = state.visibleTasksCache[newTaskIndex];
+                const movedTask: Task = state.tasks.splice(taskIndex, 1)[0];
+
                 // 자기 자신을 부모로 설정하지 않도록 검증
                 if (targetTask.parentId === movedTask.id) {
                     console.warn(`Cannot set task "${movedTask.name}" as parent of itself`);
                     // 원래 위치로 되돌리기
-                    tasks.splice(taskIndex, 0, movedTask);
+                    state.tasks.splice(taskIndex, 0, movedTask);
                     cleanupTimeLineDrag();
                     return;
                 }
-                
-                // 순환 참조 방지: 이동하려는 작업이 그룹인 경우, 
+
+                // 순환 참조 방지: 이동하려는 작업이 그룹인 경우,
                 // 대상 위치가 해당 그룹의 하위 작업인지 확인
                 if (movedTask.isGroup) {
                     let currentParentId = targetTask.parentId;
@@ -271,30 +277,30 @@ function enableTimeLineDragAndDrop(): void {
                         if (currentParentId === movedTask.id) {
                             console.warn(`Cannot move group "${movedTask.name}" into its own subtree`);
                             // 원래 위치로 되돌리기
-                            tasks.splice(taskIndex, 0, movedTask);
+                            state.tasks.splice(taskIndex, 0, movedTask);
                             cleanupTimeLineDrag();
                             return;
                         }
-                        const parentTask = tasks.find(t => t.id === currentParentId);
+                        const parentTask = state.tasks.find(t => t.id === currentParentId);
                         currentParentId = parentTask?.parentId || null;
                     }
                 }
-                
+
                 // 이동한 작업의 부모 ID를 대상 작업과 동일하게 설정
                 movedTask.parentId = targetTask.parentId;
-                
+
                 // 대상 위치에 작업 삽입
-                const targetIndex: number = tasks.findIndex(t => t.id === targetTask.id);
-                tasks.splice(targetIndex, 0, movedTask);
-                
+                const targetIndex: number = state.tasks.findIndex(t => t.id === targetTask.id);
+                state.tasks.splice(targetIndex, 0, movedTask);
+
                 // 계층 구조에 맞게 작업 순서 재정렬
-                tasks = reorderTasksForHierarchy(tasks);
+                state.tasks = reorderTasksForHierarchy(state.tasks);
                 positionChanged = true;
             }
-            
+
             // 변경사항 저장
             saveTasksOrder();
-            
+
             // 위치가 변경된 경우 전체 렌더링, 날짜만 변경된 경우 가시 영역만 렌더링
             if (positionChanged) {
                 renderGantt();
@@ -302,11 +308,11 @@ function enableTimeLineDragAndDrop(): void {
                 renderVisibleTasks();
             }
         }
-        
+
         // 정리 작업 수행
         cleanupTimeLineDrag();
     }
-    
+
     /**
      * 타임라인 드래그 관련 리소스 정리
      * @description 드래그 종료 후 또는 취소 시 모든 임시 요소와 이벤트 리스너를 정리합니다.
@@ -314,13 +320,13 @@ function enableTimeLineDragAndDrop(): void {
     function cleanupTimeLineDrag(): void {
         // 드래그 클론 요소 제거
         if (dragClone) document.body.removeChild(dragClone);
-        
+
         // 상태 변수 초기화
         dragClone = null;
-        originalTaskDataRef = null; 
+        originalTaskDataRef = null;
         originalTaskId = null;
         timelineContentRect = null;
-        
+
         // 이벤트 리스너 제거
         document.removeEventListener('mousemove', throttledTimeLineMouseMove);
         document.removeEventListener('mouseup', onTimeLineMouseUp);
@@ -341,10 +347,10 @@ function enableTimeLineDragAndDrop(): void {
  * 작업 목록에서 드래그 앤 드롭 기능을 활성화
  * @description 작업을 드래그하여 순서를 변경하고, 그룹 내외로 이동시킬 수 있습니다.
  */
-function enableTaskListDragAndDrop(): void {
+export function enableTaskListDragAndDrop(): void {
     // 모든 작업 아이템 요소들을 선택
     const taskItems: NodeListOf<Element> = taskListScrollable.querySelectorAll('.task-item');
-    
+
     // 드래그 상태 관리 변수들
     let dragItemClone: HTMLElement | null = null;          // 드래그 중인 아이템의 복제본
     let originalListItemElement: HTMLElement | null = null; // 원본 작업 아이템 요소
@@ -355,16 +361,15 @@ function enableTaskListDragAndDrop(): void {
     let scrollInterval: number | null = null;              // 자동 스크롤 인터벌 ID
     let lastFrameTime: number = 0;                         // 마지막 프레임 시간 (성능 최적화용)
     let isFirstDragMove: boolean = true;                   // 첫 번째 드래그 이동 여부
-    
+
     // 자동 스크롤 설정 상수
     const SCROLL_THRESHOLD: number = 50;   // 자동 스크롤이 시작되는 경계 영역 크기(픽셀)
     const SCROLL_SPEED: number = 10;       // 자동 스크롤 속도
-    const FRAME_THROTTLE: number = 1000 / 60; // 60fps로 제한 (약 16.67ms)
-    
+
     // 드롭 대상 관리 변수들
     let currentDropTarget: HTMLElement | null = null;      // 현재 드롭 대상 요소
     let currentDropPosition: string | null = null;         // 드롭 위치 (top/middle/bottom)
-    
+
     // 성능 최적화를 위한 캐시 변수들
     let taskListScrollableRect: DOMRect | null = null;     // 작업 목록 영역 정보 캐시
     let cachedVisibleTasks: Task[] = [];                   // 가시 영역 작업 캐시
@@ -403,7 +408,7 @@ function enableTaskListDragAndDrop(): void {
 
         // 작업 ID -> 인덱스 매핑 초기화 (최초 1회만)
         if (tasksIdMap.size === 0) {
-            tasks.forEach((task, index) => {
+            state.tasks.forEach((task, index) => {
                 tasksIdMap.set(task.id, index);
             });
         }
@@ -412,7 +417,7 @@ function enableTaskListDragAndDrop(): void {
         const taskIndex: number | undefined = tasksIdMap.get(taskId);
         if (taskIndex === undefined) return;
 
-        originalTaskDataRef = tasks[taskIndex];
+        originalTaskDataRef = state.tasks[taskIndex];
         if (!originalTaskDataRef) return;
 
         // 기본 동작 방지 및 초기화
@@ -421,18 +426,18 @@ function enableTaskListDragAndDrop(): void {
 
         // Ctrl/Shift가 눌려있지 않고, 선택되지 않은 항목이면 단일 선택
         // Ctrl/Shift는 click 이벤트에서 처리하여 중복 호출 방지
-        if (!selectedTaskIds.has(taskId) &&
+        if (!state.selectedTaskIds.has(taskId) &&
             !mouseEvent.ctrlKey && !mouseEvent.metaKey && !mouseEvent.shiftKey) {
             selectTask(taskId, mouseEvent);
         }
 
         // 편집 잠금 상태에서는 드래그 시작하지 않음
-        if (isEditLocked) {
+        if (state.isEditLocked) {
             return; // 드래그는 막지만 작업 선택은 이미 완료됨
         }
 
         // 클릭한 작업이 선택된 항목이 아니면 드래그하지 않음 (다중 선택 지원)
-        if (!selectedTaskIds.has(taskId)) {
+        if (!state.selectedTaskIds.has(taskId)) {
             return;
         }
 
@@ -455,14 +460,14 @@ function enableTaskListDragAndDrop(): void {
     function prepareDragCache(): void {
         // 작업 목록 영역 정보 캐시
         taskListScrollableRect = taskListScrollable.getBoundingClientRect();
-        
+
         // 가시 영역 작업 목록 복사
-        cachedVisibleTasks = [...visibleTasksCache];
-        
+        cachedVisibleTasks = [...state.visibleTasksCache];
+
         // 작업 요소 캐시 초기화
         cachedTaskElements = {};
         renderedTasksMap.clear();
-        
+
         // 모든 작업 아이템 요소의 정보를 캐싱
         const elements: NodeListOf<Element> = taskListScrollable.querySelectorAll('.task-item');
         elements.forEach(el => {
@@ -470,7 +475,7 @@ function enableTaskListDragAndDrop(): void {
             if (taskId) {
                 // 요소 참조 캐싱
                 cachedTaskElements[taskId] = el as HTMLElement;
-                
+
                 // 요소의 위치와 크기 정보 캐싱
                 const rect: DOMRect = el.getBoundingClientRect();
                 renderedTasksMap.set(taskId, {
@@ -481,7 +486,7 @@ function enableTaskListDragAndDrop(): void {
             }
         });
     }
-    
+
     /**
      * 드래그 클론 요소 생성
      * @param e - 마우스 이벤트
@@ -489,25 +494,25 @@ function enableTaskListDragAndDrop(): void {
      */
     function createDragClone(e: MouseEvent): void {
         if (!originalListItemElement) return;
-        
+
         // 원본 요소 복제
         dragItemClone = originalListItemElement.cloneNode(true) as HTMLElement;
         dragItemClone.classList.add('task-item-clone');
-        dragItemClone.style.display = ''; 
-        
+        dragItemClone.style.display = '';
+
         // 원본 요소의 위치와 크기 정보 가져오기
         const originalRect: DOMRect = originalListItemElement.getBoundingClientRect();
         cloneOffsetY = e.clientY - originalRect.top;
-        
+
         // 클론 요소 스타일 설정
         dragItemClone.style.left = originalRect.left + 'px';
         dragItemClone.style.top = (e.clientY - cloneOffsetY) + 'px';
         dragItemClone.style.width = originalRect.width + 'px';
-        
+
         // GPU 가속을 위한 성능 최적화 설정
         dragItemClone.style.transform = 'translateZ(0)';
         dragItemClone.style.willChange = 'transform';
-        
+
         // DOM에 클론 추가
         document.body.appendChild(dragItemClone);
     }
@@ -518,36 +523,36 @@ function enableTaskListDragAndDrop(): void {
      * @description 클론 위치 업데이트, 자동 스크롤, 드롭 대상 표시를 처리합니다.
      */
     function onTaskListItemMove(e: Event): void {
-        const mouseEvent = e as MouseEvent; 
-        
+        const mouseEvent = e as MouseEvent;
+
         // 첫 번째 이동 플래그 해제
         if (isFirstDragMove) {
             isFirstDragMove = false;
         }
-        
+
         // 프레임 레이트 제한 (60fps)
         const now: number = performance.now();
-        if (now - lastFrameTime >= FRAME_THROTTLE) {
+        if (now - lastFrameTime >= FRAME_THROTTLE_MS) {
             lastFrameTime = now;
-            
+
             // 드래그 클론 위치 업데이트
             if (dragItemClone) {
                 const y: number = mouseEvent.clientY - cloneOffsetY;
                 dragItemClone.style.transform = `translate3d(0, ${y - dragItemClone.offsetTop}px, 0)`;
                 dragItemClone.style.top = y + 'px';
             }
-            
+
             // 자동 스크롤 처리
             handleAutoScroll(mouseEvent);
-            
+
             // 드롭 대상 업데이트
             updateDropTargets(mouseEvent);
         }
-        
+
         // 기본 동작 방지
         mouseEvent.preventDefault();
     }
-    
+
     /**
      * 자동 스크롤 처리
      * @param e - 마우스 이벤트
@@ -558,33 +563,33 @@ function enableTaskListDragAndDrop(): void {
         if (!taskListScrollableRect) {
             taskListScrollableRect = taskListScrollable.getBoundingClientRect();
         }
-        
+
         // 마우스의 스크롤 영역 내 상대 위치 계산
         const mouseYRelativeToScrollable: number = e.clientY - taskListScrollableRect.top;
-        
+
         // 기존 스크롤 인터벌 정리
         if (scrollInterval) {
             clearInterval(scrollInterval);
             scrollInterval = null;
         }
-        
+
         // 상단 경계 근처에서 위로 스크롤
         if (mouseYRelativeToScrollable < SCROLL_THRESHOLD) {
             // 경계에 가까울수록 스크롤 속도 증가
             const speed: number = Math.max(1, Math.round(SCROLL_SPEED * (1 - mouseYRelativeToScrollable / SCROLL_THRESHOLD)));
-            
+
             scrollInterval = window.setInterval(() => {
                 const newScrollTop: number = Math.max(0, taskListScrollable.scrollTop - speed);
                 if (newScrollTop !== taskListScrollable.scrollTop) {
                     // 작업 목록과 타임라인 동기화 스크롤
                     taskListScrollable.scrollTop = newScrollTop;
                     timelineScrollable.scrollTop = newScrollTop;
-                    
+
                     // 큰 스크롤 변화 시 캐시 업데이트
                     if (Math.abs(taskListScrollable.scrollTop - newScrollTop) > ROW_HEIGHT * 5) {
                         prepareDragCache();
                     }
-                    
+
                     // 드롭 대상 업데이트
                     updateDropTargets(e);
                 } else {
@@ -592,13 +597,13 @@ function enableTaskListDragAndDrop(): void {
                     scrollInterval = null;
                 }
             }, 16);
-        } 
+        }
         // 하단 경계 근처에서 아래로 스크롤
         else if (mouseYRelativeToScrollable > taskListScrollableRect.height - SCROLL_THRESHOLD) {
             // 경계에 가까울수록 스크롤 속도 증가
             const fromBottom: number = taskListScrollableRect.height - mouseYRelativeToScrollable;
             const speed: number = Math.max(1, Math.round(SCROLL_SPEED * (1 - fromBottom / SCROLL_THRESHOLD)));
-            
+
             scrollInterval = window.setInterval(() => {
                 const maxScrollTop: number = taskListScrollable.scrollHeight - taskListScrollable.clientHeight;
                 const newScrollTop: number = Math.min(maxScrollTop, taskListScrollable.scrollTop + speed);
@@ -606,12 +611,12 @@ function enableTaskListDragAndDrop(): void {
                     // 작업 목록과 타임라인 동기화 스크롤
                     taskListScrollable.scrollTop = newScrollTop;
                     timelineScrollable.scrollTop = newScrollTop;
-                    
+
                     // 큰 스크롤 변화 시 캐시 업데이트
                     if (Math.abs(taskListScrollable.scrollTop - newScrollTop) > ROW_HEIGHT * 5) {
                         prepareDragCache();
                     }
-                    
+
                     // 드롭 대상 업데이트
                     updateDropTargets(e);
                 } else {
@@ -621,7 +626,7 @@ function enableTaskListDragAndDrop(): void {
             }, 16);
         }
     }
-    
+
     /**
      * 드롭 대상 업데이트
      * @param e - 마우스 이벤트
@@ -634,15 +639,15 @@ function enableTaskListDragAndDrop(): void {
             currentDropTarget = null;
             currentDropPosition = null;
         }
-        
+
         // 스크롤 영역 정보 확인
         if (!taskListScrollableRect) {
             taskListScrollableRect = taskListScrollable.getBoundingClientRect();
         }
-        
+
         // 스크롤을 고려한 마우스 Y 위치 계산
         const mouseYWithScroll: number = e.clientY - taskListScrollableRect.top + taskListScrollable.scrollTop;
-        
+
         // 마우스 위치에 있는 작업 찾기
         let targetTask: Task | null = null;
         let targetElement: HTMLElement | null = null;
@@ -651,12 +656,12 @@ function enableTaskListDragAndDrop(): void {
         for (let i = 0; i < cachedVisibleTasks.length; i++) {
             const task: Task = cachedVisibleTasks[i];
             const taskInfo = renderedTasksMap.get(task.id);
-            
+
             if (taskInfo) {
                 // 작업 요소의 화면상 위치 계산
                 const taskTop: number = taskListScrollableRect.top + (i * ROW_HEIGHT) - taskListScrollable.scrollTop;
                 const taskBottom: number = taskTop + ROW_HEIGHT;
-                
+
                 // 마우스가 현재 작업 영역 내에 있는지 확인
                 if (e.clientY >= taskTop && e.clientY <= taskBottom) {
                     targetTask = task;
@@ -666,7 +671,7 @@ function enableTaskListDragAndDrop(): void {
                 }
             }
         }
-        
+
         // 유효한 드롭 대상인 경우 위치 결정 및 표시
         if (targetElement && targetTask && targetElement !== originalListItemElement) {
             if (targetElement.classList.contains('task-group')) {
@@ -686,7 +691,7 @@ function enableTaskListDragAndDrop(): void {
                     currentDropPosition = 'bottom'; // 작업 다음에 삽입
                 }
             }
-            
+
             // 드롭 대상 시각적 표시 추가
             currentDropTarget = targetElement;
             currentDropTarget.classList.add(`drop-target-${currentDropPosition}`);
@@ -700,38 +705,38 @@ function enableTaskListDragAndDrop(): void {
      */
     async function onTaskListItemUp(e: Event): Promise<void> {
         const mouseEvent = e as MouseEvent;
-        
+
         // 자동 스크롤 정지
         if (scrollInterval) {
             clearInterval(scrollInterval);
             scrollInterval = null;
         }
-        
+
         // 유효성 검사
         if (!dragItemClone || !originalTaskDataRef) {
             cleanupTaskListDrag();
             return;
         }
-        
+
         // 드래그 클론 제거 및 이벤트 리스너 해제
         document.body.removeChild(dragItemClone);
         dragItemClone = null;
         document.removeEventListener('mousemove', onTaskListItemMove);
         document.removeEventListener('mouseup', onTaskListItemUp);
-        
+
         // 드롭 대상 정보 수집
         let targetTaskId: string | null = null;
         let targetPosition: string | null = null;
-        
+
         if (currentDropTarget && currentDropPosition) {
             targetTaskId = currentDropTarget.dataset.taskId || null;
             targetPosition = currentDropPosition;
             currentDropTarget.classList.remove(`drop-target-${currentDropPosition}`);
         }
-        
+
         // 유효한 드롭 위치인 경우 작업 이동 처리
         if (targetTaskId && targetPosition) {
-            const selectedIds = Array.from(selectedTaskIds);
+            const selectedIds = Array.from(state.selectedTaskIds);
 
             // 드롭 대상이 선택된 항목 중 하나인 경우 이동하지 않음
             if (selectedIds.includes(targetTaskId)) {
@@ -746,7 +751,7 @@ function enableTaskListDragAndDrop(): void {
                 return;
             }
 
-            const targetTask: Task = tasks[targetIndex];
+            const targetTask: Task = state.tasks[targetIndex];
             if (!targetTask) {
                 cleanupTaskListDrag();
                 return;
@@ -761,10 +766,10 @@ function enableTaskListDragAndDrop(): void {
 
             // 선택된 작업들을 배열에서 제거
             selectedIndices.forEach(idx => {
-                const task = tasks[idx];
+                const task = state.tasks[idx];
                 if (task) {
                     movedTasks.unshift(task); // 정순으로 저장
-                    tasks.splice(idx, 1);
+                    state.tasks.splice(idx, 1);
                 }
             });
 
@@ -774,10 +779,10 @@ function enableTaskListDragAndDrop(): void {
             }
 
             // 대상 작업의 새 인덱스 찾기 (제거 후)
-            let newTargetIndex = tasks.findIndex(t => t.id === targetTaskId);
+            let newTargetIndex = state.tasks.findIndex(t => t.id === targetTaskId);
             if (newTargetIndex === -1) {
                 // 대상을 찾을 수 없으면 원위치 복원
-                tasks.push(...movedTasks);
+                state.tasks.push(...movedTasks);
                 cleanupTaskListDrag();
                 return;
             }
@@ -806,10 +811,10 @@ function enableTaskListDragAndDrop(): void {
             });
 
             // 새 위치에 작업들 삽입
-            tasks.splice(insertIndex, 0, ...movedTasks);
+            state.tasks.splice(insertIndex, 0, ...movedTasks);
 
             // 계층 구조에 맞게 작업 순서 재정렬
-            tasks = reorderTasksForHierarchy(tasks);
+            state.tasks = reorderTasksForHierarchy(state.tasks);
 
             // ID 매핑 캐시 초기화
             tasksIdMap.clear();
@@ -820,11 +825,11 @@ function enableTaskListDragAndDrop(): void {
         } else {
             // 위치 변경이 없는 경우
         }
-        
+
         // 정리 작업 수행
         cleanupTaskListDrag();
     }
-    
+
     /**
      * 작업 목록 드래그 관련 리소스 정리
      * @description 드래그 종료 후 또는 취소 시 모든 임시 요소와 이벤트 리스너를 정리합니다.
@@ -832,7 +837,7 @@ function enableTaskListDragAndDrop(): void {
     function cleanupTaskListDrag(): void {
         // 드래그 클론 요소 제거
         if (dragItemClone) document.body.removeChild(dragItemClone);
-        
+
         // 상태 변수 초기화
         dragItemClone = null;
         originalTaskDataRef = null;
@@ -840,18 +845,18 @@ function enableTaskListDragAndDrop(): void {
         currentDropTarget = null;
         currentDropPosition = null;
         taskListScrollableRect = null;
-        
+
         // 메모리 관리: 캐시가 너무 커지면 초기화
         if (cachedVisibleTasks.length > 1000) {
             cachedVisibleTasks = [];
         }
-        
+
         // 자동 스크롤 인터벌 정리
         if (scrollInterval) {
             clearInterval(scrollInterval);
             scrollInterval = null;
         }
-        
+
         // 이벤트 리스너 제거
         document.removeEventListener('mousemove', onTaskListItemMove);
         document.removeEventListener('mouseup', onTaskListItemUp);

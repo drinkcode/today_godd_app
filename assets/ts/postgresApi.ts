@@ -3,6 +3,8 @@
  * Frontend에서 PostgreSQL과 직접 통신하기 위한 서비스
  */
 
+import { API_POSTGRES_BASE } from './constants';
+
 interface PostgresConfig {
     host: string;
     port: number;
@@ -30,7 +32,7 @@ const createPostgresApiService = () => {
     };
 
     // Node.js 백엔드 서버 URL (PostgreSQL 프록시 역할)
-    const baseUrl = window.location.origin + '/api/postgres';
+    const baseUrl = window.location.origin + API_POSTGRES_BASE;
 
     /* ===== 초기화 ===== */
 
@@ -261,10 +263,4 @@ const createPostgresApiService = () => {
 
 /* ===== 싱글톤 인스턴스 ===== */
 
-const postgresApi = createPostgresApiService();
-
-/* ===== 전역 스코프에 노출 ===== */
-
-if (typeof window !== 'undefined') {
-    (window as any).postgresApi = postgresApi;
-}
+export const postgresApi = createPostgresApiService();

@@ -1,3 +1,8 @@
+import { postgresApi } from './postgresApi';
+import { loadTasksOrder } from './data';
+import { renderGantt } from './render';
+import { showPasswordModal as showPasswordModalGlobal, lockEditing } from './auth';
+
 /**
  * 프로젝트 관리 UI 컴포넌트
  * 프로젝트 생성, 선택, 인증 등의 기능을 제공합니다.
@@ -21,7 +26,7 @@ const createProjectManager = () => {
     let modalElement: HTMLElement | null = null;
     let passwordModalElement: HTMLElement | null = null;
     let currentProjects: Project[] = [];
-    
+
     /* ===== Private 함수들 ===== */
 
     /**
@@ -76,7 +81,7 @@ const createProjectManager = () => {
         const display = document.getElementById('current-project-display');
         const mobileDisplay = document.getElementById('current-project-display-mobile');
 
-        const currentProjectId = (window as any).postgresApi.getCurrentProject();
+        const currentProjectId = postgresApi.getCurrentProject();
         const projectText = currentProjectId
             ? (currentProjects.find(p => p.id === currentProjectId)?.name || '프로젝트 미선택')
             : '프로젝트 미선택';
@@ -89,7 +94,7 @@ const createProjectManager = () => {
             mobileDisplay.textContent = projectText;
         }
     };
-    
+
     /**
      * 프로젝트 선택/생성 모달 표시
      */
@@ -114,7 +119,7 @@ const createProjectManager = () => {
             align-items: center;
             z-index: 10000;
         `;
-        
+
         const modalContent = document.createElement('div');
         modalContent.style.cssText = `
             background: white;
@@ -124,9 +129,9 @@ const createProjectManager = () => {
             max-height: 80vh;
             overflow-y: auto;
         `;
-        
+
         // 현재 프로젝트 ID 확인
-        const currentProjectId = (window as any).postgresApi.getCurrentProject();
+        const currentProjectId = postgresApi.getCurrentProject();
         const hasCurrentProject = !!currentProjectId;
 
         modalContent.innerHTML = `
@@ -373,7 +378,7 @@ const createProjectManager = () => {
             </div>
             ` : ''}
         `;
-        
+
         modalElement.appendChild(modalContent);
         document.body.appendChild(modalElement);
 
@@ -391,7 +396,7 @@ const createProjectManager = () => {
             await loadProjectSettings();
         }
     };
-    
+
     /**
      * 모달 이벤트 리스너 설정
      */
@@ -506,18 +511,18 @@ const createProjectManager = () => {
             });
         }
     };
-    
+
     /**
      * 프로젝트 설정 로드
      */
     const loadProjectSettings = async (): Promise<void> => {
-        const currentProjectId = (window as any).postgresApi.getCurrentProject();
+        const currentProjectId = postgresApi.getCurrentProject();
         if (!currentProjectId) return;
 
         try {
             // 현재 프로젝트 정보 가져오기
             const project = currentProjects.find(p => p.id === currentProjectId);
-            const projectInfo = project || await (window as any).postgresApi.getProjects()
+            const projectInfo = project || await postgresApi.getProjects()
                 .then((projects: Project[]) => projects.find(p => p.id === currentProjectId));
 
             if (projectInfo) {
@@ -700,7 +705,7 @@ const createProjectManager = () => {
      * 프로젝트 정보 업데이트
      */
     const updateProjectInfo = async (): Promise<void> => {
-        const currentProjectId = (window as any).postgresApi.getCurrentProject();
+        const currentProjectId = postgresApi.getCurrentProject();
         if (!currentProjectId) return;
 
         const nameInput = document.getElementById('settings-project-name') as HTMLInputElement;
@@ -725,7 +730,7 @@ const createProjectManager = () => {
         const requirePasswordForAccess = securityLevel === 'password' || securityLevel === 'link-password';
 
         try {
-            await (window as any).postgresApi.updateProject(
+            await postgresApi.updateProject(
                 currentProjectId,
                 nameInput.value.trim(),
                 descInput.value.trim() || undefined,
@@ -740,7 +745,7 @@ const createProjectManager = () => {
             passwordInput.value = '';
 
             // 프로젝트 목록 갱신
-            currentProjects = await (window as any).postgresApi.getProjects();
+            currentProjects = await postgresApi.getProjects();
             updateProjectDisplay();
         } catch (error: any) {
             alert(`정보 업데이트 실패: ${error.message}`);
@@ -751,7 +756,7 @@ const createProjectManager = () => {
      * 비밀번호 변경
      */
     const changePassword = async (): Promise<void> => {
-        const currentProjectId = (window as any).postgresApi.getCurrentProject();
+        const currentProjectId = postgresApi.getCurrentProject();
         if (!currentProjectId) return;
 
         const currentPasswordInput = document.getElementById('current-password') as HTMLInputElement;
@@ -763,7 +768,7 @@ const createProjectManager = () => {
         }
 
         try {
-            await (window as any).postgresApi.updateProjectPassword(
+            await postgresApi.updateProjectPassword(
                 currentProjectId,
                 currentPasswordInput.value,
                 newPasswordInput.value
@@ -783,7 +788,7 @@ const createProjectManager = () => {
      * 프로젝트 삭제
      */
     const deleteProject = async (): Promise<void> => {
-        const currentProjectId = (window as any).postgresApi.getCurrentProject();
+        const currentProjectId = postgresApi.getCurrentProject();
         if (!currentProjectId) return;
 
         // 프로젝트 이름 확인을 위한 첫 번째 확인
@@ -804,7 +809,7 @@ const createProjectManager = () => {
         }
 
         // 비밀번호 입력 요청
-        const password = await (window as any).showPasswordModal(
+        const password = await showPasswordModalGlobal(
             '프로젝트 삭제',
             '프로젝트를 삭제하려면 비밀번호를 입력하세요:'
         );
@@ -814,12 +819,12 @@ const createProjectManager = () => {
         }
 
         try {
-            await (window as any).postgresApi.deleteProject(currentProjectId, password);
+            await postgresApi.deleteProject(currentProjectId, password);
 
             alert('프로젝트가 삭제되었습니다.');
 
             // 현재 프로젝트 ID 제거
-            (window as any).postgresApi.setCurrentProject(null);
+            postgresApi.setCurrentProject(null);
 
             // 모달 닫기
             if (modalElement) {
@@ -843,7 +848,7 @@ const createProjectManager = () => {
 
         try {
             // 공개 프로젝트 목록 가져오기 (최신 10개만)
-            const allProjects = await (window as any).postgresApi.getProjects();
+            const allProjects = await postgresApi.getProjects();
             currentProjects = allProjects.slice(0, 10);
 
             // 최근 사용한 프로젝트 목록 가져오기 (새 형식 우선, 하위 호환성)
@@ -927,14 +932,14 @@ const createProjectManager = () => {
             listContainer.innerHTML = '<p>프로젝트 목록을 불러오는데 실패했습니다.</p>';
         }
     };
-    
+
     /**
      * 프로젝트 선택
      */
     const selectProject = async (projectId: string, skipUrlUpdate: boolean = false): Promise<void> => {
         try {
             // 프로젝트 인증 시도
-            const result = await (window as any).postgresApi.authenticateProject(projectId);
+            const result = await postgresApi.authenticateProject(projectId);
 
             if (result.success) {
                 // 프로젝트 정보를 currentProjects에 추가 (없는 경우)
@@ -981,7 +986,7 @@ const createProjectManager = () => {
 
                 // 데이터 다시 로드
                 await loadTasksOrder();
-                if ((window as any).lockEditing) (window as any).lockEditing();
+                lockEditing();
                 renderGantt();
             }
         } catch (error: any) {
@@ -991,7 +996,7 @@ const createProjectManager = () => {
                 const password = await showPasswordModal(projectId);
                 if (password) {
                     try {
-                        const result = await (window as any).postgresApi.authenticateProject(projectId, password);
+                        const result = await postgresApi.authenticateProject(projectId, password);
                         if (result.success) {
                             // 프로젝트 정보를 currentProjects에 추가 (없는 경우)
                             const projectName = result.project?.name || currentProjects.find(p => p.id === projectId)?.name || '이름 없음';
@@ -1032,7 +1037,7 @@ const createProjectManager = () => {
 
                             // 데이터 다시 로드
                             await loadTasksOrder();
-                            if ((window as any).lockEditing) (window as any).lockEditing();
+                            lockEditing();
                             renderGantt();
                         }
                     } catch (authError: any) {
@@ -1052,7 +1057,7 @@ const createProjectManager = () => {
             }
         }
     };
-    
+
     /**
      * 프로젝트 생성
      */
@@ -1084,7 +1089,7 @@ const createProjectManager = () => {
         const isPremium = !isPublic || requirePasswordForAccess;
 
         try {
-            const result = await (window as any).postgresApi.createProject(
+            const result = await postgresApi.createProject(
                 nameInput.value.trim(),
                 descInput.value.trim() || undefined,
                 passwordInput.value.trim(),
@@ -1128,7 +1133,7 @@ const createProjectManager = () => {
             alert(`프로젝트 생성 실패: ${error.message}`);
         }
     };
-    
+
     /**
      * 비밀번호 입력 모달 표시
      */
@@ -1154,7 +1159,7 @@ const createProjectManager = () => {
                 align-items: center;
                 z-index: 10001;
             `;
-            
+
             const modalContent = document.createElement('div');
             modalContent.style.cssText = `
                 background: white;
@@ -1163,7 +1168,7 @@ const createProjectManager = () => {
                 width: 400px;
                 max-width: 90%;
             `;
-            
+
             // 프로젝트 이름 찾기
             const project = currentProjects.find(p => p.id === projectId);
             const projectName = project?.name || projectId;
@@ -1174,7 +1179,7 @@ const createProjectManager = () => {
                     프로젝트 "<strong>${projectName}</strong>"에 접근하려면 비밀번호가 필요합니다.
                 </p>
                 <div style="position: relative; margin-bottom: 20px;">
-                    <input type="password" id="password-input" placeholder="비밀번호 입력" 
+                    <input type="password" id="password-input" placeholder="비밀번호 입력"
                         style="width: 100%; padding: 10px 40px 10px 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; box-sizing: border-box;"
                         autofocus>
                     <button type="button" id="toggle-password-visibility" style="
@@ -1214,7 +1219,7 @@ const createProjectManager = () => {
                     ">확인</button>
                 </div>
             `;
-            
+
             passwordModalElement.appendChild(modalContent);
             document.body.appendChild(passwordModalElement);
 
@@ -1283,7 +1288,7 @@ const createProjectManager = () => {
             passwordInput.focus();
         });
     };
-    
+
     /**
      * 스타일 추가
      */
@@ -1299,7 +1304,7 @@ const createProjectManager = () => {
                 margin: 20px 0;
                 border-bottom: 2px solid #e0e0e0;
             }
-            
+
             .project-modal .tab-btn {
                 padding: 10px 20px;
                 background: none;
@@ -1309,27 +1314,27 @@ const createProjectManager = () => {
                 color: #666;
                 transition: color 0.3s;
             }
-            
+
             .project-modal .tab-btn.active {
                 color: #4285f4;
                 border-bottom: 3px solid #4285f4;
                 margin-bottom: -2px;
             }
-            
+
             .project-modal .tab-content {
                 padding: 20px 0;
             }
-            
+
             .project-modal .form-group {
                 margin-bottom: 15px;
             }
-            
+
             .project-modal .form-group label {
                 display: block;
                 margin-bottom: 5px;
                 font-weight: bold;
             }
-            
+
             .project-modal .form-group input[type="text"],
             .project-modal .form-group input[type="password"],
             .project-modal .form-group textarea {
@@ -1339,11 +1344,11 @@ const createProjectManager = () => {
                 border-radius: 4px;
                 font-size: 14px;
             }
-            
+
             .project-modal .form-group input[type="checkbox"] {
                 margin-right: 8px;
             }
-            
+
             .project-list .project-item {
                 display: flex;
                 justify-content: space-between;
@@ -1354,30 +1359,30 @@ const createProjectManager = () => {
                 border-radius: 4px;
                 transition: background 0.2s;
             }
-            
+
             .project-list .project-item:hover {
                 background: #f5f5f5;
             }
-            
+
             .project-list .project-info {
                 flex: 1;
             }
-            
+
             .project-list .project-info strong {
                 display: block;
                 margin-bottom: 4px;
             }
-            
+
             .project-list .project-info small {
                 display: block;
                 color: #666;
             }
-            
+
             .project-list h4 {
                 margin: 20px 0 10px 0;
                 color: #333;
             }
-            
+
             .btn {
                 padding: 8px 16px;
                 border: none;
@@ -1386,25 +1391,25 @@ const createProjectManager = () => {
                 font-size: 14px;
                 transition: background 0.2s;
             }
-            
+
             .btn-primary {
                 background: #4285f4;
                 color: white;
             }
-            
+
             .btn-primary:hover {
                 background: #357ae8;
             }
-            
+
             .btn-secondary {
                 background: #f0f0f0;
                 color: #333;
             }
-            
+
             .btn-secondary:hover {
                 background: #e0e0e0;
             }
-            
+
             .btn-sm {
                 padding: 6px 12px;
                 font-size: 12px;
@@ -1595,7 +1600,4 @@ const createProjectManager = () => {
 };
 
 // 전역 인스턴스 생성
-const projectManager = createProjectManager();
-
-// 전역 스코프에 노출
-(window as any).projectManager = projectManager;
+export const projectManager = createProjectManager();

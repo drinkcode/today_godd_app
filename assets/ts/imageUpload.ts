@@ -1,11 +1,11 @@
-/// <reference path="types.ts" />
-
 /**
  * 이미지 업로드 모듈
- * 
+ *
  * 이 파일은 간트 차트 애플리케이션에서 이미지 업로드 기능을 제공합니다.
  * 파일 선택, 클립보드 붙여넣기, 드래그 앤 드롭을 통한 이미지 업로드를 지원합니다.
  */
+
+import { MAX_FILE_SIZE } from './constants';
 
 /**
  * 업로드 응답 인터페이스
@@ -85,7 +85,7 @@ const createImageUploader = () => {
 /* ===== 전역 인스턴스 ===== */
 
 /** 이미지 업로더 인스턴스 */
-const imageUploader = createImageUploader();
+export const imageUploader = createImageUploader();
 
 /* ===== 유틸리티 함수 ===== */
 
@@ -158,8 +158,7 @@ async function handleImageUpload(file: File, textarea: HTMLTextAreaElement, cont
     }
     
     // 파일 크기 제한 검사 (10MB)
-    const maxSize = 10 * 1024 * 1024; // 10MB
-    if (file.size > maxSize) {
+    if (file.size > MAX_FILE_SIZE) {
         showUploadProgress(container, '파일 크기는 10MB 이하여야 합니다.', 'error');
         return;
     }
@@ -203,7 +202,7 @@ async function handleImageUpload(file: File, textarea: HTMLTextAreaElement, cont
  * @param {HTMLElement} container - UI 컨테이너
  * @description 파일 선택, 클립보드 붙여넣기, 드래그 앤 드롭 이벤트 핸들러 설정
  */
-function initImageUpload(textarea: HTMLTextAreaElement, uploadBtn: HTMLButtonElement, fileInput: HTMLInputElement, container: HTMLElement): void {
+export function initImageUpload(textarea: HTMLTextAreaElement, uploadBtn: HTMLButtonElement, fileInput: HTMLInputElement, container: HTMLElement): void {
     // 파일 업로드 버튼 클릭 핸들러
     uploadBtn.addEventListener('click', () => {
         fileInput.click();

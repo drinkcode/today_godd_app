@@ -1,13 +1,12 @@
-/// <reference path="types.ts" />
-/// <reference path="phoenix_socket.ts" />
-/// <reference path="data.ts" />
+import { phoenixSocket } from './phoenix_socket';
+import { loadTasksOrder } from './data';
+import { renderGantt } from './render';
+import { state } from './config';
 
 /**
  * Gantt 작업 간의 데이터 동기화를 관리하는 모듈
  * Phoenix WebSocket을 통한 실시간 동기화 지원
  */
-
-// phoenixSocket은 phoenix_socket.ts에서 전역으로 노출됨
 
 // 실시간 동기화 활성화 플래그
 let realtimeSyncEnabled = false;
@@ -15,13 +14,12 @@ let realtimeSyncEnabled = false;
 /**
  * Phoenix Socket을 통한 실시간 동기화 초기화
  */
-async function initRealtimeSync(projectId: string, password?: string): Promise<void> {
+export async function initRealtimeSync(projectId: string, password?: string): Promise<void> {
     try {
         console.log('[SyncManager] 실시간 동기화 초기화 중...', projectId);
         console.log('[SyncManager] Password provided:', password ? '***' : '(empty)');
 
         // Socket 연결
-        const phoenixSocket = (window as any).phoenixSocket;
         if (!phoenixSocket) {
             throw new Error('PhoenixSocket not initialized');
         }
@@ -80,17 +78,9 @@ async function reloadTasksFromServer(): Promise<void> {
     try {
         console.log('[SyncManager] 서버에서 최신 데이터 로드 중...');
 
-        // loadTasksOrder 함수가 있다면 호출
-        if (typeof loadTasksOrder === 'function') {
-            await loadTasksOrder();
-            console.log('[SyncManager] 데이터 로드 완료, tasks 개수:', (window as any).tasks?.length);
-
-            // 무조건 렌더링
-            if (typeof renderGantt === 'function') {
-                console.log('[SyncManager] Gantt 차트 렌더링 중...');
-                renderGantt();
-            }
-        }
+        await loadTasksOrder();
+        console.log('[SyncManager] 데이터 로드 완료, tasks 개수:', state.tasks?.length);
+        renderGantt();
     } catch (error) {
         console.error('[SyncManager] 서버 데이터 로드 실패:', error);
     }
@@ -99,9 +89,7 @@ async function reloadTasksFromServer(): Promise<void> {
 /**
  * 작업 변경 시 WebSocket으로 브로드캐스트
  */
-function broadcastTaskChange(eventType: 'created' | 'updated' | 'deleted' | 'reordered', data?: any): void {
-    const phoenixSocket = (window as any).phoenixSocket;
-
+export function broadcastTaskChange(eventType: 'created' | 'updated' | 'deleted' | 'reordered', data?: any): void {
     if (!realtimeSyncEnabled || !phoenixSocket || !phoenixSocket.isInChannel()) {
         console.log('[SyncManager] 실시간 동기화 비활성화 또는 채널 미연결 상태');
         return;
@@ -130,7 +118,7 @@ function broadcastTaskChange(eventType: 'created' | 'updated' | 'deleted' | 'reo
 /**
  * 작업이 삭제될 때 처리
  */
-async function handleTaskDeletion(taskId: string): Promise<void> {
+export async function handleTaskDeletion(taskId: string): Promise<void> {
     try {
         console.log('[SyncManager] 작업 삭제 처리:', taskId);
         // 필요한 경우 여기에 작업 삭제 시 추가 로직 작성
@@ -154,7 +142,7 @@ function initCrossTabSync(): void {
             try {
                 const savedData = localStorage.getItem('ganttTasks');
                 if (savedData) {
-                    const tasksArray = (window as any).tasks;
+                    const tasksArray = state.tasks;
                     if (tasksArray) {
                         tasksArray.length = 0;
                         tasksArray.push(...JSON.parse(savedData));
@@ -165,9 +153,7 @@ function initCrossTabSync(): void {
             }
 
             // 현재 뷰 다시 렌더링
-            if (typeof renderGantt === 'function') {
-                renderGantt();
-            }
+            renderGantt();
         }
     });
 }
@@ -178,11 +164,4 @@ if (typeof document !== 'undefined') {
         // 크로스 탭 동기화 초기화
         initCrossTabSync();
     });
-}
-
-// 전역 함수로 노출 (다른 모듈에서 사용 가능)
-if (typeof window !== 'undefined') {
-    (window as any).initRealtimeSync = initRealtimeSync;
-    (window as any).broadcastTaskChange = broadcastTaskChange;
-    (window as any).handleTaskDeletion = handleTaskDeletion;
 }

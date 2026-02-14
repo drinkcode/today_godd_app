@@ -293,9 +293,4 @@ const createPhoenixSocketManager = () => {
 
 // Create singleton instance
 const phoenixSocketInstance = createPhoenixSocketManager();
-const phoenixSocket = phoenixSocketInstance;
-
-// 전역으로 노출 (다른 모듈에서 사용 가능)
-if (typeof window !== 'undefined') {
-    (window as any).phoenixSocket = phoenixSocket;
-}
+export const phoenixSocket = phoenixSocketInstance;

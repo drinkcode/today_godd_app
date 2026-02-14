@@ -1,4 +1,43 @@
-/// <reference path="types.ts" />
+import type { Task, TaskMovementBoundaries, TaskBlock, ElementConfig } from './types';
+import { state, DAY_WIDTH } from './config';
+import { getDefaultValues } from './data';
+import { renderGantt } from './render';
+
+// ====================================
+// 함수 합성 유틸리티
+// Function Composition Utility
+// ====================================
+
+/**
+ * 여러 변환 함수를 순서대로 합성하는 파이프라인을 생성합니다.
+ * @param fns - 순서대로 적용할 변환 함수들
+ * @returns 합성된 변환 함수
+ */
+export function pipe<T>(...fns: Array<(input: T) => T>): (input: T) => T {
+    return (input: T) => fns.reduce((value, fn) => fn(value), input);
+}
+
+// ====================================
+// 선언형 DOM 생성 유틸리티
+// Declarative DOM Creation Utility
+// ====================================
+
+/**
+ * ElementConfig를 기반으로 DOM 요소를 선언적으로 생성합니다.
+ * @param config - 요소 설정 객체
+ * @returns 생성된 HTMLElement
+ */
+export function createElement(config: ElementConfig): HTMLElement {
+    const el = document.createElement(config.tag);
+    if (config.className) el.className = config.className;
+    if (config.style) Object.assign(el.style, config.style);
+    if (config.attrs) Object.entries(config.attrs).forEach(([k, v]) => el.setAttribute(k, v));
+    if (config.dataset) Object.entries(config.dataset).forEach(([k, v]) => { el.dataset[k] = v; });
+    if (config.text) el.textContent = config.text;
+    if (config.html) el.innerHTML = config.html;
+    if (config.children) config.children.map(createElement).forEach(child => el.appendChild(child));
+    return el;
+}
 
 // ====================================
 // 날짜 관련 유틸리티 함수
@@ -11,12 +50,12 @@
  * @param date2 - 종료 날짜 (문자열 또는 Date 객체)
  * @returns 두 날짜 간의 일 수 차이
  */
-function dateDiffInDays(date1: string | Date, date2: string | Date): number { 
-    const d1: Date = new Date(date1); 
-    const d2: Date = new Date(date2); 
-    d1.setHours(0,0,0,0); 
-    d2.setHours(0,0,0,0); 
-    const diffTime: number = d2.getTime() - d1.getTime(); 
+export function dateDiffInDays(date1: string | Date, date2: string | Date): number {
+    const d1: Date = new Date(date1);
+    const d2: Date = new Date(date2);
+    d1.setHours(0,0,0,0);
+    d2.setHours(0,0,0,0);
+    const diffTime: number = d2.getTime() - d1.getTime();
     return Math.round(diffTime / (1000 * 60 * 60 * 24));
 }
 
@@ -26,10 +65,10 @@ function dateDiffInDays(date1: string | Date, date2: string | Date): number {
  * @param days - 더할 일 수
  * @returns 일 수가 더해진 새로운 Date 객체
  */
-function addDaysToDate(date: string | Date, days: number): Date { 
-    const result: Date = new Date(date); 
-    result.setDate(result.getDate() + days); 
-    return result; 
+export function addDaysToDate(date: string | Date, days: number): Date {
+    const result: Date = new Date(date);
+    result.setDate(result.getDate() + days);
+    return result;
 }
 
 /**
@@ -37,18 +76,18 @@ function addDaysToDate(date: string | Date, days: number): Date {
  * @param date - 변환할 Date 객체
  * @returns YYYY-MM-DD 형식의 날짜 문자열
  */
-function formatDate(date: Date): string { 
-    const year: number = date.getFullYear(); 
-    const month: string = String(date.getMonth() + 1).padStart(2, '0'); 
-    const day: string = String(date.getDate()).padStart(2, '0'); 
-    return `${year}-${month}-${day}`; 
+export function formatDate(date: Date): string {
+    const year: number = date.getFullYear();
+    const month: string = String(date.getMonth() + 1).padStart(2, '0');
+    const day: string = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
 }
 
 /**
  * 오늘 날짜를 반환합니다.
  * @returns 오늘 날짜의 Date 객체
  */
-function getTodayDate(): Date {
+export function getTodayDate(): Date {
     return new Date();
 }
 
@@ -59,7 +98,7 @@ function getTodayDate(): Date {
  * @param endDate - 범위 종료 날짜
  * @returns 날짜가 범위 내에 있으면 true, 아니면 false
  */
-function isDateInRange(date: Date, startDate: Date, endDate: Date): boolean {
+export function isDateInRange(date: Date, startDate: Date, endDate: Date): boolean {
     return date >= startDate && date <= endDate;
 }
 
@@ -70,7 +109,7 @@ function isDateInRange(date: Date, startDate: Date, endDate: Date): boolean {
  * @param endDate - 범위 종료 날짜
  * @returns 범위 내로 제한된 날짜
  */
-function getClosestDateInRange(date: Date, startDate: Date, endDate: Date): Date {
+export function getClosestDateInRange(date: Date, startDate: Date, endDate: Date): Date {
     if (date < startDate) return new Date(startDate);
     if (date > endDate) return new Date(endDate);
     return new Date(date);
@@ -81,25 +120,22 @@ function getClosestDateInRange(date: Date, startDate: Date, endDate: Date): Date
  * @param allTasks - 작업 배열
  * @returns 시작일과 종료일 객체 (작업이 없으면 null)
  */
-function getTasksDateRange(allTasks: Task[]): { start: Date; end: Date } | null {
-    let minDate: Date | null = null;
-    let maxDate: Date | null = null;
+export function getTasksDateRange(allTasks: Task[]): { start: Date; end: Date } | null {
+    const tasksWithDates = allTasks.filter(task =>
+        task.start && task.end &&
+        !isNaN(new Date(task.start).getTime()) &&
+        !isNaN(new Date(task.end).getTime())
+    );
 
-    allTasks.forEach(task => {
-        if (task.start && task.end) {
-            const s = new Date(task.start);
-            const e = new Date(task.end);
-            if (!isNaN(s.getTime()) && !isNaN(e.getTime())) {
-                if (!minDate || s < minDate) minDate = s;
-                if (!maxDate || e > maxDate) maxDate = e;
-            }
-        }
+    if (tasksWithDates.length === 0) return null;
+
+    return tasksWithDates.reduce((range, task) => ({
+        start: new Date(task.start!) < range.start ? new Date(task.start!) : range.start,
+        end: new Date(task.end!) > range.end ? new Date(task.end!) : range.end,
+    }), {
+        start: new Date(tasksWithDates[0].start!),
+        end: new Date(tasksWithDates[0].end!),
     });
-
-    if (minDate && maxDate) {
-        return { start: minDate, end: maxDate };
-    }
-    return null;
 }
 
 // ====================================
@@ -114,7 +150,7 @@ function getTasksDateRange(allTasks: Task[]): { start: Date; end: Date } | null 
  * @param allTasksMap - 모든 작업의 Map (ID -> Task)
  * @returns 작업의 계층 깊이 (최대 20으로 제한)
  */
-function getTaskDepth(taskId: string, allTasksMap: Map<string, Task>): number {
+export function getTaskDepth(taskId: string, allTasksMap: Map<string, Task>): number {
     let depth: number = 0;
     let currentId: string | null = taskId;
     while (currentId) {
@@ -122,7 +158,7 @@ function getTaskDepth(taskId: string, allTasksMap: Map<string, Task>): number {
         if (!currentTask || !currentTask.parentId) break;
         depth++;
         currentId = currentTask.parentId;
-        if (depth > 20) break; // 무한 루프 방지를 위한 최대 깊이 제한 
+        if (depth > 20) break; // 무한 루프 방지를 위한 최대 깊이 제한
     }
     return depth;
 }
@@ -134,12 +170,12 @@ function getTaskDepth(taskId: string, allTasksMap: Map<string, Task>): number {
  * @param allTasksMap - 모든 작업의 Map (ID -> Task)
  * @returns 작업이 표시되면 true, 숨겨져 있으면 false
  */
-function isTaskEffectivelyVisible(taskId: string, allTasksMap: Map<string, Task>): boolean {
+export function isTaskEffectivelyVisible(taskId: string, allTasksMap: Map<string, Task>): boolean {
     let currentId: string | null = taskId;
     while (currentId) {
         const task: Task | undefined = allTasksMap.get(currentId);
-        if (!task) return false; // 작업을 찾을 수 없으면 보이지 않는 것으로 간주 
-        if (task.isGroup && task.isCollapsed && task.id !== taskId) { // 상위 그룹이 접혀있으면 
+        if (!task) return false; // 작업을 찾을 수 없으면 보이지 않는 것으로 간주
+        if (task.isGroup && task.isCollapsed && task.id !== taskId) { // 상위 그룹이 접혀있으면
             return false;
         }
         currentId = task.parentId;
@@ -153,16 +189,16 @@ function isTaskEffectivelyVisible(taskId: string, allTasksMap: Map<string, Task>
  * @param taskArray - 정렬할 작업 배열
  * @returns 계층 구조에 맞게 정렬된 작업 배열
  */
-function reorderTasksForHierarchy(taskArray: Task[]): Task[] {
+export function reorderTasksForHierarchy(taskArray: Task[]): Task[] {
     if (!taskArray || taskArray.length <= 1) return taskArray;
-    
+
     // 각 작업에 children 배열을 추가하여 트리 구조 생성
     const taskMap: Map<string, Task & { children: (Task & { children: any[] })[] }> = new Map(
         taskArray.map(task => [task.id, { ...task, children: [] }])
     );
-    
+
     const roots: (Task & { children: any[] })[] = []; // 루트 레벨 작업들
-    
+
     // 부모-자식 관계를 설정하고 루트 노드 찾기
     for (const node of taskMap.values()) {
         if (node.parentId && taskMap.has(node.parentId)) {
@@ -176,39 +212,39 @@ function reorderTasksForHierarchy(taskArray: Task[]): Task[] {
             roots.push(node); // 부모가 없으면 루트
         }
     }
-    
+
     // 원래 순서를 유지하기 위한 맵
     const originalOrderMap: Map<string, number> = new Map(taskArray.map((task, index) => [task.id, index]));
-    
+
     const flatList: Task[] = []; // 최종 정렬된 배열
-    
+
     /**
      * 트리 구조를 평탄화하여 계층 순서대로 배열로 만듭니다.
      * @param nodes - 평탄화할 노드 배열
      */
     function flatten(nodes: (Task & { children: any[] })[]): void {
         if (!nodes || nodes.length === 0) return;
-        
+
         // 같은 레벨의 작업들은 원래 순서 유지
         nodes.sort((a, b) => {
             const orderA: number = originalOrderMap.get(a.id) ?? Infinity;
             const orderB: number = originalOrderMap.get(b.id) ?? Infinity;
             return orderA - orderB;
         });
-        
+
         for (const node of nodes) {
             // 원본 작업 객체를 찾아서 추가 (children 속성 없는 원본)
             const originalTask: Task | undefined = taskArray.find(t => t.id === node.id);
             if (originalTask) {
                 flatList.push(originalTask);
             }
-            
+
             if (node.isGroup && node.children.length > 0) {
                 flatten(node.children);
             }
         }
     }
-    
+
     flatten(roots);
 
     // 누락된 작업이 있으면 추가 (안전장치)
@@ -254,17 +290,17 @@ function reorderTasksForHierarchy(taskArray: Task[]): Task[] {
  * @param allTasks - 모든 작업 배열
  * @returns 이동할 작업 블록 배열
  */
-function getBlockToMove(draggedItem: Task, allTasks: Task[]): Task[] {
+export function getBlockToMove(draggedItem: Task, allTasks: Task[]): Task[] {
     const tasksMap: Map<string, Task> = new Map(allTasks.map(task => [task.id, task]));
     const block: Task[] = []; // 이동할 작업들
     const queue: string[] = [draggedItem.id]; // BFS 탐색 큐
     const visited: Set<string> = new Set(); // 방문한 작업 추적
-    
+
     while (queue.length > 0) {
         const currentId: string | undefined = queue.shift();
         if (!currentId || visited.has(currentId)) continue;
         visited.add(currentId);
-        
+
         const currentTask: Task | undefined = tasksMap.get(currentId);
         if (currentTask) {
             block.push(currentTask);
@@ -288,24 +324,24 @@ function getBlockToMove(draggedItem: Task, allTasks: Task[]): Task[] {
  * @param allTasks - 모든 작업 배열
  * @returns 최소/최대 드롭 인덱스를 포함한 경계 정보
  */
-function getTaskMovementBoundaries(taskToConstrain: Task, allTasks: Task[]): TaskMovementBoundaries {
+export function getTaskMovementBoundaries(taskToConstrain: Task, allTasks: Task[]): TaskMovementBoundaries {
     // 루트 작업이거나 그룹인 경우 제한 없음
     if (!taskToConstrain.parentId || taskToConstrain.isGroup) {
         return { minDropIndex: 0, maxDropIndex: allTasks.length };
     }
-    
+
     const tasksMap: Map<string, TaskBlock> = new Map(allTasks.map((task, index) => [task.id, { task, index }]));
     const parentId: string = taskToConstrain.parentId; // 부모 그룹 ID
-    
+
     const parentEntry: TaskBlock | undefined = tasksMap.get(parentId);
     if (!parentEntry || !parentEntry.task.isGroup) {
         console.warn("Task's parent for boundary check not found or not a group:", taskToConstrain);
         return { minDropIndex: 0, maxDropIndex: allTasks.length };
     }
-    
+
     const minDropIndex: number = parentEntry.index + 1; // 부모 바로 다음 위치
     const parentBlock: Task[] = getBlockToMove(parentEntry.task, allTasks);
-    
+
     let maxDropIndex: number;
     if (parentBlock.length > 0) {
         const lastElementOfParentBlock: Task = parentBlock[parentBlock.length - 1];
@@ -318,7 +354,7 @@ function getTaskMovementBoundaries(taskToConstrain: Task, allTasks: Task[]): Tas
     } else {
         maxDropIndex = minDropIndex;
     }
-    
+
     return { minDropIndex, maxDropIndex };
 }
 
@@ -330,31 +366,31 @@ function getTaskMovementBoundaries(taskToConstrain: Task, allTasks: Task[]): Tas
  * @param tasksMap - 작업 Map
  * @returns 실제 배열 인덱스
  */
-function getActualIndexInTasksArray(visualDropIndex: number, currentTasks: Task[], tasksMap: Map<string, Task>): number {
+export function getActualIndexInTasksArray(visualDropIndex: number, currentTasks: Task[], tasksMap: Map<string, Task>): number {
     let countOfVisibleItemsSoFar: number = 0; // 지금까지 본 보이는 항목 수
     for (let i = 0; i < currentTasks.length; i++) {
         if (isTaskEffectivelyVisible(currentTasks[i].id, tasksMap)) {
             if (countOfVisibleItemsSoFar === visualDropIndex) {
-                return i; // 목표 위치 찾음 
+                return i; // 목표 위치 찾음
             }
             countOfVisibleItemsSoFar++;
         }
     }
-    if (visualDropIndex === countOfVisibleItemsSoFar) { // 마지막 위치에 드롭 
-        if (countOfVisibleItemsSoFar === 0) return 0; 
+    if (visualDropIndex === countOfVisibleItemsSoFar) { // 마지막 위치에 드롭
+        if (countOfVisibleItemsSoFar === 0) return 0;
         let lastVisibleTaskActualIndex: number = -1;
-        for (let i = 0; i < currentTasks.length; i++) { 
+        for (let i = 0; i < currentTasks.length; i++) {
              if (isTaskEffectivelyVisible(currentTasks[i].id, tasksMap)) {
                  lastVisibleTaskActualIndex = i;
              }
         }
         if (lastVisibleTaskActualIndex !== -1) {
-            return lastVisibleTaskActualIndex + 1; 
-        } else { 
-            return 0; 
+            return lastVisibleTaskActualIndex + 1;
+        } else {
+            return 0;
         }
     }
-    return currentTasks.length; // 기본값: 배열 끝 
+    return currentTasks.length; // 기본값: 배열 끝
 }
 
 // ====================================
@@ -368,94 +404,78 @@ function getActualIndexInTasksArray(visualDropIndex: number, currentTasks: Task[
  * @param allTasks - 모든 작업 배열
  * @returns 계산된 시작/종료 날짜
  */
-function calculateGroupDates(groupId: string, allTasks: Task[]): { start: string, end: string } {
-    // 그룹의 직접 하위 작업들 중 날짜가 있는 일반 작업들만 필터링
-    const childTasks = allTasks.filter(task => 
-        task.parentId === groupId && 
-        !task.isGroup && 
-        task.start && 
-        task.end
-    );
-    
-    if (childTasks.length === 0) {
-        // 하위 작업이 없으면 그룹의 기존 날짜 유지 (없으면 undefined 반환)
+export function calculateGroupDates(groupId: string, allTasks: Task[]): { start: string, end: string } {
+    // 직접 하위 작업들의 날짜 수집
+    const childTaskDates = allTasks
+        .filter(task => task.parentId === groupId && !task.isGroup && task.start && task.end)
+        .map(task => ({ start: new Date(task.start!), end: new Date(task.end!) }));
+
+    // 중첩된 하위 그룹의 날짜도 재귀적으로 수집
+    const childGroupDates = allTasks
+        .filter(task => task.parentId === groupId && task.isGroup)
+        .map(childGroup => {
+            const dates = calculateGroupDates(childGroup.id, allTasks);
+            return { start: new Date(dates.start), end: new Date(dates.end) };
+        });
+
+    const allDates = [...childTaskDates, ...childGroupDates];
+
+    // 하위 작업이 없으면 그룹 자체 날짜 또는 기본값 사용
+    if (allDates.length === 0) {
         const group = allTasks.find(task => task.id === groupId);
-        if (group && group.start && group.end) {
-            return {
-                start: group.start,
-                end: group.end
-            };
+        if (group?.start && group?.end) {
+            return { start: group.start, end: group.end };
         }
-
-        // 기존 날짜가 없으면 기본값 사용
         const defaultValues = getDefaultValues();
-        let startDate: Date;
-        if (defaultValues.useCurrentDateAsDefault) {
-            startDate = new Date();
-        } else if (defaultValues.defaultStartDate) {
-            startDate = new Date(defaultValues.defaultStartDate);
-        } else {
-            startDate = new Date();
-        }
-
+        const startDate = defaultValues.useCurrentDateAsDefault
+            ? new Date()
+            : new Date(defaultValues.defaultStartDate || new Date());
         const endDate = addDaysToDate(startDate, (defaultValues.taskDuration || 1) - 1);
-        return {
-            start: formatDate(startDate),
-            end: formatDate(endDate)
-        };
+        return { start: formatDate(startDate), end: formatDate(endDate) };
     }
-    
-    // 가장 이른 시작일과 가장 늦은 종료일 찾기
-    let earliestStart = new Date(childTasks[0].start!);
-    let latestEnd = new Date(childTasks[0].end!);
-    
-    childTasks.forEach(task => {
-        const startDate = new Date(task.start!);
-        const endDate = new Date(task.end!);
-        
-        if (startDate < earliestStart) {
-            earliestStart = startDate;
-        }
-        if (endDate > latestEnd) {
-            latestEnd = endDate;
-        }
-    });
-    
-    // 중첩된 하위 그룹도 확인
-    const childGroups = allTasks.filter(task => task.parentId === groupId && task.isGroup);
-    childGroups.forEach(childGroup => {
-        const childGroupDates = calculateGroupDates(childGroup.id, allTasks);
-        const childStart = new Date(childGroupDates.start);
-        const childEnd = new Date(childGroupDates.end);
-        
-        if (childStart < earliestStart) {
-            earliestStart = childStart;
-        }
-        if (childEnd > latestEnd) {
-            latestEnd = childEnd;
-        }
-    });
-    
-    return {
-        start: formatDate(earliestStart),
-        end: formatDate(latestEnd)
-    };
+
+    // reduce로 최소 시작일, 최대 종료일 계산
+    const { start, end } = allDates.reduce((range, dates) => ({
+        start: dates.start < range.start ? dates.start : range.start,
+        end: dates.end > range.end ? dates.end : range.end,
+    }), allDates[0]);
+
+    return { start: formatDate(start), end: formatDate(end) };
 }
 
 /**
  * 모든 그룹의 날짜를 하위 작업들을 기반으로 업데이트합니다.
- * @param tasks - 작업 배열
+ * @param tasksArray - 작업 배열
  */
-function updateAllGroupDates(tasks: Task[]): void {
-    // 모든 그룹 찾기
-    const groups = tasks.filter(task => task.isGroup);
-    
-    // 각 그룹의 날짜 업데이트
-    groups.forEach(group => {
-        const dates = calculateGroupDates(group.id, tasks);
-        group.start = dates.start;
-        group.end = dates.end;
-    });
+export function updateAllGroupDates(tasksArray: Task[]): void {
+    tasksArray
+        .filter(task => task.isGroup)
+        .forEach(group => {
+            const dates = calculateGroupDates(group.id, tasksArray);
+            group.start = dates.start;
+            group.end = dates.end;
+        });
+}
+
+/**
+ * 지정된 루트 ID에서 시작하여 모든 자손 ID를 수집합니다.
+ * @param rootId - 루트 작업 ID
+ * @param allTasks - 모든 작업 배열
+ * @returns 자손 ID 집합 (루트 포함)
+ */
+export function collectDescendantIds(rootId: string, allTasks: Task[]): Set<string> {
+    const ids = new Set<string>([rootId]);
+    let frontier = [rootId];
+    while (frontier.length > 0) {
+        const nextFrontier: string[] = [];
+        for (const id of frontier) {
+            allTasks
+                .filter(t => t.parentId === id && !ids.has(t.id))
+                .forEach(t => { ids.add(t.id); nextFrontier.push(t.id); });
+        }
+        frontier = nextFrontier;
+    }
+    return ids;
 }
 
 /**
@@ -464,39 +484,14 @@ function updateAllGroupDates(tasks: Task[]): void {
  * @param daysDelta - 이동할 일 수 (양수: 미래, 음수: 과거)
  * @param allTasks - 모든 작업 배열
  */
-function moveGroupAndChildren(groupId: string, daysDelta: number, allTasks: Task[]): void {
-    // 중첩된 모든 하위 작업 가져오기 (BFS 사용)
-    const tasksToMove: Task[] = [];
-    const queue: string[] = [groupId];
-    const visited = new Set<string>();
-    
-    while (queue.length > 0) {
-        const currentId = queue.shift()!;
-        if (visited.has(currentId)) continue;
-        visited.add(currentId);
-        
-        const currentTask = allTasks.find(t => t.id === currentId);
-        if (currentTask) {
-            tasksToMove.push(currentTask);
-            
-            // 모든 자식을 큐에 추가
-            allTasks.forEach(task => {
-                if (task.parentId === currentId) {
-                    queue.push(task.id);
-                }
-            });
-        }
-    }
-    
-    // 모든 작업의 날짜 이동
-    tasksToMove.forEach(task => {
-        if (task.start && task.end) {
-            const newStart = addDaysToDate(task.start, daysDelta);
-            const newEnd = addDaysToDate(task.end, daysDelta);
-            task.start = formatDate(newStart);
-            task.end = formatDate(newEnd);
-        }
-    });
+export function moveGroupAndChildren(groupId: string, daysDelta: number, allTasks: Task[]): void {
+    const idsToMove = collectDescendantIds(groupId, allTasks);
+    allTasks
+        .filter(task => idsToMove.has(task.id) && task.start && task.end)
+        .forEach(task => {
+            task.start = formatDate(addDaysToDate(task.start!, daysDelta));
+            task.end = formatDate(addDaysToDate(task.end!, daysDelta));
+        });
 }
 
 // ====================================
@@ -507,11 +502,11 @@ function moveGroupAndChildren(groupId: string, daysDelta: number, allTasks: Task
 /**
  * 현재 기준선 위치를 로컬 스토리지에 저장합니다.
  */
-function saveBaselinePosition(): void {
-    if (baselinePosition !== null || baselineTaskId !== null) {
+export function saveBaselinePosition(): void {
+    if (state.baselinePosition !== null || state.baselineTaskId !== null) {
         const baselineData = {
-            position: baselinePosition,
-            taskId: baselineTaskId
+            position: state.baselinePosition,
+            taskId: state.baselineTaskId
         };
         localStorage.setItem('ganttBaselineData', JSON.stringify(baselineData));
     } else {
@@ -522,19 +517,19 @@ function saveBaselinePosition(): void {
 /**
  * 로컬 스토리지에서 기준선 위치를 불러옵니다.
  */
-function loadBaselinePosition(): void {
+export function loadBaselinePosition(): void {
     const saved = localStorage.getItem('ganttBaselineData');
     if (saved) {
         try {
             const baselineData = JSON.parse(saved);
-            baselinePosition = baselineData.position;
-            baselineTaskId = baselineData.taskId || null;
+            state.baselinePosition = baselineData.position;
+            state.baselineTaskId = baselineData.taskId || null;
         } catch (e) {
             // 구 버전 데이터 형식 지원
             const oldSaved = localStorage.getItem('ganttBaselinePosition');
             if (oldSaved !== null) {
-                baselinePosition = parseInt(oldSaved, 10);
-                baselineTaskId = null;
+                state.baselinePosition = parseInt(oldSaved, 10);
+                state.baselineTaskId = null;
             }
         }
     }
@@ -544,8 +539,8 @@ function loadBaselinePosition(): void {
  * 기준선 위치를 설정하고 저장합니다.
  * @param position - 설정할 기준선 위치 (null이면 제거)
  */
-function setBaselinePosition(position: number | null): void {
-    baselinePosition = position;
+export function setBaselinePosition(position: number | null): void {
+    state.baselinePosition = position;
     saveBaselinePosition();
     renderGantt();
 }
@@ -554,13 +549,13 @@ function setBaselinePosition(position: number | null): void {
  * 기준선 설정 모드를 토글합니다.
  * UI 요소들의 상태도 함께 업데이트합니다.
  */
-function toggleBaselineMode(): void {
-    isBaselineMode = !isBaselineMode;
+export function toggleBaselineMode(): void {
+    state.isBaselineMode = !state.isBaselineMode;
     const button = document.getElementById('baselineToggleButton') as HTMLButtonElement;
     const timelineGrid = document.getElementById('timelineGrid') as HTMLElement;
-    
+
     if (button) {
-        if (isBaselineMode) {
+        if (state.isBaselineMode) {
             button.classList.add('baseline-mode-active');
             button.textContent = '기준선 설정 중...';
         } else {
@@ -568,9 +563,9 @@ function toggleBaselineMode(): void {
             button.textContent = '기준선 설정';
         }
     }
-    
+
     if (timelineGrid) {
-        if (isBaselineMode) {
+        if (state.isBaselineMode) {
             timelineGrid.classList.add('baseline-mode');
         } else {
             timelineGrid.classList.remove('baseline-mode');
@@ -582,10 +577,10 @@ function toggleBaselineMode(): void {
  * 설정된 기준선을 제거합니다.
  * 사용자 확인 후 제거를 진행합니다.
  */
-function removeBaseline(): void {
-    if (baselinePosition !== null || baselineTaskId !== null) {
+export function removeBaseline(): void {
+    if (state.baselinePosition !== null || state.baselineTaskId !== null) {
         if (confirm('기준선을 제거하시겠습니까?')) {
-            baselineTaskId = null;
+            state.baselineTaskId = null;
             setBaselinePosition(null);
         }
     } else {
@@ -598,29 +593,29 @@ function removeBaseline(): void {
  * @param allTasks - 모든 작업 배열
  * @returns 시각적 위치 (null이면 기준선 제거)
  */
-function calculateBaselineVisualPosition(allTasks: Task[]): number | null {
-    if (!baselineTaskId && (baselinePosition === null || baselinePosition < 0)) {
+export function calculateBaselineVisualPosition(allTasks: Task[]): number | null {
+    if (!state.baselineTaskId && (state.baselinePosition === null || state.baselinePosition < 0)) {
         return null;
     }
-    
+
     // 렌더링과 동일한 방식으로 작업을 계층 구조에 따라 재정렬
     const reorderedTasks = reorderTasksForHierarchy(allTasks);
     const tasksMap = new Map(reorderedTasks.map(task => [task.id, task]));
-    
+
     // 접힌 그룹을 고려하여 현재 보이는 작업들만 가져오기
-    const visibleTasks = reorderedTasks.filter(task => 
+    const visibleTasks = reorderedTasks.filter(task =>
         isTaskEffectivelyVisible(task.id, tasksMap)
     );
-    
-    if (baselineTaskId) {
+
+    if (state.baselineTaskId) {
         // 기준선 작업의 시각적 위치 찾기
-        const baselineTaskIndex = visibleTasks.findIndex(task => task.id === baselineTaskId);
+        const baselineTaskIndex = visibleTasks.findIndex(task => task.id === state.baselineTaskId);
         if (baselineTaskIndex !== -1) {
             return baselineTaskIndex;
         }
-        
+
         // 기준선 작업이 보이지 않으면 (접힘) 가장 가까운 보이는 위치 찾기
-        const baselineTaskInAllTasks = reorderedTasks.find(task => task.id === baselineTaskId);
+        const baselineTaskInAllTasks = reorderedTasks.find(task => task.id === state.baselineTaskId);
         if (baselineTaskInAllTasks) {
             // 이 작업을 포함하는 부모 그룹 찾기
             let parentId = baselineTaskInAllTasks.parentId;
@@ -636,12 +631,12 @@ function calculateBaselineVisualPosition(allTasks: Task[]): number | null {
                 parentId = parentTask?.parentId || null;
             }
         }
-        
+
         // 기준선 작업을 찾을 수 없으면 null 반환 (기준선 제거 필요)
         return null;
     } else {
         // 저장된 위치 사용, 단 보이는 작업 범위 내로 제한
-        const storedPosition = baselinePosition || 0;
+        const storedPosition = state.baselinePosition || 0;
         return Math.min(storedPosition, visibleTasks.length);
     }
 }
@@ -650,16 +645,16 @@ function calculateBaselineVisualPosition(allTasks: Task[]): number | null {
  * 그룹 접기/펼치기 상태 변경 시 기준선 위치를 업데이트합니다.
  * @param allTasks - 모든 작업 배열
  */
-function updateBaselineAfterGroupToggle(allTasks: Task[]): void {
-    if (baselineTaskId || (baselinePosition !== null && baselinePosition >= 0)) {
+export function updateBaselineAfterGroupToggle(allTasks: Task[]): void {
+    if (state.baselineTaskId || (state.baselinePosition !== null && state.baselinePosition >= 0)) {
         const newPosition = calculateBaselineVisualPosition(allTasks);
         if (newPosition !== null) {
             // 저장/렌더링 루프를 트리거하지 않고 기준선 위치 업데이트
-            baselinePosition = newPosition;
+            state.baselinePosition = newPosition;
         } else {
             // 작업에 더 이상 접근할 수 없으면 기준선 제거
-            baselineTaskId = null;
-            baselinePosition = null;
+            state.baselineTaskId = null;
+            state.baselinePosition = null;
         }
     }
 }
@@ -674,7 +669,7 @@ function updateBaselineAfterGroupToggle(allTasks: Task[]): void {
  * @param url YouTube URL
  * @returns 비디오 ID 또는 null
  */
-function parseYouTubeUrl(url: string): string | null {
+export function parseYouTubeUrl(url: string): string | null {
     // YouTube URL 패턴들
     const patterns = [
         // https://www.youtube.com/watch?v=VIDEO_ID
@@ -690,14 +685,14 @@ function parseYouTubeUrl(url: string): string | null {
         // https://youtube.com/shorts/VIDEO_ID (www 없는 경우)
         /(?:https?:\/\/)?youtube\.com\/shorts\/([a-zA-Z0-9_-]{11})/
     ];
-    
+
     for (const pattern of patterns) {
         const match = url.match(pattern);
         if (match && match[1]) {
             return match[1];
         }
     }
-    
+
     return null;
 }
 
@@ -706,29 +701,29 @@ function parseYouTubeUrl(url: string): string | null {
  * @param text 원본 텍스트
  * @returns YouTube 임베드가 포함된 HTML
  */
-function convertYouTubeLinks(text: string): string {
+export function convertYouTubeLinks(text: string): string {
     // YouTube URL 찾기 (줄 단위로 처리)
     const lines = text.split('\n');
     const processedLines = lines.map(line => {
         // 전체 줄이 YouTube URL인 경우만 임베드로 변환
         const trimmedLine = line.trim();
         const videoId = parseYouTubeUrl(trimmedLine);
-        
+
         if (videoId && trimmedLine.match(/^https?:\/\/(www\.)?(youtube\.com|youtu\.be|youtube\.com\/shorts)/)) {
             // 임베드 HTML 생성
             return `<div class="youtube-embed-container">
-                <iframe 
-                    src="https://www.youtube.com/embed/${videoId}" 
-                    frameborder="0" 
+                <iframe
+                    src="https://www.youtube.com/embed/${videoId}"
+                    frameborder="0"
                     allowfullscreen
                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture">
                 </iframe>
             </div>`;
         }
-        
+
         return line;
     });
-    
+
     return processedLines.join('\n');
 }
 
@@ -737,35 +732,6 @@ function convertYouTubeLinks(text: string): string {
 // Data Validation and Cleanup Functions
 // ====================================
 
-/**
- * 자기 자신을 참조하는 작업을 감지하고 수정합니다.
- * @param tasks - 검증할 작업 배열
- * @returns 순환 참조가 제거되고 재정렬된 작업 배열
- */
-function fixSelfReferencingTasks(tasks: Task[]): Task[] {
-    const selfReferencingTasks: Task[] = [];
-    const normalTasks: Task[] = [];
-    let hasCircularReference = false;
-
-    tasks.forEach(task => {
-        // 자기 자신을 parentId로 참조하는 경우
-        if (task.parentId && task.parentId === task.id) {
-            console.warn(`Task "${task.name}" (ID: ${task.id}) has self-reference. Removing parentId.`);
-            task.parentId = null;
-            hasCircularReference = true;
-            selfReferencingTasks.push(task);
-        } else {
-            normalTasks.push(task);
-        }
-    });
-
-    if (hasCircularReference) {
-        console.log('Fixed self-referencing tasks and moved them to the top');
-    }
-
-    // 자기 참조 작업들을 최상단에 배치
-    return [...selfReferencingTasks, ...normalTasks];
-}
 
 // ====================================
 // 스크롤 관련 함수
@@ -778,14 +744,14 @@ function fixSelfReferencingTasks(tasks: Task[]): Task[] {
  * @description 날짜가 타임라인 범위 내에 있으면 해당 날짜를 화면 중앙에 위치시키고,
  *              범위 밖이면 가장 가까운 날짜(시작일 또는 종료일)를 화면 중앙에 위치시킵니다.
  */
-function scrollToDate(targetDate: Date): void {
+export function scrollToDate(targetDate: Date): void {
     const timelineScrollable = document.getElementById('timelineScrollable') as HTMLElement;
 
     if (!timelineScrollable) return;
 
     // 날짜가 현재 타임라인 범위 내에 있는지 확인
-    if (isDateInRange(targetDate, currentTimelineStartDate, currentTimelineEndDate)) {
-        const daysFromStart: number = dateDiffInDays(currentTimelineStartDate, targetDate);
+    if (isDateInRange(targetDate, state.timelineStartDate, state.timelineEndDate)) {
+        const daysFromStart: number = dateDiffInDays(state.timelineStartDate, targetDate);
         const scrollPosition: number = daysFromStart * DAY_WIDTH;
         const timelinePanelWidth: number = (document.getElementById('timelinePanel') as HTMLElement).clientWidth;
         // 화면 중앙에 날짜가 위치하도록 스크롤
@@ -793,8 +759,8 @@ function scrollToDate(targetDate: Date): void {
         timelineScrollable.scrollLeft = centeredScrollPosition;
     } else {
         // 날짜가 범위 밖이면 가장 가까운 날짜로 이동
-        const closestDate: Date = getClosestDateInRange(targetDate, currentTimelineStartDate, currentTimelineEndDate);
-        const daysFromStart: number = dateDiffInDays(currentTimelineStartDate, closestDate);
+        const closestDate: Date = getClosestDateInRange(targetDate, state.timelineStartDate, state.timelineEndDate);
+        const daysFromStart: number = dateDiffInDays(state.timelineStartDate, closestDate);
         const scrollPosition: number = daysFromStart * DAY_WIDTH;
         const timelinePanelWidth: number = (document.getElementById('timelinePanel') as HTMLElement).clientWidth;
         const centeredScrollPosition: number = Math.max(0, scrollPosition - (timelinePanelWidth / 2));

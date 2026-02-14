@@ -1,5 +1,11 @@
-/// <reference path="types.ts" />
-/// <reference path="syncManager.ts" />
+import type { Task, DefaultValues } from './types';
+import { state, DAY_WIDTH, ROW_HEIGHT } from './config';
+import { formatDate, addDaysToDate, getTodayDate, isDateInRange, getClosestDateInRange, reorderTasksForHierarchy, isTaskEffectivelyVisible, setBaselinePosition, toggleBaselineMode, updateBaselineAfterGroupToggle, scrollToDate, getBlockToMove, collectDescendantIds } from './utils';
+import { saveTasksOrder, loadTasksOrder, generateUniqueId, getDefaultValues, getApiBaseUrl } from './data';
+import { renderGantt, renderVisibleTasks, taskListPanel, timelineGrid, timelineScrollable } from './render';
+import { openEditTaskModal } from './modal';
+import { broadcastTaskChange } from './syncManager';
+import { DOUBLE_TAP_DELAY_MS, HEADER_HEIGHT_BASELINE } from './constants';
 
 /* ========================================================================
  * 작업 선택 관련 함수들 (Task Selection Functions)
@@ -14,7 +20,7 @@
  *              - Ctrl+클릭: 해당 항목 토글 (선택/해제)
  *              - Shift+클릭: 범위 선택 (마지막 선택 항목부터 현재 항목까지)
  */
-function selectTask(taskId: string | null, event?: MouseEvent): void {
+export function selectTask(taskId: string | null, event?: MouseEvent): void {
     if (!taskId) {
         clearSelection();
         return;
@@ -23,25 +29,25 @@ function selectTask(taskId: string | null, event?: MouseEvent): void {
     const ctrlKey = event?.ctrlKey || event?.metaKey || false;
     const shiftKey = event?.shiftKey || false;
 
-    if (shiftKey && lastSelectedTaskId) {
+    if (shiftKey && state.lastSelectedTaskId) {
         // Shift + 클릭: 범위 선택
-        selectTaskRange(lastSelectedTaskId, taskId);
+        selectTaskRange(state.lastSelectedTaskId, taskId);
     } else if (ctrlKey) {
         // Ctrl + 클릭: 토글
-        if (selectedTaskIds.has(taskId)) {
-            selectedTaskIds.delete(taskId);
-            if (lastSelectedTaskId === taskId) {
-                lastSelectedTaskId = selectedTaskIds.size > 0 ? Array.from(selectedTaskIds)[0] : null;
+        if (state.selectedTaskIds.has(taskId)) {
+            state.selectedTaskIds.delete(taskId);
+            if (state.lastSelectedTaskId === taskId) {
+                state.lastSelectedTaskId = state.selectedTaskIds.size > 0 ? Array.from(state.selectedTaskIds)[0] : null;
             }
         } else {
-            selectedTaskIds.add(taskId);
-            lastSelectedTaskId = taskId;
+            state.selectedTaskIds.add(taskId);
+            state.lastSelectedTaskId = taskId;
         }
     } else {
         // 일반 클릭: 단일 선택
-        selectedTaskIds.clear();
-        selectedTaskIds.add(taskId);
-        lastSelectedTaskId = taskId;
+        state.selectedTaskIds.clear();
+        state.selectedTaskIds.add(taskId);
+        state.lastSelectedTaskId = taskId;
     }
 
     // UI 업데이트
@@ -53,7 +59,7 @@ function selectTask(taskId: string | null, event?: MouseEvent): void {
  * @param {string} startTaskId - 시작 작업 ID
  * @param {string} endTaskId - 종료 작업 ID
  */
-function selectTaskRange(startTaskId: string, endTaskId: string): void {
+export function selectTaskRange(startTaskId: string, endTaskId: string): void {
     // 현재 표시된 작업들의 순서 가져오기
     const visibleTasks = getVisibleTasksInOrder();
     const startIndex = visibleTasks.findIndex(t => t.id === startTaskId);
@@ -66,21 +72,21 @@ function selectTaskRange(startTaskId: string, endTaskId: string): void {
     const maxIndex = Math.max(startIndex, endIndex);
 
     for (let i = minIndex; i <= maxIndex; i++) {
-        selectedTaskIds.add(visibleTasks[i].id);
+        state.selectedTaskIds.add(visibleTasks[i].id);
     }
 
-    lastSelectedTaskId = endTaskId;
+    state.lastSelectedTaskId = endTaskId;
 }
 
 /**
  * 현재 표시된 작업들을 순서대로 반환합니다
  * @returns {Task[]} 표시된 작업 배열
  */
-function getVisibleTasksInOrder(): Task[] {
+export function getVisibleTasksInOrder(): Task[] {
     const visible: Task[] = [];
 
     function addVisibleTasks(parentId: string | null): void {
-        tasks.forEach(task => {
+        state.tasks.forEach(task => {
             if (task.parentId === parentId) {
                 visible.push(task);
                 // 그룹이 펼쳐져 있으면 하위 항목도 추가
@@ -98,9 +104,9 @@ function getVisibleTasksInOrder(): Task[] {
 /**
  * 모든 선택을 해제합니다
  */
-function clearSelection(): void {
-    selectedTaskIds.clear();
-    lastSelectedTaskId = null;
+export function clearSelection(): void {
+    state.selectedTaskIds.clear();
+    state.lastSelectedTaskId = null;
     updateSelectionUI();
 }
 
@@ -109,29 +115,29 @@ function clearSelection(): void {
  * @param {string} taskId - 확인할 작업 ID
  * @returns {boolean} 선택 여부
  */
-function isTaskSelected(taskId: string): boolean {
-    return selectedTaskIds.has(taskId);
+export function isTaskSelected(taskId: string): boolean {
+    return state.selectedTaskIds.has(taskId);
 }
 
 /**
  * 선택된 작업 ID 배열을 반환합니다
  * @returns {string[]} 선택된 작업 ID 배열
  */
-function getSelectedTaskIds(): string[] {
-    return Array.from(selectedTaskIds);
+export function getSelectedTaskIds(): string[] {
+    return Array.from(state.selectedTaskIds);
 }
 
 /**
  * UI에 선택 상태를 반영합니다
  */
-function updateSelectionUI(): void {
+export function updateSelectionUI(): void {
     // 모든 선택 상태 제거
     document.querySelectorAll('.task-item.selected, .task-bar.selected').forEach(el => {
         el.classList.remove('selected');
     });
 
     // 선택된 항목에 스타일 적용
-    selectedTaskIds.forEach(taskId => {
+    state.selectedTaskIds.forEach(taskId => {
         const taskItem = document.querySelector(`.task-item[data-task-id="${taskId}"]`);
         const taskBar = document.querySelector(`.task-bar[data-task-id="${taskId}"]`);
 
@@ -145,50 +151,25 @@ function updateSelectionUI(): void {
  * ======================================================================== */
 
 /**
- * 모든 그룹을 접습니다.
- * @description 확장된 모든 그룹을 찾아 접고, 변경사항이 있으면 
- *              베이스라인을 업데이트하고 간트 차트를 다시 렌더링합니다.
+ * 모든 그룹의 접힘/펼침 상태를 일괄 변경합니다.
+ * @param collapsed - true: 접기, false: 펼치기
  */
-function collapseAllGroups(): void {
-    let hasChanges = false;
-    
-    // 모든 작업을 순회하며 확장된 그룹을 접기
-    tasks.forEach(task => {
-        if (task.isGroup && !task.isCollapsed) {
-            task.isCollapsed = true;
-            hasChanges = true;
-        }
+export function setAllGroupsCollapsed(collapsed: boolean): void {
+    const hasChanges = state.tasks.some(task => task.isGroup && task.isCollapsed !== collapsed);
+    if (!hasChanges) return;
+
+    state.tasks.forEach(task => {
+        if (task.isGroup) task.isCollapsed = collapsed;
     });
-    
-    // 변경사항이 있을 때만 UI 업데이트
-    if (hasChanges) {
-        updateBaselineAfterGroupToggle(tasks);
-        renderGantt();
-    }
+    updateBaselineAfterGroupToggle(state.tasks);
+    renderGantt();
 }
 
-/**
- * 모든 그룹을 펼칩니다.
- * @description 접힌 모든 그룹을 찾아 펼치고, 변경사항이 있으면 
- *              베이스라인을 업데이트하고 간트 차트를 다시 렌더링합니다.
- */
-function expandAllGroups(): void {
-    let hasChanges = false;
-    
-    // 모든 작업을 순회하며 접힌 그룹을 펼치기
-    tasks.forEach(task => {
-        if (task.isGroup && task.isCollapsed) {
-            task.isCollapsed = false;
-            hasChanges = true;
-        }
-    });
-    
-    // 변경사항이 있을 때만 UI 업데이트
-    if (hasChanges) {
-        updateBaselineAfterGroupToggle(tasks);
-        renderGantt();
-    }
-}
+/** 모든 그룹을 접습니다. */
+export const collapseAllGroups = (): void => setAllGroupsCollapsed(true);
+
+/** 모든 그룹을 펼칩니다. */
+export const expandAllGroups = (): void => setAllGroupsCollapsed(false);
 
 /* ========================================================================
  * 작업 삭제 관련 함수들 (Task Deletion Functions)
@@ -200,20 +181,20 @@ function expandAllGroups(): void {
  * @description 선택된 작업이 그룹인 경우 하위 항목도 함께 삭제되며,
  *              삭제 전 사용자에게 확인을 요청합니다.
  */
-async function deleteSelectedTasks(): Promise<void> {
+export async function deleteSelectedTasks(): Promise<void> {
     // 편집 잠금 상태 확인
-    if (isEditLocked) {
+    if (state.isEditLocked) {
         alert('🔒 편집하려면 잠금을 해제하세요');
         return;
     }
 
     // 선택된 작업이 없으면 종료
-    if (selectedTaskIds.size === 0) return;
+    if (state.selectedTaskIds.size === 0) return;
 
-    const selectedIds = Array.from(selectedTaskIds);
+    const selectedIds = Array.from(state.selectedTaskIds);
 
     // 삭제할 작업들 찾기
-    const tasksToDelete: Task[] = tasks.filter(t => selectedIds.includes(t.id));
+    const tasksToDelete: Task[] = state.tasks.filter(t => selectedIds.includes(t.id));
     if (tasksToDelete.length === 0) return;
 
     // 총 삭제될 항목 수 계산 (그룹의 하위 항목 포함)
@@ -298,17 +279,12 @@ async function deleteSelectedTasks(): Promise<void> {
  * @param {string} parentId - 부모 그룹 ID
  * @returns {number} 하위 항목 총 개수
  */
-function countAllDescendants(parentId: string): number {
-    let count = 0;
-    tasks.forEach(task => {
-        if (task.parentId === parentId) {
-            count++;
-            if (task.isGroup) {
-                count += countAllDescendants(task.id);
-            }
-        }
-    });
-    return count;
+export function countAllDescendants(parentId: string): number {
+    return state.tasks
+        .filter(task => task.parentId === parentId)
+        .reduce((count, child) =>
+            count + 1 + (child.isGroup ? countAllDescendants(child.id) : 0), 0
+        );
 }
 
 /**
@@ -317,8 +293,8 @@ function countAllDescendants(parentId: string): number {
  * @param {string} parentId - 부모 작업 ID
  * @returns {boolean} 하위 항목이면 true
  */
-function isDescendantOf(childId: string, parentId: string): boolean {
-    const child = tasks.find(t => t.id === childId);
+export function isDescendantOf(childId: string, parentId: string): boolean {
+    const child = state.tasks.find(t => t.id === childId);
     if (!child || !child.parentId) return false;
 
     if (child.parentId === parentId) return true;
@@ -333,7 +309,7 @@ function isDescendantOf(childId: string, parentId: string): boolean {
  * @returns {string[]} 다른 선택된 항목의 하위가 아닌 항목들
  * @description 그룹과 그 하위 항목이 함께 선택된 경우, 그룹만 반환
  */
-function filterIndependentItems(selectedIds: string[]): string[] {
+export function filterIndependentItems(selectedIds: string[]): string[] {
     return selectedIds.filter(id => {
         // 이 항목이 다른 선택된 항목의 하위인지 확인
         return !selectedIds.some(otherId => {
@@ -347,147 +323,8 @@ function filterIndependentItems(selectedIds: string[]): string[] {
  * @returns {Promise<void>}
  * @deprecated deleteSelectedTasks()를 사용하세요
  */
-async function deleteSelectedTask(): Promise<void> {
+export async function deleteSelectedTask(): Promise<void> {
     await deleteSelectedTasks();
-}
-
-/**
- * [레거시 코드 - 이하 제거 예정]
- */
-async function _legacyDeleteSelectedTask_DONOTUSE(): Promise<void> {
-    // 편집 잠금 상태 확인
-    if (isEditLocked) {
-        alert('🔒 편집하려면 잠금을 해제하세요');
-        return;
-    }
-
-    // 선택된 작업이 없으면 종료
-    const firstSelected = Array.from(selectedTaskIds)[0];
-    if (!firstSelected) return;
-    
-    // 삭제할 작업 찾기
-    const taskToDelete: Task | undefined = tasks.find(t => t.id === selectedTaskId);
-    if (!taskToDelete) return;
-
-    // 삭제 확인 대화상자 표시
-    let confirmDelete: boolean = true;
-    if (taskToDelete.isGroup) {
-        // 그룹 삭제 시 하위 항목 개수 확인
-        const childTasksCount: number = tasks.filter(t => t.parentId === selectedTaskId).length;
-        if (childTasksCount > 0) {
-            // 하위 항목이 있는 그룹 삭제 확인
-            const confirmMessage: string = `"${taskToDelete.name}" 그룹과 하위 항목 ${childTasksCount}개가 모두 삭제됩니다. 계속하시겠습니까?`;
-            if (!confirm(confirmMessage)) {
-                confirmDelete = false;
-            }
-        } else {
-            // 빈 그룹 삭제 확인
-            if (!confirm(`"${taskToDelete.name}" 그룹을 삭제하시겠습니까?`)) {
-                confirmDelete = false;
-            }
-        }
-    } else {
-        // 일반 작업 삭제 확인
-        if (!confirm(`"${taskToDelete.name}" 작업을 삭제하시겠습니까?`)) {
-            confirmDelete = false;
-        }
-    }
-
-    // 사용자가 취소한 경우 종료
-    if (!confirmDelete) return;
-
-    try {
-        // API를 통해 작업 삭제 요청
-        const apiUrl = getApiBaseUrl();
-        const response: Response = await fetch(`${apiUrl}/items/${selectedTaskId}`, {
-            method: 'DELETE',
-        });
-        
-        // 응답 오류 처리
-        if (!response.ok) {
-            const errorText: string = await response.text();
-            throw new Error(`Failed to delete item: ${response.status} ${response.statusText}. Server: ${errorText}`);
-        }
-        
-        // 성공 메시지 표시
-        const result: any = await response.json();
-        alert(result.message || "Item deleted successfully.");
-
-        // UI 상태 초기화 및 새로고침
-        selectedTaskId = null;
-        await loadTasksOrder();
-        renderGantt();
-
-        // 실시간 동기화: 작업 삭제 이벤트 브로드캐스트
-        if (typeof broadcastTaskChange === 'function') {
-            broadcastTaskChange('deleted', taskToDelete.id);
-        }
-
-    } catch (error) {
-        // 오류 로깅 및 사용자에게 알림
-        console.error("Error deleting item via API:", error);
-        alert(`Error deleting item: ${(error as Error).message}`);
-    }
-}
-
-/**
- * 특정 작업과 그 하위 항목들을 모두 삭제합니다.
- * @param {string} taskId - 삭제할 작업의 ID
- * @returns {Promise<void>}
- * @deprecated deleteSelectedTask 사용을 권장합니다.
- * @description 이 함수는 하위 호환성을 위해 유지되지만, 
- *              deleteSelectedTask 사용을 권장합니다.
- */
-async function deleteTaskAndChildren(taskId: string): Promise<void> {
-    console.warn("deleteTaskAndChildren called. Recommended to use deleteSelectedTask for API integration.");
-    
-    const taskToDelete: Task | undefined = tasks.find(t => t.id === taskId);
-    if (!taskToDelete) {
-        alert(`Task with ID ${taskId} not found for deletion.`);
-        return;
-    }
-
-    let confirmDelete: boolean = true;
-    if (taskToDelete.isGroup) {
-        const childTasksCount: number = tasks.filter(t => t.parentId === taskId).length;
-         if (childTasksCount > 0) {
-            const confirmMessage: string = `"${taskToDelete.name}" 그룹과 하위 항목 ${childTasksCount}개가 모두 삭제됩니다. 계속하시겠습니까?`;
-            if (!confirm(confirmMessage)) confirmDelete = false;
-        } else {
-            if (!confirm(`"${taskToDelete.name}" 그룹을 삭제하시겠습니까?`)) confirmDelete = false;
-        }
-    } else {
-         if (!confirm(`"${taskToDelete.name}" 작업을 삭제하시겠습니까?`)) confirmDelete = false;
-    }
-
-    if (!confirmDelete) return;
-
-    try {
-        const apiUrl = getApiBaseUrl();
-        const response: Response = await fetch(`${apiUrl}/items/${taskId}`, {
-            method: 'DELETE',
-        });
-        if (!response.ok) {
-            const errorText: string = await response.text();
-            throw new Error(`Failed to delete item: ${response.status} ${response.statusText}. Server: ${errorText}`);
-        }
-        const result: any = await response.json();
-        alert(result.message || "Item and children deleted successfully.");
-        
-        if (selectedTaskId === taskId) selectedTaskId = null;
-
-        await loadTasksOrder();
-        renderGantt();
-
-        // 실시간 동기화: 작업 삭제 이벤트 브로드캐스트
-        if (typeof broadcastTaskChange === 'function') {
-            broadcastTaskChange('deleted', taskId);
-        }
-
-    } catch (error) {
-        console.error("Error deleting item and children via API:", error);
-        alert(`Error deleting item and children: ${(error as Error).message}`);
-    }
 }
 
 /* ========================================================================
@@ -495,229 +332,191 @@ async function deleteTaskAndChildren(taskId: string): Promise<void> {
  * ======================================================================== */
 
 /**
- * 모바일 더블탭 감지를 위한 변수들
+ * 모바일 더블탭 감지를 위한 변수들 (이벤트 위임용)
  */
 let lastTapTime: number = 0;
-let lastTapTarget: Element | null = null;
-const DOUBLE_TAP_DELAY: number = 300; // 더블탭 인식 시간 (밀리초)
+let lastTapTaskId: string | null = null;
 
 /**
- * 모바일 더블탭 이벤트 핸들러
- * @param {Element} element - 더블탭을 감지할 요소
- * @param {Function} callback - 더블탭 시 실행할 콜백 함수
+ * 이벤트 위임 기반 더블탭 감지 함수
+ * 터치 이벤트에서 작업 ID를 추출하여 동일 작업에 대한 더블탭을 감지합니다.
+ *
+ * @param taskId - 탭한 작업 ID
+ * @param e - 터치 이벤트
+ * @returns 더블탭으로 감지되면 true
  */
-function addDoubleTapHandler(element: Element, callback: (e: TouchEvent) => void): void {
-    element.addEventListener('touchend', function(e: Event) {
-        const touchEvent = e as TouchEvent;
-        const currentTime = new Date().getTime();
-        const tapInterval = currentTime - lastTapTime;
+function detectDoubleTap(taskId: string, e: TouchEvent): boolean {
+    const currentTime = Date.now();
+    const tapInterval = currentTime - lastTapTime;
 
-        // 동일한 요소를 짧은 시간 내에 두 번 터치한 경우
-        if (tapInterval < DOUBLE_TAP_DELAY && tapInterval > 0 && lastTapTarget === element) {
-            // 더블탭으로 인식
-            touchEvent.preventDefault(); // 기본 동작 방지 (확대 등)
-            callback(touchEvent);
+    if (tapInterval < DOUBLE_TAP_DELAY_MS && tapInterval > 0 && lastTapTaskId === taskId) {
+        e.preventDefault();
+        lastTapTime = 0;
+        lastTapTaskId = null;
+        return true;
+    }
 
-            // 초기화
-            lastTapTime = 0;
-            lastTapTarget = null;
-        } else {
-            // 첫 번째 탭 기록
-            lastTapTime = currentTime;
-            lastTapTarget = element;
-        }
-    });
+    lastTapTime = currentTime;
+    lastTapTaskId = taskId;
+    return false;
 }
 
 /**
- * 작업 선택 기능을 활성화하고 관련 이벤트 핸들러를 설정합니다.
- * @description 작업 목록과 타임라인의 작업 항목에 클릭, 더블클릭 이벤트를 설정하고,
- *              베이스라인 모드에서의 클릭 처리를 추가합니다.
- *              모바일에서는 더블탭으로 편집 모달을 열 수 있습니다.
+ * 클릭 대상이 액션 버튼인지 확인합니다.
  */
-function enableTaskSelection(): void {
-    // 일반 작업 항목에 대한 이벤트 핸들러 설정
-    (taskListPanel as HTMLElement).querySelectorAll('.task-item:not(.task-group)').forEach(item => {
-        // 클릭 이벤트: 작업 선택
-        item.addEventListener('click', function(this: Element, e: Event) {
-            const mouseEvent = e as MouseEvent;
-            // 액션 버튼 클릭이 아닌 경우에만 작업 선택
-            if (!mouseEvent.target ||
-                !(mouseEvent.target as HTMLElement).classList.contains('task-item-action-btn') &&
-                !(mouseEvent.target as HTMLElement).closest('.task-item-action-btn')) {
-                const taskId: string = (this as HTMLElement).dataset.taskId || '';
-                selectTask(taskId, mouseEvent);
+function isActionButton(target: HTMLElement): boolean {
+    return target.classList.contains('task-item-action-btn') ||
+        !!target.closest('.task-item-action-btn');
+}
 
-                // 선택된 작업의 시작 날짜로 스크롤 (Ctrl/Shift 키 없을 때만)
-                if (!mouseEvent.ctrlKey && !mouseEvent.metaKey && !mouseEvent.shiftKey) {
-                    const selectedTask: Task | undefined = tasks.find(t => t.id === taskId);
-                    if (selectedTask && selectedTask.start) {
-                        const taskStartDate: Date = new Date(selectedTask.start);
-                        scrollToDate(taskStartDate);
-                    }
-                }
-            }
-        });
+/**
+ * 클릭 대상이 그룹 토글인지 확인합니다.
+ */
+function isGroupToggle(target: HTMLElement): boolean {
+    return target.classList.contains('group-toggle') ||
+        !!target.closest('.group-toggle');
+}
 
-        // 더블클릭 이벤트: 작업 편집 모달 열기 (데스크톱)
-        item.addEventListener('dblclick', function(this: Element, e: Event) {
-            const mouseEvent = e as MouseEvent;
+/**
+ * 작업 더블클릭/더블탭 시 편집 모달을 엽니다.
+ */
+function openEditForTask(taskId: string): void {
+    state.selectedTaskIds.clear();
+    state.selectedTaskIds.add(taskId);
+    state.lastSelectedTaskId = taskId;
+    updateSelectionUI();
+    openEditTaskModal(taskId);
+}
 
-            // 액션 버튼이 아닌 영역을 더블클릭한 경우에만 편집 모달 열기
-            if (!mouseEvent.target ||
-                (!(mouseEvent.target as HTMLElement).classList.contains('task-item-action-btn') &&
-                !(mouseEvent.target as HTMLElement).closest('.task-item-action-btn'))) {
-                const taskId: string = (this as HTMLElement).dataset.taskId || '';
-                // 다중 선택 해제 및 해당 항목만 선택
-                selectedTaskIds.clear();
-                selectedTaskIds.add(taskId);
-                lastSelectedTaskId = taskId;
-                updateSelectionUI();
+/** 이벤트 위임 초기화 여부 */
+let _taskSelectionDelegationInitialized = false;
 
-                openEditTaskModal(taskId);
-                mouseEvent.stopPropagation();
-            }
-        });
+/**
+ * 이벤트 위임을 사용하여 작업 선택 기능을 활성화합니다.
+ * 부모 컨테이너에 한 번만 리스너를 등록하여
+ * 동적으로 생성된 요소에도 작동합니다.
+ */
+export function enableTaskSelection(): void {
+    // 이미 위임이 설정되어 있으면 건너뜀
+    if (_taskSelectionDelegationInitialized) return;
+    _taskSelectionDelegationInitialized = true;
 
-        // 더블탭 이벤트: 작업 편집 모달 열기 (모바일)
-        addDoubleTapHandler(item, function(e: TouchEvent) {
-            const target = e.target as HTMLElement;
+    // === 작업 목록 패널: 클릭 위임 ===
+    taskListPanel.addEventListener('click', (e: MouseEvent) => {
+        const target = e.target as HTMLElement;
+        if (isActionButton(target)) return;
 
-            // 액션 버튼이 아닌 영역을 더블탭한 경우에만 편집 모달 열기
-            if (!target.classList.contains('task-item-action-btn') &&
-                !target.closest('.task-item-action-btn')) {
-                const taskId: string = (item as HTMLElement).dataset.taskId || '';
-                openEditTaskModal(taskId);
-                e.stopPropagation();
-            }
-        });
-    });
-    
-    // 타임라인 작업 바에 대한 이벤트 핸들러 설정
-    (timelineGrid as HTMLElement).querySelectorAll('.task-bar').forEach(bar => {
-        // 클릭 이벤트: 작업 선택
-        bar.addEventListener('click', function(this: Element, e: Event) {
-            const mouseEvent = e as MouseEvent;
-            // 리사이저를 클릭하지 않은 경우에만 작업 선택
-            if (!mouseEvent.target || !(mouseEvent.target as HTMLElement).classList.contains('task-bar-resizer')) {
-                const taskId: string = (this as HTMLElement).dataset.taskId || '';
-                selectTask(taskId, mouseEvent);
-                mouseEvent.stopPropagation();
-            }
-        });
+        const taskItem = target.closest('.task-item') as HTMLElement;
+        if (!taskItem) return;
 
-        // 더블클릭 이벤트: 작업 편집 모달 열기 (데스크톱)
-        bar.addEventListener('dblclick', function(this: Element, e: Event) {
-            const mouseEvent = e as MouseEvent;
+        const taskId = taskItem.dataset.taskId || '';
+        if (!taskId) return;
 
-            // 리사이저가 아닌 영역을 더블클릭한 경우에만 편집 모달 열기
-            if (!mouseEvent.target || !(mouseEvent.target as HTMLElement).classList.contains('task-bar-resizer')) {
-                const taskId: string = (this as HTMLElement).dataset.taskId || '';
-                // 다중 선택 해제 및 해당 항목만 선택
-                selectedTaskIds.clear();
-                selectedTaskIds.add(taskId);
-                lastSelectedTaskId = taskId;
-                updateSelectionUI();
+        selectTask(taskId, e);
 
-                openEditTaskModal(taskId);
-                mouseEvent.stopPropagation();
-            }
-        });
-
-        // 더블탭 이벤트: 작업 편집 모달 열기 (모바일)
-        addDoubleTapHandler(bar, function(e: TouchEvent) {
-            const target = e.target as HTMLElement;
-
-            // 리사이저가 아닌 영역을 더블탭한 경우에만 편집 모달 열기
-            if (!target.classList.contains('task-bar-resizer')) {
-                const taskId: string = (bar as HTMLElement).dataset.taskId || '';
-                openEditTaskModal(taskId);
-                e.stopPropagation();
-            }
-        });
-    });
-    
-    // 그룹 항목에 대한 더블클릭 이벤트 핸들러 설정
-    (taskListPanel as HTMLElement).querySelectorAll('.task-item.task-group').forEach(groupItem => {
-        // 더블클릭 이벤트: 그룹 편집 모달 열기 (데스크톱)
-        groupItem.addEventListener('dblclick', function(this: Element, e: Event) {
-            const mouseEvent = e as MouseEvent;
-
-            // 토글 버튼이나 액션 버튼이 아닌 영역을 더블클릭한 경우에만 편집 모달 열기
-            if (!mouseEvent.target ||
-                (!(mouseEvent.target as HTMLElement).classList.contains('group-toggle') &&
-                !(mouseEvent.target as HTMLElement).closest('.group-toggle') &&
-                !(mouseEvent.target as HTMLElement).classList.contains('task-item-action-btn') &&
-                !(mouseEvent.target as HTMLElement).closest('.task-item-action-btn'))) {
-                const taskId: string = (this as HTMLElement).dataset.taskId || '';
-                // 다중 선택 해제 및 해당 항목만 선택
-                selectedTaskIds.clear();
-                selectedTaskIds.add(taskId);
-                lastSelectedTaskId = taskId;
-                updateSelectionUI();
-
-                openEditTaskModal(taskId);
-                mouseEvent.stopPropagation();
-            }
-        });
-
-        // 더블탭 이벤트: 그룹 편집 모달 열기 (모바일)
-        addDoubleTapHandler(groupItem, function(e: TouchEvent) {
-            const target = e.target as HTMLElement;
-
-            // 토글 버튼이나 액션 버튼이 아닌 영역을 더블탭한 경우에만 편집 모달 열기
-            if (!target.classList.contains('group-toggle') &&
-                !target.closest('.group-toggle') &&
-                !target.classList.contains('task-item-action-btn') &&
-                !target.closest('.task-item-action-btn')) {
-                const taskId: string = (groupItem as HTMLElement).dataset.taskId || '';
-                openEditTaskModal(taskId);
-                e.stopPropagation();
-            }
-        });
-    });
-    
-    // 베이스라인 모드에서의 클릭 이벤트 핸들러 설정
-    (timelineGrid as HTMLElement).addEventListener('click', function(e: MouseEvent) {
-        // 베이스라인 모드가 아니면 무시
-        if (!isBaselineMode) return;
-        
-        // 작업 바 클릭으로의 이벤트 전파 방지
-        e.stopPropagation();
-        
-        // timelineGrid 컨테이너 기준 클릭 위치 계산
-        const headerHeight = 180;
-        const clickY = e.clientY - headerHeight;
-
-        // 클릭된 행 인덱스 계산
-        const rowIndex = Math.floor(clickY / ROW_HEIGHT);
-        
-        // 유효한 범위를 결정하기 위해 보이는 작업 목록 가져오기
-        const visibleTasks = reorderTasksForHierarchy(tasks).filter(task => {
-            const tasksMap = new Map(tasks.map(t => [t.id, t]));
-            return isTaskEffectivelyVisible(task.id, tasksMap);
-        });
-        
-        // 스크롤 위치를 포함한 실제 인덱스 계산
-        const scrollTop = timelineScrollable.scrollTop;
-        const scrolledRows = Math.floor(scrollTop / ROW_HEIGHT);
-        const actualRowIndex = scrolledRows + rowIndex;
-        
-        // 베이스라인 위치는 라인이 표시되는 실제 행 인덱스
-        const baselinePos = Math.min(Math.max(0, actualRowIndex), visibleTasks.length);
-        
-        // 베이스라인 위치에 있는 작업 ID 저장 (존재하는 경우)
-        if (baselinePos < visibleTasks.length) {
-            baselineTaskId = visibleTasks[baselinePos].id;
-        } else {
-            baselineTaskId = null; // 마지막 위치의 베이스라인
+        // 선택된 작업의 시작 날짜로 스크롤
+        if (!e.ctrlKey && !e.metaKey && !e.shiftKey) {
+            const task = state.tasks.find(t => t.id === taskId);
+            if (task?.start) scrollToDate(new Date(task.start));
         }
-        
-        // 클릭된 위치에 베이스라인 설정
-        setBaselinePosition(baselinePos);
-        
-        // 설정 후 베이스라인 모드 종료
-        toggleBaselineMode();
+    });
+
+    // === 작업 목록 패널: 더블클릭 위임 ===
+    taskListPanel.addEventListener('dblclick', (e: MouseEvent) => {
+        const target = e.target as HTMLElement;
+        if (isActionButton(target) || isGroupToggle(target)) return;
+
+        const taskItem = target.closest('.task-item') as HTMLElement;
+        if (!taskItem) return;
+
+        const taskId = taskItem.dataset.taskId || '';
+        if (taskId) {
+            openEditForTask(taskId);
+            e.stopPropagation();
+        }
+    });
+
+    // === 타임라인: 클릭 위임 ===
+    timelineGrid.addEventListener('click', (e: MouseEvent) => {
+        const target = e.target as HTMLElement;
+
+        // 베이스라인 모드 처리
+        if (state.isBaselineMode) {
+            e.stopPropagation();
+            const clickY = e.clientY - HEADER_HEIGHT_BASELINE;
+            const rowIndex = Math.floor(clickY / ROW_HEIGHT);
+
+            const visibleTasks = reorderTasksForHierarchy(state.tasks).filter(task => {
+                const tMap = new Map(state.tasks.map(t => [t.id, t]));
+                return isTaskEffectivelyVisible(task.id, tMap);
+            });
+
+            const scrolledRows = Math.floor(timelineScrollable.scrollTop / ROW_HEIGHT);
+            const actualRowIndex = scrolledRows + rowIndex;
+            const baselinePos = Math.min(Math.max(0, actualRowIndex), visibleTasks.length);
+
+            state.baselineTaskId = baselinePos < visibleTasks.length ? visibleTasks[baselinePos].id : null;
+            setBaselinePosition(baselinePos);
+            toggleBaselineMode();
+            return;
+        }
+
+        // 리사이저 클릭 무시
+        if (target.classList.contains('task-bar-resizer')) return;
+
+        const taskBar = target.closest('.task-bar') as HTMLElement;
+        if (!taskBar) return;
+
+        const taskId = taskBar.dataset.taskId || '';
+        if (taskId) {
+            selectTask(taskId, e);
+            e.stopPropagation();
+        }
+    });
+
+    // === 타임라인: 더블클릭 위임 ===
+    timelineGrid.addEventListener('dblclick', (e: MouseEvent) => {
+        const target = e.target as HTMLElement;
+        if (target.classList.contains('task-bar-resizer')) return;
+
+        const taskBar = target.closest('.task-bar') as HTMLElement;
+        if (!taskBar) return;
+
+        const taskId = taskBar.dataset.taskId || '';
+        if (taskId) {
+            openEditForTask(taskId);
+            e.stopPropagation();
+        }
+    });
+
+    // === 모바일: 작업 목록 더블탭 위임 ===
+    taskListPanel.addEventListener('touchend', (e: Event) => {
+        const touchEvent = e as TouchEvent;
+        const target = touchEvent.target as HTMLElement;
+        if (isActionButton(target) || isGroupToggle(target)) return;
+
+        const taskItem = target.closest('.task-item') as HTMLElement;
+        if (!taskItem) return;
+
+        const taskId = taskItem.dataset.taskId || '';
+        if (taskId && detectDoubleTap(taskId, touchEvent)) {
+            openEditForTask(taskId);
+        }
+    });
+
+    // === 모바일: 타임라인 더블탭 위임 ===
+    timelineGrid.addEventListener('touchend', (e: Event) => {
+        const touchEvent = e as TouchEvent;
+        const target = touchEvent.target as HTMLElement;
+        if (target.classList.contains('task-bar-resizer')) return;
+
+        const taskBar = target.closest('.task-bar') as HTMLElement;
+        if (!taskBar) return;
+
+        const taskId = taskBar.dataset.taskId || '';
+        if (taskId && detectDoubleTap(taskId, touchEvent)) {
+            openEditForTask(taskId);
+        }
     });
 }
 
@@ -727,7 +526,7 @@ function enableTaskSelection(): void {
  * @description 그룹 토글 버튼과 그룹 항목 자체에 클릭 이벤트를 설정하여
  *              그룹의 접기/펼치기 기능을 구현합니다.
  */
-async function addEventListenersToGroupItems(): Promise<void> {
+export async function addEventListenersToGroupItems(): Promise<void> {
     (taskListPanel as HTMLElement).querySelectorAll('.task-item.task-group').forEach(groupDiv => {
         // 그룹 토글 버튼에 이벤트 리스너 추가
         const toggleElement: Element | null = groupDiv.querySelector('.group-toggle');
@@ -736,7 +535,7 @@ async function addEventListenersToGroupItems(): Promise<void> {
             toggleElement.removeEventListener('click', groupToggleClickHandler);
             toggleElement.addEventListener('click', groupToggleClickHandler);
         }
-        
+
         // 그룹 항목 자체에 클릭 이벤트 리스너 추가
         groupDiv.removeEventListener('click', groupItemClickHandler);
         groupDiv.addEventListener('click', groupItemClickHandler);
@@ -756,15 +555,15 @@ async function addEventListenersToGroupItems(): Promise<void> {
 async function groupToggleClickHandler(this: Element, e: Event): Promise<void> {
     const mouseEvent = e as MouseEvent;
     mouseEvent.stopPropagation(); // 이벤트 버블링 방지
-    
+
     // 클릭된 그룹의 ID 가져오기
     const taskId: string = (this.closest('.task-item.task-group') as HTMLElement)?.dataset.taskId || '';
-    const groupTask: Task | undefined = tasks.find(t => t.id === taskId);
-    
+    const groupTask: Task | undefined = state.tasks.find(t => t.id === taskId);
+
     // 그룹이 존재하면 접기/펼치기 상태 토글
     if (groupTask && groupTask.isGroup) {
        groupTask.isCollapsed = !groupTask.isCollapsed;
-       updateBaselineAfterGroupToggle(tasks);
+       updateBaselineAfterGroupToggle(state.tasks);
        await saveTasksOrder();
        renderGantt();
     }
@@ -786,7 +585,7 @@ async function groupItemClickHandler(this: Element, e: Event): Promise<void> {
 
     // 선택된 그룹의 시작 날짜로 스크롤 (Ctrl/Shift 키 없을 때만)
     if (!mouseEvent.ctrlKey && !mouseEvent.metaKey && !mouseEvent.shiftKey) {
-        const selectedTask: Task | undefined = tasks.find(t => t.id === taskId);
+        const selectedTask: Task | undefined = state.tasks.find(t => t.id === taskId);
         if (selectedTask && selectedTask.start) {
             const taskStartDate: Date = new Date(selectedTask.start);
             scrollToDate(taskStartDate);
@@ -803,10 +602,10 @@ async function groupItemClickHandler(this: Element, e: Event): Promise<void> {
     }
 
     // 그룹의 접기/펼치기 상태 토글
-    const groupTask: Task | undefined = tasks.find(t => t.id === taskId);
+    const groupTask: Task | undefined = state.tasks.find(t => t.id === taskId);
     if (groupTask && groupTask.isGroup) {
        groupTask.isCollapsed = !groupTask.isCollapsed;
-       updateBaselineAfterGroupToggle(tasks);
+       updateBaselineAfterGroupToggle(state.tasks);
        await saveTasksOrder();
        renderGantt();
     }
@@ -821,7 +620,7 @@ async function groupItemClickHandler(this: Element, e: Event): Promise<void> {
  * @returns {Promise<void>}
  * @description 하위 작업 추가, 하위 그룹 추가 버튼에 클릭 이벤트를 설정합니다.
  */
-async function addEventListenersToTaskActions(): Promise<void> {
+export async function addEventListenersToTaskActions(): Promise<void> {
     // 하위 작업 추가 버튼에 이벤트 리스너 설정
     (taskListPanel as HTMLElement).querySelectorAll('.add-sub-task-btn').forEach(button => {
         button.removeEventListener('click', addSubTaskBtnClickHandler);
@@ -844,28 +643,28 @@ async function addEventListenersToTaskActions(): Promise<void> {
 async function addSubTaskBtnClickHandler(this: Element, e: Event): Promise<void> {
     const mouseEvent = e as MouseEvent;
     mouseEvent.stopPropagation(); // 이벤트 버블링 방지
-    
+
     // 부모 작업 ID 가져오기
     const parentId: string = (this as HTMLElement).dataset.parentId || '';
-    const parentTask: Task | undefined = tasks.find(t => t.id === parentId);
+    const parentTask: Task | undefined = state.tasks.find(t => t.id === parentId);
     if (!parentTask) return;
 
     // 새 작업 이름 입력받기
     const newTaskName: string | null = prompt("새 하위 작업의 이름을 입력하세요:", "새 하위 작업");
     if (newTaskName) {
         let startDate: Date, endDate: Date;
-        
+
         // 기본값 설정 가져오기
         const defaultValues = getDefaultValues();
-        
+
         // 시작 및 종료 날짜 설정
         if (parentTask.isGroup) {
             // 그룹의 하위 작업인 경우: 오늘 날짜 또는 타임라인 범위 내 가장 가까운 날짜 사용
             const today: Date = getTodayDate();
-            if (isDateInRange(today, currentTimelineStartDate, currentTimelineEndDate)) {
+            if (isDateInRange(today, state.timelineStartDate, state.timelineEndDate)) {
                 startDate = today;
             } else {
-                startDate = getClosestDateInRange(today, currentTimelineStartDate, currentTimelineEndDate);
+                startDate = getClosestDateInRange(today, state.timelineStartDate, state.timelineEndDate);
             }
             // 설정에서 기본 작업 기간 사용
             endDate = addDaysToDate(startDate, defaultValues.taskDuration - 1);
@@ -874,7 +673,7 @@ async function addSubTaskBtnClickHandler(this: Element, e: Event): Promise<void>
             startDate = new Date(parentTask.start || '');
             endDate = new Date(parentTask.end || '');
         }
-        
+
         // 새 하위 작업 생성
         const newTask: Task = {
             id: generateUniqueId(),
@@ -886,12 +685,12 @@ async function addSubTaskBtnClickHandler(this: Element, e: Event): Promise<void>
             color: defaultValues.taskColor,
             description: '',
         };
-        
+
         // 부모 작업 바로 다음 위치에 삽입
-        const parentIndex: number = tasks.findIndex(t => t.id === parentId);
+        const parentIndex: number = state.tasks.findIndex(t => t.id === parentId);
         let insertAtIndex: number = parentIndex + 1;
-        tasks.splice(insertAtIndex, 0, newTask);
-        
+        state.tasks.splice(insertAtIndex, 0, newTask);
+
         // 변경사항 저장 및 UI 업데이트
         await saveTasksOrder();
         renderGantt();
@@ -907,10 +706,10 @@ async function addSubTaskBtnClickHandler(this: Element, e: Event): Promise<void>
 async function addSubGroupBtnClickHandler(this: Element, e: Event): Promise<void> {
     const mouseEvent = e as MouseEvent;
     mouseEvent.stopPropagation(); // 이벤트 버블링 방지
-    
+
     // 부모 그룹 ID 가져오기
     const parentId: string = (this as HTMLElement).dataset.parentId || '';
-    
+
     // 새 그룹 이름 입력받기
     const newGroupName: string | null = prompt("새 하위 그룹의 이름을 입력하세요:", "새 하위 그룹");
     if (newGroupName) {
@@ -924,12 +723,12 @@ async function addSubGroupBtnClickHandler(this: Element, e: Event): Promise<void
             isCollapsed: false,
             description: '',
         };
-        
+
         // 부모 그룹 바로 다음 위치에 삽입
-        const parentIndex: number = tasks.findIndex(t => t.id === parentId);
+        const parentIndex: number = state.tasks.findIndex(t => t.id === parentId);
         let insertAtIndex: number = parentIndex + 1;
-        tasks.splice(insertAtIndex, 0, newGroup);
-        
+        state.tasks.splice(insertAtIndex, 0, newGroup);
+
         // 변경사항 저장 및 UI 업데이트
         await saveTasksOrder();
         renderGantt();
@@ -948,16 +747,16 @@ async function addSubGroupBtnClickHandler(this: Element, e: Event): Promise<void
  * @returns {Promise<void>}
  * @description 베이스라인 위치를 고려하여 새 작업/그룹을 적절한 위치에 삽입합니다.
  */
-async function addTask(parentId: string | null = null, type: 'task' | 'group' = 'task', name: string | null = null): Promise<void> {
+export async function addTask(parentId: string | null = null, type: 'task' | 'group' = 'task', name: string | null = null): Promise<void> {
     // 편집 잠금 상태 확인
-    if (isEditLocked) {
+    if (state.isEditLocked) {
         alert('🔒 편집하려면 잠금을 해제하세요');
         return;
     }
 
     // 기본값 설정 가져오기
     const defaultValues: DefaultValues = getDefaultValues();
-    
+
     // 시작 날짜 설정
     let startDate: Date;
     if (defaultValues.useCurrentDateAsDefault) {
@@ -967,10 +766,10 @@ async function addTask(parentId: string | null = null, type: 'task' | 'group' = 
     } else {
         startDate = new Date();
     }
-    
+
     // 종료 날짜 계산 (기본 작업 기간 사용)
     const endDate: Date = new Date(startDate);
-    endDate.setDate(startDate.getDate() + (defaultValues.taskDuration || 1) - 1); 
+    endDate.setDate(startDate.getDate() + (defaultValues.taskDuration || 1) - 1);
     // 작업/그룹 이름 설정
     const taskName: string = name || (type === 'task' ? '새 작업' : '새 그룹');
 
@@ -987,7 +786,7 @@ async function addTask(parentId: string | null = null, type: 'task' | 'group' = 
     // 날짜 정보 설정
     newTask.start = formatDate(startDate);
     newTask.end = formatDate(endDate);
-    
+
     // 그룹인 경우 펼침 상태로 초기화
     if(type === 'group') {
         newTask.isCollapsed = false;
@@ -995,32 +794,32 @@ async function addTask(parentId: string | null = null, type: 'task' | 'group' = 
     // 작업 삽입 위치 결정
     if (parentId) {
         // 부모가 있는 경우: 부모 바로 다음에 삽입
-        const parentIndex: number = tasks.findIndex(t => t.id === parentId);
+        const parentIndex: number = state.tasks.findIndex(t => t.id === parentId);
         if (parentIndex !== -1) {
             let insertAtIndex: number = parentIndex + 1;
-            tasks.splice(insertAtIndex, 0, newTask);
+            state.tasks.splice(insertAtIndex, 0, newTask);
         } else {
-            tasks.unshift(newTask);
+            state.tasks.unshift(newTask);
         }
     } else {
         // 부모가 없는 경우: 베이스라인 위치 확인
-        if (baselineTaskId !== null || (baselinePosition !== null && baselinePosition >= 0)) {
-            if (baselineTaskId) {
+        if (state.baselineTaskId !== null || (state.baselinePosition !== null && state.baselinePosition >= 0)) {
+            if (state.baselineTaskId) {
                 // 베이스라인 작업이 지정된 경우: 해당 작업 위치에 삽입
-                const baselineTaskIndex = tasks.findIndex(t => t.id === baselineTaskId);
+                const baselineTaskIndex = state.tasks.findIndex(t => t.id === state.baselineTaskId);
                 if (baselineTaskIndex !== -1) {
-                    tasks.splice(baselineTaskIndex, 0, newTask);
+                    state.tasks.splice(baselineTaskIndex, 0, newTask);
                 } else {
                     // 베이스라인 작업을 찾을 수 없는 경우: 맨 끝에 추가
-                    tasks.push(newTask);
+                    state.tasks.push(newTask);
                 }
             } else {
                 // 베이스라인 위치만 있는 경우: 맨 끝에 추가
-                tasks.push(newTask);
+                state.tasks.push(newTask);
             }
         } else {
             // 베이스라인이 없는 경우: 맨 위에 추가
-            tasks.unshift(newTask);
+            state.tasks.unshift(newTask);
         }
     }
     // 변경사항 저장 및 UI 업데이트
@@ -1028,9 +827,7 @@ async function addTask(parentId: string | null = null, type: 'task' | 'group' = 
     renderGantt();
 
     // 실시간 동기화: 작업 생성 이벤트 브로드캐스트
-    if (typeof broadcastTaskChange === 'function') {
-        broadcastTaskChange('created', newTask);
-    }
+    broadcastTaskChange('created', newTask);
 }
 
 /**
@@ -1040,15 +837,15 @@ async function addTask(parentId: string | null = null, type: 'task' | 'group' = 
  * @returns {Promise<void>}
  * @description 부모가 그룹인 경우 현재 날짜를, 일반 작업인 경우 부모의 기간을 사용합니다.
  */
-async function addSubTask(parentId: string, subTaskName: string = '새 하위 작업'): Promise<void> {
+export async function addSubTask(parentId: string, subTaskName: string = '새 하위 작업'): Promise<void> {
     // 부모 ID 검증
     if (!parentId) {
         console.error("Parent ID is required to add a subtask.");
         return;
     }
-    
+
     // 부모 작업 찾기
-    const parentTask: Task | undefined = tasks.find(t => t.id === parentId);
+    const parentTask: Task | undefined = state.tasks.find(t => t.id === parentId);
     if (!parentTask) {
         console.error("Parent task/group not found for adding subtask.");
         alert('부모 작업 또는 그룹을 찾을 수 없습니다.');
@@ -1056,7 +853,7 @@ async function addSubTask(parentId: string, subTaskName: string = '새 하위 �
     }
     // 기본값 설정 가져오기
     const defaultValues: DefaultValues = getDefaultValues();
-    
+
     // 시작 날짜 설정
     let startDate: Date;
     if (parentTask.isGroup || !parentTask.start) {
@@ -1066,10 +863,10 @@ async function addSubTask(parentId: string, subTaskName: string = '새 하위 �
         // 부모가 일반 작업인 경우: 부모의 시작 날짜 사용
         startDate = new Date(parentTask.start);
     }
-    
+
     // 종료 날짜 계산
     const endDate: Date = new Date(startDate);
-    endDate.setDate(startDate.getDate() + (defaultValues.taskDuration || 1) - 1); 
+    endDate.setDate(startDate.getDate() + (defaultValues.taskDuration || 1) - 1);
     // 새 하위 작업 생성
     const newSubTask: Task = {
         id: generateUniqueId(),
@@ -1083,11 +880,11 @@ async function addSubTask(parentId: string, subTaskName: string = '새 하위 �
     };
 
     // 부모 바로 다음 위치에 삽입
-    const parentIndex: number = tasks.findIndex(t => t.id === parentId);
+    const parentIndex: number = state.tasks.findIndex(t => t.id === parentId);
     if (parentIndex !== -1) {
         let insertAtIndex: number = parentIndex + 1;
-        tasks.splice(insertAtIndex, 0, newSubTask);
-        
+        state.tasks.splice(insertAtIndex, 0, newSubTask);
+
         // 변경사항 저장 및 UI 업데이트
         await saveTasksOrder();
         renderGantt();
@@ -1105,10 +902,10 @@ async function addSubTask(parentId: string, subTaskName: string = '새 하위 �
  * @description 하위 작업이 그룹의 색상을 상속받을지 여부를 전환하고,
  *              화면에 보이는 작업들을 다시 렌더링합니다.
  */
-function toggleGroupColorMode(): void {
+export function toggleGroupColorMode(): void {
     // 그룹 색상 사용 모드 토글
-    useGroupColorForChildTasks = !useGroupColorForChildTasks;
-    
+    state.useGroupColorForChildTasks = !state.useGroupColorForChildTasks;
+
     // 변경사항을 반영하여 작업 다시 렌더링
     renderVisibleTasks();
 }

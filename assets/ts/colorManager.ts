@@ -1,5 +1,3 @@
-/// <reference path="types.ts" />
-
 /**
  * 컬러 매니저 모듈
  *
@@ -230,4 +228,4 @@ const createColorManager = () => {
 /* ===== 싱글톤 인스턴스 내보내기 ===== */
 
 /** 전역에서 사용할 ColorManager 인스턴스 */
-const colorManager = createColorManager();
+export const colorManager = createColorManager();

@@ -1,0 +1,209 @@
+/**
+ * 인증 및 편집 잠금 관리 모듈
+ *
+ * 이 파일은 프로젝트 비밀번호 인증과 편집 모드 잠금/해제 기능을 제공합니다.
+ */
+
+import { state } from './config';
+import { loadTasksOrder } from './data';
+import { postgresApi } from './postgresApi';
+import { initRealtimeSync } from './syncManager';
+
+/* ===== 비밀번호 입력 모달 기능 ===== */
+
+/**
+ * 비밀번호 입력 모달을 표시하고 사용자 입력을 받습니다
+ * @param title 모달 제목 (선택사항)
+ * @param label 입력 필드 라벨 (선택사항)
+ * @returns Promise<string | null> 입력된 비밀번호 또는 null (취소 시)
+ */
+export function showPasswordModal(title?: string, label?: string): Promise<string | null> {
+    return new Promise((resolve) => {
+        const modal = document.getElementById('passwordInputModal') as HTMLElement;
+        const modalTitle = document.getElementById('passwordModalTitle') as HTMLElement;
+        const modalLabel = document.getElementById('passwordModalLabel') as HTMLElement;
+        const input = document.getElementById('passwordModalInput') as HTMLInputElement;
+        const confirmBtn = document.getElementById('passwordModalConfirmBtn') as HTMLButtonElement;
+        const cancelBtn = document.getElementById('passwordModalCancelBtn') as HTMLButtonElement;
+        const closeBtn = document.getElementById('passwordModalCloseBtn') as HTMLButtonElement;
+
+        // 모달 텍스트 설정
+        if (title) modalTitle.textContent = title;
+        if (label) modalLabel.textContent = label;
+
+        // 입력 필드 초기화 및 포커스
+        input.value = '';
+        modal.style.display = 'flex';
+        setTimeout(() => input.focus(), 100);
+
+        // 확인 버튼 핸들러
+        const handleConfirm = () => {
+            const password = input.value.trim();
+            if (password) {
+                cleanup();
+                resolve(password);
+            } else {
+                alert('비밀번호를 입력해주세요.');
+                input.focus();
+            }
+        };
+
+        // 취소 버튼 핸들러
+        const handleCancel = () => {
+            cleanup();
+            resolve(null);
+        };
+
+        // Enter 키 핸들러
+        const handleKeyPress = (e: KeyboardEvent) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                handleConfirm();
+            } else if (e.key === 'Escape') {
+                e.preventDefault();
+                handleCancel();
+            }
+        };
+
+        // 이벤트 리스너 등록
+        confirmBtn.addEventListener('click', handleConfirm);
+        cancelBtn.addEventListener('click', handleCancel);
+        closeBtn.addEventListener('click', handleCancel);
+        input.addEventListener('keypress', handleKeyPress);
+
+        // 정리 함수
+        function cleanup() {
+            modal.style.display = 'none';
+            input.value = '';
+            confirmBtn.removeEventListener('click', handleConfirm);
+            cancelBtn.removeEventListener('click', handleCancel);
+            closeBtn.removeEventListener('click', handleCancel);
+            input.removeEventListener('keypress', handleKeyPress);
+        }
+    });
+}
+
+/* ===== 편집 잠금/해제 기능 ===== */
+
+/**
+ * 편집 버튼들의 활성화/비활성화 상태 업데이트
+ * @description 잠금 상태에 따라 편집 관련 버튼들을 활성화/비활성화합니다
+ */
+export function updateEditButtonStates(): void {
+    const editButtons = [
+        document.getElementById('addRootTaskButton'),
+        document.getElementById('addRootGroupButton'),
+        document.getElementById('deleteSelectedButton')
+    ];
+
+    editButtons.forEach(button => {
+        if (button) {
+            if (state.isEditLocked) {
+                button.setAttribute('disabled', 'disabled');
+                button.style.opacity = '0.5';
+                button.style.cursor = 'not-allowed';
+            } else {
+                button.removeAttribute('disabled');
+                button.style.opacity = '1';
+                button.style.cursor = 'pointer';
+            }
+        }
+    });
+}
+
+/**
+ * 잠금 버튼 UI 업데이트
+ * @description 잠금 상태에 따라 버튼의 아이콘과 텍스트를 변경
+ */
+export function updateLockButtonUI(): void {
+    const lockButton = document.getElementById('editLockToggleButton');
+    if (!lockButton) return;
+
+    const lockIcon = lockButton.querySelector('.lock-icon');
+    const lockText = lockButton.querySelector('.lock-text');
+
+    if (state.isEditLocked) {
+        lockButton.classList.add('locked');
+        lockButton.classList.remove('unlocked');
+        if (lockIcon) lockIcon.textContent = '🔒';
+        if (lockText) lockText.textContent = '잠금';
+        lockButton.title = '클릭하여 편집 모드 활성화';
+    } else {
+        lockButton.classList.remove('locked');
+        lockButton.classList.add('unlocked');
+        if (lockIcon) lockIcon.textContent = '🔓';
+        if (lockText) lockText.textContent = '해제됨';
+        lockButton.title = '클릭하여 편집 모드 비활성화';
+    }
+}
+
+/**
+ * 편집 잠금
+ * @description 편집 모드를 잠금 상태로 변경
+ */
+export function lockEditing(): void {
+    state.isEditLocked = true;
+    updateLockButtonUI();
+    updateEditButtonStates();
+}
+
+/**
+ * 잠금 해제 시도
+ * @description 비밀번호를 입력받아 프로젝트 인증 후 잠금 해제
+ */
+async function attemptUnlock(): Promise<void> {
+    const projectId = postgresApi?.getCurrentProject();
+    if (!projectId) {
+        alert('프로젝트가 선택되지 않았습니다.');
+        return;
+    }
+
+    const password = await showPasswordModal('편집 잠금 해제', '프로젝트 비밀번호를 입력하세요:');
+    if (!password) {
+        return; // 취소됨
+    }
+
+    try {
+        await postgresApi.authenticateProject(projectId, password);
+        // 인증 성공
+        state.isEditLocked = false;
+        updateLockButtonUI();
+        updateEditButtonStates();
+
+        // 실시간 동기화 재연결 (비밀번호 포함)
+        console.log('[Main] Re-initializing realtime sync with password');
+        initRealtimeSync(projectId, password).catch((error) => {
+            console.error('[Main] Failed to re-initialize realtime sync:', error);
+        });
+
+        alert('편집 모드가 활성화되었습니다.');
+    } catch (error: any) {
+        alert(`잠금 해제 실패: ${error.message}`);
+    }
+}
+
+/**
+ * 편집 잠금/해제 버튼 초기화
+ * @description 잠금/해제 버튼의 이벤트 리스너를 설정하고 초기 상태를 표시합니다
+ */
+export function initializeEditLockButton(): void {
+    const lockButton = document.getElementById('editLockToggleButton');
+    if (!lockButton) {
+        console.warn('편집 잠금 버튼을 찾을 수 없습니다.');
+        return;
+    }
+
+    lockButton.addEventListener('click', async () => {
+        if (state.isEditLocked) {
+            // 잠금 해제 시도
+            await attemptUnlock();
+        } else {
+            // 잠금
+            lockEditing();
+        }
+    });
+
+    // 초기 버튼 상태 업데이트
+    updateLockButtonUI();
+    updateEditButtonStates();
+}

@@ -1,10 +1,39 @@
-/// <reference path="types.ts" />
+import type { Task } from './types';
+import { state } from './config';
+import { formatDate, convertYouTubeLinks } from './utils';
+import { saveTasksOrder, generateUniqueId, getDefaultValues } from './data';
+import { renderGantt } from './render';
+import { colorManager } from './colorManager';
+import { initImageUpload } from './imageUpload';
+import { MOBILE_BREAKPOINT } from './constants';
+import { openDefaultValueModal, initDefaultValueModalEventListeners, closeDefaultValueModal } from './defaultValueModal';
+
+/* ==========================================================================
+   CDN 라이브러리 타입 선언
+   ========================================================================== */
+
+/**
+ * marked.js - 마크다운 파서 (CDN에서 로드)
+ */
+declare const marked: {
+    parse: (markdown: string) => string;
+    setOptions: (options: any) => void;
+} | undefined;
+
+/**
+ * highlight.js - 코드 문법 하이라이터 (CDN에서 로드)
+ */
+declare const hljs: {
+    highlight: (code: string, options: { language: string }) => { value: string };
+    getLanguage: (lang: string) => any;
+    highlightElement: (element: HTMLElement) => void;
+} | undefined;
 
 /* ==========================================================================
    모달 다이얼로그 시스템
-   
+
    이 파일은 Gantt 차트 애플리케이션의 모달 다이얼로그 관련 기능을 담당합니다.
-   
+
    주요 기능:
    - 작업/그룹 편집 모달 (마크다운 지원)
    - 기본값 설정 모달
@@ -23,14 +52,13 @@
  * marked.js 전역 설정
  * 마크다운 파서를 초기화하고 줄바꿈과 GitHub Flavored Markdown을 활성화합니다.
  */
-if (typeof (window as any).marked !== 'undefined') {
-    (window as any).marked.setOptions({
+if (typeof marked !== 'undefined') {
+    marked.setOptions({
         breaks: true,  // 단일 \n으로 줄바꿈 활성화
         gfm: true,     // GitHub Flavored Markdown 활성화
         sanitize: false, // HTML 태그 허용 (YouTube 임베드를 위해)
         highlight: function(code: string, lang: string) {
             // Highlight.js를 사용하여 코드 하이라이팅
-            const hljs = (window as any).hljs;
             if (hljs && lang && hljs.getLanguage(lang)) {
                 try {
                     return hljs.highlight(code, { language: lang }).value;
@@ -52,14 +80,14 @@ if (typeof (window as any).marked !== 'undefined') {
  * @param {string} taskId - 편집할 작업 또는 그룹의 ID
  * @returns {void}
  */
-function openEditTaskModal(taskId: string, readOnly: boolean = false): void {
+export function openEditTaskModal(taskId: string, readOnly: boolean = false): void {
     // 잠금 상태면 읽기 전용으로 열기
-    if (isEditLocked && !readOnly) {
+    if (state.isEditLocked && !readOnly) {
         readOnly = true;
     }
 
     // 작업 찾기
-    const task: Task | undefined = tasks.find(t => t.id === taskId);
+    const task: Task | undefined = state.tasks.find(t => t.id === taskId);
     if (!task) {
         console.error('편집할 작업을 찾을 수 없습니다. ID:', taskId);
         return;
@@ -131,11 +159,11 @@ function openEditTaskModal(taskId: string, readOnly: boolean = false): void {
         // 읽기 전용 클래스 제거
         modal.removeAttribute('data-readonly');
     }
-    
+
     // 폼 필드 값 설정
     taskIdInput.value = task.id;
     taskNameInput.value = task.name;
-    
+
     // 그룹/작업에 따라 날짜 필드 표시/숨김 처리
     if (task.isGroup) {
         taskDatesGroupElement.style.display = 'none';
@@ -146,7 +174,7 @@ function openEditTaskModal(taskId: string, readOnly: boolean = false): void {
         taskStartDateInput.value = task.start || '';
         taskEndDateInput.value = task.end || '';
     }
-    
+
     // 설명 및 색상 설정
     taskDescriptionTextarea.value = task.description || '';
     const defaultColors = getDefaultValues();
@@ -162,18 +190,18 @@ function openEditTaskModal(taskId: string, readOnly: boolean = false): void {
     if (pinToTopCheckbox) {
         pinToTopCheckbox.checked = task.pinToTop || false;
     }
-    
+
     // 색상 변경 이벤트 핸들러
     taskColorInput.oninput = function() {
         colorPreviewElement.style.backgroundColor = (this as HTMLInputElement).value;
     };
-    
+
     // 모달 표시
     modal.style.display = 'flex';
-    
+
     // 색상 팔레트 렌더링
     colorManager.renderColorPalette();
-    
+
     // 마크다운 및 전체 화면 토글 버튼 초기화
     const markdownToggleBtn = document.getElementById('markdownToggleBtn') as HTMLButtonElement;
     const fullscreenToggleBtn = document.getElementById('fullscreenToggleBtn') as HTMLButtonElement;
@@ -237,11 +265,11 @@ async function closeEditTaskModal(): Promise<void> {
 
     // 모달 숨기기
     if (modal) modal.style.display = 'none';
-    
+
     // 마크다운 모드 초기화
     isMarkdownMode = false;
     currentMarkdownToggle = null;
-    
+
     // 텍스트 영역과 미리보기 초기화
     const textarea = document.getElementById('editTaskDescription') as HTMLTextAreaElement;
     const preview = document.getElementById('editTaskDescriptionPreview') as HTMLElement;
@@ -274,7 +302,7 @@ async function saveTaskChanges(): Promise<void> {
     const pinToToday = pinToTodayCheckbox ? pinToTodayCheckbox.checked : false;
     const pinToTopCheckbox = (document.getElementById('editPinToTop') as HTMLInputElement);
     const pinToTop = pinToTopCheckbox ? pinToTopCheckbox.checked : false;
-    
+
     // 전체 화면 모드인 경우 전체 화면 텍스트 영역에서 값 가져오기
     if (isFullscreenMode) {
         const fullscreenDescription = document.getElementById('fullscreenDescription') as HTMLTextAreaElement;
@@ -282,21 +310,21 @@ async function saveTaskChanges(): Promise<void> {
             (document.getElementById('editTaskDescription') as HTMLTextAreaElement).value = fullscreenDescription.value;
         }
     }
-    
+
     // 수정할 작업 찾기
-    const taskIndex: number = tasks.findIndex(t => t.id === taskId);
+    const taskIndex: number = state.tasks.findIndex(t => t.id === taskId);
     if (taskIndex === -1) {
         showNotification('수정할 작업을 찾을 수 없습니다.', 'error');
         return;
     }
-    const taskToUpdate: Task = tasks[taskIndex];
-    
+    const taskToUpdate: Task = state.tasks[taskIndex];
+
     // 유효성 검사
     if (!taskName.trim()) {
         showNotification('이름을 입력해주세요.', 'error');
         return;
     }
-    
+
     // 작업(그룹이 아닌 경우)에 대한 날짜 유효성 검사
     if (!taskToUpdate.isGroup) {
         if (!taskStartDate) {
@@ -314,7 +342,7 @@ async function saveTaskChanges(): Promise<void> {
             return;
         }
     }
-    
+
     // 작업 정보 업데이트
     taskToUpdate.name = taskName;
     taskToUpdate.description = taskDescription;
@@ -327,7 +355,7 @@ async function saveTaskChanges(): Promise<void> {
         taskToUpdate.start = taskStartDate;
         taskToUpdate.end = taskEndDate;
     }
-    
+
     try {
         // 변경사항 저장 및 화면 갱신
         await saveTasksOrder();
@@ -335,7 +363,7 @@ async function saveTaskChanges(): Promise<void> {
 
         // 색상 매니저에 색상 저장
         colorManager.addColor(taskColor);
-        
+
         // 성공 알림 표시 (모달은 닫지 않음)
         showNotification('저장되었습니다!', 'success');
     } catch (error) {
@@ -377,24 +405,24 @@ function showNotification(message: string, type: 'success' | 'error' = 'success'
     // 모달 요소 가져오기
     const taskEditModal = document.getElementById('taskEditModal') as HTMLElement;
     const fullscreenModal = document.getElementById('fullscreenModal') as HTMLElement;
-    
+
     // 활성화된 모달 확인
     const activeModal = (fullscreenModal && fullscreenModal.style.display === 'flex') ? fullscreenModal : taskEditModal;
     const container = activeModal?.querySelector('.modal-content, .fullscreen-modal-content') as HTMLElement;
-    
+
     if (!container) return;
-    
+
     // 기존 알림 제거
     const existingNotification = container.querySelector('.save-notification');
     if (existingNotification) {
         existingNotification.remove();
     }
-    
+
     // 새 알림 생성
     const notification = document.createElement('div');
     notification.className = `save-notification ${type}`;
     notification.innerHTML = `<span>${message}</span>`;
-    
+
     // 알림 스타일 설정
     notification.style.cssText = `
         position: absolute;
@@ -408,9 +436,9 @@ function showNotification(message: string, type: 'success' | 'error' = 'success'
         box-shadow: 0 2px 10px rgba(0,0,0,0.1);
         z-index: 200;
     `;
-    
+
     container.appendChild(notification);
-    
+
     // 3초 후 자동으로 제거
     setTimeout(() => notification.remove(), 3000);
 }
@@ -429,14 +457,13 @@ function showNotification(message: string, type: 'success' | 'error' = 'success'
  */
 function initMarkdownToggle(textarea: HTMLTextAreaElement, preview: HTMLElement, toggleBtn: HTMLButtonElement): void {
     // marked.js 설정 (줄바꿈과 공백 보존)
-    if ((window as any).marked) {
-        (window as any).marked.setOptions({
+    if (marked) {
+        marked.setOptions({
             breaks: true,  // 단일 \n으로 줄바꿈 활성화
             gfm: true,     // GitHub Flavored Markdown 활성화
             sanitize: false, // HTML 태그 허용 (YouTube 임베드를 위해)
             highlight: function(code: string, lang: string) {
                 // Highlight.js를 사용하여 코드 하이라이팅
-                const hljs = (window as any).hljs;
                 if (hljs && lang && hljs.getLanguage(lang)) {
                     try {
                         return hljs.highlight(code, { language: lang }).value;
@@ -448,16 +475,16 @@ function initMarkdownToggle(textarea: HTMLTextAreaElement, preview: HTMLElement,
             }
         });
     }
-    
+
     // 상태 초기화
     isMarkdownMode = false;
     textarea.style.display = 'block';
     preview.style.display = 'none';
-    
+
     // 마크다운 토글 함수 정의
     const toggleMarkdown = () => {
         isMarkdownMode = !isMarkdownMode;
-        
+
         if (isMarkdownMode) {
             // 마크다운 미리보기 모드로 전환
             // YouTube 링크를 먼저 변환 (marked 파싱 전)
@@ -476,27 +503,26 @@ function initMarkdownToggle(textarea: HTMLTextAreaElement, preview: HTMLElement,
             });
 
             // 그 다음 마크다운 파싱
-            let markdownHtml = (window as any).marked.parse(contentWithYouTube);
+            let markdownHtml = marked ? marked.parse(contentWithYouTube) : contentWithYouTube;
             preview.innerHTML = markdownHtml;
 
             // 코드 블록에 대한 추가 하이라이팅 적용 (보험성 처리)
-            const hljs = (window as any).hljs;
             if (hljs) {
                 preview.querySelectorAll('pre code').forEach((block) => {
-                    hljs.highlightElement(block);
+                    hljs.highlightElement(block as HTMLElement);
                 });
             }
 
             textarea.style.display = 'none';
             preview.style.display = 'block';
             toggleBtn.title = '편집 모드 (Ctrl+E)';
-            
+
             // 텍스트 영역의 크기를 미리보기에 복사
             const computedStyle = window.getComputedStyle(textarea);
             preview.style.height = computedStyle.height;
             preview.style.minHeight = computedStyle.minHeight;
             preview.style.maxHeight = computedStyle.maxHeight;
-            
+
             // 미리보기 모드 상태 저장
             localStorage.setItem('noteEditMode', 'preview');
         } else {
@@ -504,12 +530,12 @@ function initMarkdownToggle(textarea: HTMLTextAreaElement, preview: HTMLElement,
             textarea.style.display = 'block';
             preview.style.display = 'none';
             toggleBtn.title = '마크다운 미리보기 (Ctrl+E)';
-            
+
             // 편집 모드 상태 저장
             localStorage.setItem('noteEditMode', 'edit');
         }
     };
-    
+
     // 버튼 클릭 이벤트 설정
     toggleBtn.onclick = () => {
         const modal = textarea.closest('#taskEditModal, #fullscreenModal') as HTMLElement;
@@ -518,10 +544,10 @@ function initMarkdownToggle(textarea: HTMLTextAreaElement, preview: HTMLElement,
         }
         toggleMarkdown();
     };
-    
+
     // 전역 접근을 위해 현재 토글 함수 저장
     currentMarkdownToggle = toggleMarkdown;
-    
+
     // 키보드 단축키 핸들러 (Ctrl+E)
     const handleKeydown = (e: KeyboardEvent): void => {
         if (e.ctrlKey && e.key.toLowerCase() === 'e') {
@@ -537,17 +563,17 @@ function initMarkdownToggle(textarea: HTMLTextAreaElement, preview: HTMLElement,
             toggleMarkdown();
         }
     };
-    
+
     // 키보드 이벤트 리스너 추가 (더 나은 이벤트 캡처를 위해 여러 요소에 추가)
     textarea.addEventListener('keydown', handleKeydown, true);
     preview.addEventListener('keydown', handleKeydown, true);
-    
+
     // 부모 컨테이너에도 이벤트 리스너 추가 (더 일찍 이벤트 캡처)
     const modalContent = textarea.closest('.modal-content') || textarea.closest('.fullscreen-modal-content');
     if (modalContent) {
         modalContent.addEventListener('keydown', handleKeydown as EventListener, true);
     }
-    
+
     // 미리보기 영역을 포커스 가능하게 설정 (키보드 이벤트 캡처용)
     preview.setAttribute('tabindex', '0');
 }
@@ -570,41 +596,41 @@ function initFullscreenToggle(textarea: HTMLTextAreaElement, toggleBtn: HTMLButt
         const fullscreenPreview = document.getElementById('fullscreenDescriptionPreview') as HTMLElement;
         const fullscreenMarkdownBtn = document.getElementById('fullscreenMarkdownToggleBtn') as HTMLButtonElement;
         const fullscreenCloseBtn = document.getElementById('fullscreenCloseBtn') as HTMLButtonElement;
-        
+
         if (!fullscreenModal || !fullscreenTextarea || !fullscreenPreview || !fullscreenMarkdownBtn || !fullscreenCloseBtn) {
             console.error('전체 화면 모달 요소를 찾을 수 없습니다');
             return;
         }
-        
+
         // 원본 텍스트를 전체 화면 텍스트 영역에 복사
         fullscreenTextarea.value = textarea.value;
         fullscreenModal.style.display = 'flex';
         isFullscreenMode = true;
-        
+
         // 전체 화면 모드용 마크다운 토글 초기화
         initMarkdownToggle(fullscreenTextarea, fullscreenPreview, fullscreenMarkdownBtn);
         // 버튼 툴팁 업데이트
         fullscreenMarkdownBtn.title = '마크다운 미리보기 (Ctrl+E)';
-        
+
         // 전체 화면 모드용 이미지 업로드 초기화 (한 번만 실행)
         if (!isFullscreenImageUploadInitialized) {
             const fullscreenImageUploadBtn = document.getElementById('fullscreenImageUploadBtn') as HTMLButtonElement;
             const fullscreenImageFileInput = document.getElementById('fullscreenImageFileInput') as HTMLInputElement;
             const fullscreenModalBody = document.querySelector('.fullscreen-modal-body') as HTMLElement;
-            
+
             if (fullscreenImageUploadBtn && fullscreenImageFileInput && fullscreenModalBody) {
                 initImageUpload(fullscreenTextarea, fullscreenImageUploadBtn, fullscreenImageFileInput, fullscreenModalBody);
                 isFullscreenImageUploadInitialized = true;
             }
         }
-        
+
         // 닫기 버튼 핸들러
         fullscreenCloseBtn.onclick = function() {
             // 전체 화면의 내용을 원본 텍스트 영역에 복사
             textarea.value = fullscreenTextarea.value;
             fullscreenModal.style.display = 'none';
             isFullscreenMode = false;
-            
+
             // 마크다운 모드인 경우 원본 모달의 미리보기 업데이트
             const originalPreview = document.getElementById('editTaskDescriptionPreview') as HTMLElement;
             if (isMarkdownMode && originalPreview) {
@@ -622,14 +648,13 @@ function initFullscreenToggle(textarea: HTMLTextAreaElement, toggleBtn: HTMLButt
                 });
 
                 // 그 다음 마크다운 파싱
-                let markdownHtml = (window as any).marked.parse(contentWithYouTube);
+                let markdownHtml = marked ? marked.parse(contentWithYouTube) : contentWithYouTube;
                 originalPreview.innerHTML = markdownHtml;
 
                 // 코드 블록에 대한 추가 하이라이팅 적용
-                const hljs = (window as any).hljs;
                 if (hljs) {
                     originalPreview.querySelectorAll('pre code').forEach((block) => {
-                        hljs.highlightElement(block);
+                        hljs.highlightElement(block as HTMLElement);
                     });
                 }
 
@@ -639,7 +664,7 @@ function initFullscreenToggle(textarea: HTMLTextAreaElement, toggleBtn: HTMLButt
                 originalPreview.style.minHeight = computedStyle.minHeight;
                 originalPreview.style.maxHeight = computedStyle.maxHeight;
             }
-            
+
             // 이전 토글 함수 복원
             const originalMarkdownBtn = document.getElementById('markdownToggleBtn') as HTMLButtonElement;
             const originalTaskDescription = document.getElementById('editTaskDescription') as HTMLTextAreaElement;
@@ -648,7 +673,7 @@ function initFullscreenToggle(textarea: HTMLTextAreaElement, toggleBtn: HTMLButt
                 initMarkdownToggle(originalTaskDescription, originalPreviewEl, originalMarkdownBtn);
             }
         };
-        
+
         // 전체 화면 모달은 외부 클릭으로 닫히지 않음
     };
 }
@@ -677,7 +702,7 @@ function initModalEventListeners(): void {
     if (moreBtn && extraSettings && extraSettingsBackdrop) {
         moreBtn.onclick = (e) => {
             // 모바일 환경(768px 이하)에서만 Bottom Sheet 동작
-            if (window.innerWidth > 768) return;
+            if (window.innerWidth > MOBILE_BREAKPOINT) return;
 
             console.log('[Modal] More button clicked (Mobile)');
             e.stopPropagation();
@@ -686,16 +711,16 @@ function initModalEventListeners(): void {
 
             if (isShowing) {
                 // Bottom Sheet가 열릴 때 색상 팔레트 다시 렌더링 (칩들이 보이도록)
-                if (typeof (window as any).colorManager?.renderColorPalette === 'function') {
-                    (window as any).colorManager.renderColorPalette();
+                if (typeof colorManager?.renderColorPalette === 'function') {
+                    colorManager.renderColorPalette();
                 }
             }
         };
 
         // Backdrop 클릭 시 Bottom Sheet 닫기
         extraSettingsBackdrop.onclick = (e) => {
-            if (window.innerWidth > 768) return;
-            
+            if (window.innerWidth > MOBILE_BREAKPOINT) return;
+
             console.log('[Modal] Backdrop clicked');
             e.stopPropagation();
             extraSettings.classList.remove('show');
@@ -705,143 +730,11 @@ function initModalEventListeners(): void {
 }
 
 /* ==========================================================================
-   기본값 설정 모달 관련 요소 및 함수
-   ========================================================================== */
-
-// 기본값 설정 모달 요소들
-const defaultValueModal = document.getElementById('defaultValueModal') as HTMLElement;
-const defaultValueModalCloseBtn = document.getElementById('defaultValueModalCloseBtn') as HTMLButtonElement;
-const defaultValueModalSaveBtn = document.getElementById('defaultValueModalSaveBtn') as HTMLButtonElement;
-const defaultValueModalCancelBtn = document.getElementById('defaultValueModalCancelBtn') as HTMLButtonElement;
-
-// 기본값 설정 폼 요소들
-const defaultTaskDurationInput = document.getElementById('defaultTaskDuration') as HTMLInputElement;
-const defaultTaskColorInput = document.getElementById('defaultTaskColor') as HTMLInputElement;
-const defaultTaskColorPreview = document.getElementById('defaultTaskColorPreview') as HTMLElement;
-const defaultGroupColorInput = document.getElementById('defaultGroupColor') as HTMLInputElement;
-const defaultGroupColorPreview = document.getElementById('defaultGroupColorPreview') as HTMLElement;
-const useTodayDateRadio = document.getElementById('useTodayDate') as HTMLInputElement;
-const useCustomDateRadio = document.getElementById('useCustomDate') as HTMLInputElement;
-const customStartDateGroup = document.getElementById('customStartDateGroup') as HTMLElement;
-const defaultStartDateInput = document.getElementById('defaultStartDate') as HTMLInputElement;
-
-/**
- * 기본값 설정 모달을 엽니다.
- * 현재 설정된 기본값들을 폼에 표시합니다.
- * @returns {void}
- */
-function openDefaultValueModal(): void {
-    // 현재 기본값 가져오기
-    const defaultValues: DefaultValues = getDefaultValues();
-    
-    // 폼 필드에 값 설정
-    defaultTaskDurationInput.value = defaultValues.taskDuration.toString();
-    defaultTaskColorInput.value = defaultValues.taskColor;
-    defaultTaskColorPreview.style.backgroundColor = defaultValues.taskColor;
-    defaultGroupColorInput.value = defaultValues.groupColor;
-    defaultGroupColorPreview.style.backgroundColor = defaultValues.groupColor;
-    useTodayDateRadio.checked = defaultValues.useCurrentDateAsDefault;
-    useCustomDateRadio.checked = !defaultValues.useCurrentDateAsDefault;
-    
-    // 시작 날짜 설정
-    if (defaultValues.defaultStartDate) {
-        defaultStartDateInput.value = defaultValues.defaultStartDate;
-    } else {
-        defaultStartDateInput.value = formatDate(new Date());
-    }
-    
-    // 라디오 선택에 따라 사용자 정의 날짜 입력 표시/숨김
-    customStartDateGroup.style.display = defaultValues.useCurrentDateAsDefault ? 'none' : 'block';
-    
-    // 모달 표시
-    defaultValueModal.style.display = 'flex';
-}
-
-/**
- * 기본값 설정 모달을 닫습니다.
- * 닫기 전에 변경사항을 저장합니다.
- * @returns {void}
- */
-function closeDefaultValueModal(): void {
-    // 닫기 전에 변경사항 저장
-    const newDefaultValues: DefaultValues = {
-        taskDuration: parseInt(defaultTaskDurationInput.value, 10) || 1,
-        taskColor: defaultTaskColorInput.value || '#4CAF50',
-        groupColor: defaultGroupColorInput.value || '#2196F3',
-        useCurrentDateAsDefault: useTodayDateRadio.checked,
-        defaultStartDate: useTodayDateRadio.checked ? undefined : defaultStartDateInput.value,
-    };
-    setDefaultValues(newDefaultValues);
-    
-    // 모달 닫기
-    defaultValueModal.style.display = 'none';
-    alert('초기값이 저장되었습니다.');
-}
-
-/**
- * 기본값을 저장하고 모달을 닫습니다.
- * @returns {void}
- */
-function saveDefaultValues(): void {
-    // 새 기본값 객체 생성
-    const newDefaultValues: DefaultValues = {
-        taskDuration: parseInt(defaultTaskDurationInput.value, 10) || 1,
-        taskColor: defaultTaskColorInput.value || '#4CAF50',
-        groupColor: defaultGroupColorInput.value || '#2196F3',
-        useCurrentDateAsDefault: useTodayDateRadio.checked,
-        defaultStartDate: useTodayDateRadio.checked ? undefined : defaultStartDateInput.value,
-    };
-    
-    // 기본값 저장
-    setDefaultValues(newDefaultValues);
-    
-    // 모달 닫기
-    closeDefaultValueModal();
-}
-
-/**
- * 기본값 설정 모달의 이벤트 리스너를 초기화합니다.
- * @returns {void}
- */
-function initDefaultValueModalEventListeners(): void {
-    // 버튼 이벤트 리스너
-    if (defaultValueModalCloseBtn) defaultValueModalCloseBtn.addEventListener('click', closeDefaultValueModal);
-    if (defaultValueModalSaveBtn) defaultValueModalSaveBtn.addEventListener('click', saveDefaultValues);
-    if (defaultValueModalCancelBtn) defaultValueModalCancelBtn.addEventListener('click', closeDefaultValueModal);
-
-    // 색상 입력 이벤트 리스너
-    if(defaultTaskColorInput) {
-        defaultTaskColorInput.oninput = () => {
-            defaultTaskColorPreview.style.backgroundColor = defaultTaskColorInput.value;
-        };
-    }
-    if(defaultGroupColorInput) {
-        defaultGroupColorInput.oninput = () => {
-            defaultGroupColorPreview.style.backgroundColor = defaultGroupColorInput.value;
-        };
-    }
-    
-    // 시작 날짜 설정 라디오 버튼 토글 처리
-    if(useTodayDateRadio) {
-        useTodayDateRadio.addEventListener('change', () => {
-            if (useTodayDateRadio.checked) {
-                customStartDateGroup.style.display = 'none';
-            }
-        });
-    }
-    
-    if(useCustomDateRadio) {
-        useCustomDateRadio.addEventListener('change', () => {
-            if (useCustomDateRadio.checked) {
-                customStartDateGroup.style.display = 'block';
-            }
-        });
-    }
-}
-
-/* ==========================================================================
    초기화 및 전역 이벤트 핸들러
    ========================================================================== */
+
+// Re-export for compatibility
+export { openDefaultValueModal };
 
 /**
  * DOM이 로드되면 모든 모달 이벤트 리스너를 초기화합니다.
@@ -849,33 +742,33 @@ function initDefaultValueModalEventListeners(): void {
 document.addEventListener('DOMContentLoaded', () => {
     initModalEventListeners();
     initDefaultValueModalEventListeners();
-    
+
     /**
      * 전역 키보드 이벤트 핸들러
      * 모달이 열려있을 때 Ctrl+E, Ctrl+S, ESC 키를 처리합니다.
      */
     document.addEventListener('keydown', async (e: Event) => {
         const keyEvent = e as KeyboardEvent;
-        
+
         // 모달 요소들 가져오기
         const taskEditModal = document.getElementById('taskEditModal') as HTMLElement;
         const defaultValueModal = document.getElementById('defaultValueModal') as HTMLElement;
         const fullscreenModal = document.getElementById('fullscreenModal') as HTMLElement;
-        
+
         // 각 모달의 열림 상태 확인
         const isTaskEditModalOpen = taskEditModal && taskEditModal.style.display === 'flex';
         const isDefaultValueModalOpen = defaultValueModal && defaultValueModal.style.display === 'flex';
         const isFullscreenModalOpen = fullscreenModal && fullscreenModal.style.display === 'flex';
         const isAnyModalOpen = isTaskEditModalOpen || isDefaultValueModalOpen || isFullscreenModalOpen;
-        
+
         // 모달이 열려있지 않으면 리턴
         if (!isAnyModalOpen) return;
-        
+
         // ESC 키: 모달 닫기 (자동 저장)
         if (keyEvent.key === 'Escape') {
             keyEvent.preventDefault();
             keyEvent.stopPropagation();
-            
+
             if (isTaskEditModalOpen && !isFullscreenMode) {
                 // 작업 편집 모달 닫기
                 await closeEditTaskModal();
@@ -889,23 +782,23 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             return;
         }
-        
+
         // Ctrl+E: 마크다운 토글
         if (keyEvent.ctrlKey && keyEvent.key.toLowerCase() === 'e') {
             keyEvent.preventDefault();
             keyEvent.stopPropagation();
-            
+
             // 현재 활성화된 마크다운 토글 함수 실행
             if (currentMarkdownToggle) {
                 currentMarkdownToggle();
             }
         }
-        
+
         // Ctrl+S: 저장
         if (keyEvent.ctrlKey && keyEvent.key.toLowerCase() === 's') {
             keyEvent.preventDefault();
             keyEvent.stopPropagation();
-            
+
             // 작업 편집 모달이 열려있을 때만 저장
             if (isTaskEditModalOpen || isFullscreenModalOpen) {
                 await saveTaskChanges();
