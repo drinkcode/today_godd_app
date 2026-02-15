@@ -6,6 +6,7 @@ import { selectTask, updateSelectionUI, enableTaskSelection, addEventListenersTo
 import { enableTimeLineDragAndDrop, enableTaskListDragAndDrop } from './dragdrop';
 import { enableTaskListResizing, enableTaskBarResizing } from './resizing';
 import { LS_KEY_TASK_LIST_WIDTH } from './constants';
+import { isMobile, refreshMobileEditor } from './mobileEditor';
 
 // ========================================
 // DOM 요소 참조
@@ -210,6 +211,11 @@ export function renderGantt(): void {
         setupScrollListeners();
         taskListPanel.appendChild(createElement({ tag: 'div', className: 'task-list-resizer' }));
         enableTaskListResizing();
+
+        // 9. 모바일 에디터 갱신
+        if (isMobile()) {
+            refreshMobileEditor();
+        }
     } finally {
         state.isRendering = false;
     }

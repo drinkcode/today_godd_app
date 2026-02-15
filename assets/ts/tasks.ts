@@ -747,7 +747,7 @@ async function addSubGroupBtnClickHandler(this: Element, e: Event): Promise<void
  * @returns {Promise<void>}
  * @description 베이스라인 위치를 고려하여 새 작업/그룹을 적절한 위치에 삽입합니다.
  */
-export async function addTask(parentId: string | null = null, type: 'task' | 'group' = 'task', name: string | null = null): Promise<void> {
+export async function addTask(parentId: string | null = null, type: 'task' | 'group' = 'task', name: string | null = null): Promise<string | undefined> {
     // 편집 잠금 상태 확인
     if (state.isEditLocked) {
         alert('🔒 편집하려면 잠금을 해제하세요');
@@ -828,6 +828,8 @@ export async function addTask(parentId: string | null = null, type: 'task' | 'gr
 
     // 실시간 동기화: 작업 생성 이벤트 브로드캐스트
     broadcastTaskChange('created', newTask);
+
+    return newTask.id;
 }
 
 /**

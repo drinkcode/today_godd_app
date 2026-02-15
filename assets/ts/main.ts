@@ -6,6 +6,7 @@ import { initRealtimeSync } from './syncManager';
 import { postgresApi } from './postgresApi';
 import { showPasswordModal, lockEditing, initializeEditLockButton } from './auth';
 import { LS_KEY_TASK_LIST_WIDTH } from './constants';
+import { isMobile, initMobileEditor } from './mobileEditor';
 
 // Side-effect imports: 이벤트 바인딩, G 네임스페이스, 프로젝트 매니저 초기화
 import './registry';
@@ -94,6 +95,11 @@ async function initializeApp(): Promise<void> {
 
     // 간트 차트 렌더링
     renderGantt();
+
+    // 모바일 Obsidian 스타일 에디터 초기화
+    if (isMobile()) {
+        initMobileEditor();
+    }
 }
 
 /* ===== 키보드 단축키 도움말 기능 ===== */

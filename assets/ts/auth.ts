@@ -9,6 +9,7 @@ import { loadTasksOrder } from './data';
 import { postgresApi } from './postgresApi';
 import { initRealtimeSync } from './syncManager';
 import { lsKeyEditUnlocked } from './constants';
+import { isMobile, updateMobileSidebarButtonStates, updateMobileLockIcon, refreshMobileEditor } from './mobileEditor';
 
 /* ===== 비밀번호 입력 모달 기능 ===== */
 
@@ -152,6 +153,11 @@ export function lockEditing(removeFlag = true): void {
     }
     updateLockButtonUI();
     updateEditButtonStates();
+    if (isMobile()) {
+        updateMobileLockIcon();
+        updateMobileSidebarButtonStates();
+        refreshMobileEditor();
+    }
 }
 
 /**
@@ -177,6 +183,11 @@ async function attemptUnlock(): Promise<void> {
         localStorage.setItem(lsKeyEditUnlocked(projectId), 'true');
         updateLockButtonUI();
         updateEditButtonStates();
+        if (isMobile()) {
+            updateMobileLockIcon();
+            updateMobileSidebarButtonStates();
+            refreshMobileEditor();
+        }
 
         // 실시간 동기화 재연결 (비밀번호 포함)
         console.log('[Main] Re-initializing realtime sync with password');
@@ -234,6 +245,11 @@ export async function tryRestoreUnlockState(): Promise<void> {
         state.isEditLocked = false;
         updateLockButtonUI();
         updateEditButtonStates();
+        if (isMobile()) {
+            updateMobileLockIcon();
+            updateMobileSidebarButtonStates();
+            refreshMobileEditor();
+        }
         console.log('[Auth] 이전 잠금해제 상태 복원됨');
     } catch {
         // 세션 만료 → 플래그 제거, 잠금 유지

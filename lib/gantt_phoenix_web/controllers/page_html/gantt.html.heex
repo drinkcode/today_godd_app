@@ -1,3 +1,121 @@
+<!-- Mobile Obsidian-like Layout (hidden on desktop) -->
+<div class="mobile-obsidian-layout" id="mobileObsidianLayout">
+    <!-- Top Toolbar -->
+    <div class="mobile-top-bar" id="mobileTopBar">
+        <button class="mobile-hamburger-btn" id="mobileHamburgerBtn" aria-label="메뉴 열기">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="3" y1="12" x2="21" y2="12"></line>
+                <line x1="3" y1="6" x2="21" y2="6"></line>
+                <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+        </button>
+        <div class="mobile-top-bar-actions">
+            <button class="btn-icon mobile-action-btn" id="mobileLockBtn" title="편집 잠금/해제">
+                <span class="lock-icon">🔒</span>
+            </button>
+            <button class="btn-icon mobile-action-btn" id="mobileMoreBtn" title="더보기">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="1"></circle>
+                    <circle cx="12" cy="5" r="1"></circle>
+                    <circle cx="12" cy="19" r="1"></circle>
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- Sidebar Backdrop -->
+    <div class="mobile-sidebar-backdrop" id="mobileSidebarBackdrop"></div>
+
+    <!-- Left Sidebar Drawer -->
+    <div class="mobile-sidebar" id="mobileSidebar">
+        <div class="mobile-sidebar-header">
+            <span id="mobileSidebarProjectName">프로젝트</span>
+            <button class="btn btn-secondary btn-sm" id="mobileSidebarProjectSwitchBtn">🗂️</button>
+        </div>
+        <div class="mobile-sidebar-list" id="mobileSidebarList">
+            <!-- Task/group hierarchy rendered here by JS -->
+        </div>
+    </div>
+
+    <!-- Main Edit View -->
+    <div class="mobile-edit-view" id="mobileEditView">
+        <div class="mobile-edit-empty" id="mobileEditEmpty">
+            <p>사이드바에서 작업을 선택하세요</p>
+        </div>
+        <div class="mobile-edit-form" id="mobileEditForm" style="display: none;">
+            <input type="hidden" id="mobileEditTaskId">
+
+            <!-- Task Name (large, like Obsidian note title) -->
+            <input type="text" class="mobile-edit-title" id="mobileEditTaskName"
+                   placeholder="작업 이름...">
+
+            <!-- Metadata section -->
+            <div class="mobile-edit-metadata" id="mobileEditMetadata">
+                <div class="mobile-edit-meta-row" id="mobileEditDatesRow">
+                    <label>시작일</label>
+                    <input type="date" id="mobileEditTaskStart">
+                    <label>종료일</label>
+                    <input type="date" id="mobileEditTaskEnd">
+                </div>
+                <div class="mobile-edit-meta-row">
+                    <label>색상</label>
+                    <input type="color" id="mobileEditTaskColor">
+                    <span class="color-preview" id="mobileEditColorPreview"></span>
+                </div>
+                <div class="mobile-edit-meta-row">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="mobileEditPinToToday">
+                        <span>오늘 고정</span>
+                    </label>
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="mobileEditPinToTop">
+                        <span>최상단 고정</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Description area -->
+            <div class="mobile-edit-description-area">
+                <div class="mobile-edit-description-toolbar">
+                    <button type="button" class="btn-icon" id="mobileImageUploadBtn" title="이미지 업로드">
+                        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                            <path d="M6.002 5.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0z"/>
+                            <path d="M2.002 1a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2h-12zm12 1a1 1 0 0 1 1 1v6.5l-3.777-1.947a.5.5 0 0 0-.577.093l-3.71 3.71-2.66-1.772a.5.5 0 0 0-.63.062L1.002 12V3a1 1 0 0 1 1-1h12z"/>
+                        </svg>
+                    </button>
+                    <button type="button" class="btn-icon" id="mobileMarkdownToggleBtn" title="마크다운 미리보기">
+                        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                            <path d="M14 3a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h12zM2 2a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H2z"/>
+                            <path d="M6.854 4.646a.5.5 0 0 1 0 .708L4.207 8l2.647 2.646a.5.5 0 0 1-.708.708l-3-3a.5.5 0 0 1 0-.708l3-3a.5.5 0 0 1 .708 0zm2.292 0a.5.5 0 0 0 0 .708L11.793 8l-2.647 2.646a.5.5 0 0 0 .708.708l3-3a.5.5 0 0 0 0-.708l-3-3a.5.5 0 0 0-.708 0z"/>
+                        </svg>
+                    </button>
+                </div>
+                <textarea class="mobile-edit-description" id="mobileEditTaskDescription"
+                          placeholder="내용을 입력하세요..."></textarea>
+                <div class="markdown-preview mobile-edit-description-preview"
+                     id="mobileEditDescriptionPreview" style="display: none;"></div>
+                <input type="file" id="mobileImageFileInput" accept="image/*" style="display: none;">
+            </div>
+        </div>
+        <div class="mobile-fab-container" id="mobileFabContainer">
+            <button class="mobile-fab" id="mobileFabAddTask" title="작업 추가" disabled>+ T</button>
+            <button class="mobile-fab" id="mobileFabAddGroup" title="그룹 추가" disabled>+ G</button>
+        </div>
+    </div>
+</div>
+
+<!-- Mobile Action Sheet -->
+<div class="mobile-action-sheet-backdrop" id="mobileActionSheetBackdrop"></div>
+<div class="mobile-action-sheet" id="mobileActionSheet">
+    <div class="mobile-action-sheet-handle"></div>
+    <button class="mobile-action-sheet-item" id="mobileActionSetDefaults">초기값 설정</button>
+    <button class="mobile-action-sheet-item" id="mobileActionProjectSwitch">🗂️ 프로젝트 전환</button>
+    <button class="mobile-action-sheet-item danger" id="mobileActionDelete">삭제</button>
+    <button class="mobile-action-sheet-item cancel" id="mobileActionCancel">취소</button>
+</div>
+
 <!-- Project Info Panel (Mobile Only, above tabs) -->
 <div class="project-info-panel" id="projectInfoPanel">
     <div class="project-info-content">

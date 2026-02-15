@@ -7,6 +7,7 @@ import { colorManager } from './colorManager';
 import { initImageUpload } from './imageUpload';
 import { MOBILE_BREAKPOINT } from './constants';
 import { openDefaultValueModal, initDefaultValueModalEventListeners, closeDefaultValueModal } from './defaultValueModal';
+import { isMobile, loadTaskInEditor } from './mobileEditor';
 
 /* ==========================================================================
    CDN 라이브러리 타입 선언
@@ -81,6 +82,12 @@ if (typeof marked !== 'undefined') {
  * @returns {void}
  */
 export function openEditTaskModal(taskId: string, readOnly: boolean = false): void {
+    // 모바일에서는 인라인 에디터 사용
+    if (isMobile()) {
+        loadTaskInEditor(taskId);
+        return;
+    }
+
     // 잠금 상태면 읽기 전용으로 열기
     if (state.isEditLocked && !readOnly) {
         readOnly = true;
