@@ -8,39 +8,92 @@ defmodule GanttPhoenixWeb.TaskDetailController do
 
   # GET /project/:project_id/t/:task_id/:slug
   def show(conn, %{"project_id" => pid, "task_id" => tid, "slug" => slug}) do
-    with {:ok, project} <- fetch_project(pid),
-         :ok <- check_read_access(conn, project),
-         %{} = task <- Tasks.get_item(pid, tid) do
-      expected_slug = Slug.generate(task.name)
+    with {:ok, project} <- fetch_project(pid) do
+      case check_read_access(conn, project) do
+        :ok ->
+          case Tasks.get_item(pid, tid) do
+            nil ->
+              render_404(conn)
 
-      if slug != expected_slug do
-        conn
-        |> put_status(301)
-        |> redirect(to: ~p"/project/#{pid}/t/#{tid}/#{expected_slug}")
-      else
-        render_task_detail(conn, project, task, pid, tid)
+            task ->
+              expected_slug = Slug.generate(task.name)
+
+              if slug != expected_slug do
+                conn
+                |> put_status(301)
+                |> redirect(to: ~p"/project/#{pid}/t/#{tid}/#{expected_slug}")
+              else
+                render_task_detail(conn, project, task, pid, tid)
+              end
+          end
+
+        {:error, :requires_password} ->
+          render_password_required(conn, project)
       end
     else
-      nil -> conn |> put_status(:not_found) |> put_view(GanttPhoenixWeb.ErrorHTML) |> render(:"404")
-      {:error, :not_found} -> conn |> put_status(:not_found) |> put_view(GanttPhoenixWeb.ErrorHTML) |> render(:"404")
-      {:error, :unauthorized} -> conn |> put_status(:not_found) |> put_view(GanttPhoenixWeb.ErrorHTML) |> render(:"404")
+      {:error, :not_found} -> render_404(conn)
     end
   end
 
   # GET /project/:project_id/t/:task_id (no slug → redirect)
   def show_redirect(conn, %{"project_id" => pid, "task_id" => tid}) do
-    with {:ok, project} <- fetch_project(pid),
-         :ok <- check_read_access(conn, project),
-         %{} = task <- Tasks.get_item(pid, tid) do
-      slug = Slug.generate(task.name)
+    with {:ok, project} <- fetch_project(pid) do
+      case check_read_access(conn, project) do
+        :ok ->
+          case Tasks.get_item(pid, tid) do
+            nil ->
+              render_404(conn)
 
-      conn
-      |> put_status(301)
-      |> redirect(to: ~p"/project/#{pid}/t/#{tid}/#{slug}")
+            task ->
+              slug = Slug.generate(task.name)
+
+              conn
+              |> put_status(301)
+              |> redirect(to: ~p"/project/#{pid}/t/#{tid}/#{slug}")
+          end
+
+        {:error, :requires_password} ->
+          render_password_required(conn, project)
+      end
     else
-      _ -> conn |> put_status(:not_found) |> put_view(GanttPhoenixWeb.ErrorHTML) |> render(:"404")
+      {:error, :not_found} -> render_404(conn)
     end
   end
+
+  # POST /project/:project_id/authenticate
+  def authenticate(conn, %{"project_id" => pid, "password" => password} = params) do
+    redirect_to = Map.get(params, "redirect_to", "/project/#{pid}")
+
+    case Projects.authenticate_project(pid, String.trim(password)) do
+      {:ok, _project} ->
+        authorized = get_session(conn, :authorized_projects) || []
+        authorized = [pid | Enum.reject(authorized, &(&1 == pid))] |> Enum.take(10)
+
+        # Open redirect prevention: only allow paths starting with /project/
+        safe_redirect =
+          if String.starts_with?(redirect_to, "/project/"),
+            do: redirect_to,
+            else: "/project/#{pid}"
+
+        conn
+        |> put_session(:authorized_projects, authorized)
+        |> redirect(to: safe_redirect)
+
+      {:error, _reason} ->
+        project = Projects.get_project!(pid)
+
+        conn
+        |> put_status(403)
+        |> put_flash(:error, "비밀번호가 올바르지 않습니다.")
+        |> assign(:project, project)
+        |> assign(:page_title, "비밀번호 입력 - #{project.name}")
+        |> assign(:meta_description, "이 프로젝트에 접근하려면 비밀번호가 필요합니다.")
+        |> assign(:redirect_to, redirect_to)
+        |> render(:password_required)
+    end
+  end
+
+  # --- Private helpers ---
 
   defp render_task_detail(conn, project, task, pid, tid) do
     children = if task.is_group, do: Tasks.get_children(pid, tid), else: []
@@ -70,6 +123,23 @@ defmodule GanttPhoenixWeb.TaskDetailController do
     |> assign(:canonical_url, canonical_url(conn, pid, task))
     |> assign(:json_ld, json_ld)
     |> render(:show)
+  end
+
+  defp render_password_required(conn, project) do
+    conn
+    |> put_status(403)
+    |> assign(:project, project)
+    |> assign(:page_title, "비밀번호 입력 - #{project.name}")
+    |> assign(:meta_description, "이 프로젝트에 접근하려면 비밀번호가 필요합니다.")
+    |> assign(:redirect_to, conn.request_path)
+    |> render(:password_required)
+  end
+
+  defp render_404(conn) do
+    conn
+    |> put_status(:not_found)
+    |> put_view(GanttPhoenixWeb.ErrorHTML)
+    |> render(:"404")
   end
 
   defp build_meta_description(task, project) do
@@ -107,10 +177,9 @@ defmodule GanttPhoenixWeb.TaskDetailController do
   defp check_read_access(conn, project) do
     if project.require_password_for_access do
       authorized_ids = get_session(conn, :authorized_projects) || []
-      if project.id in authorized_ids, do: :ok, else: {:error, :unauthorized}
+      if project.id in authorized_ids, do: :ok, else: {:error, :requires_password}
     else
       :ok
     end
   end
-
 end

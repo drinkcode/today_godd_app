@@ -27,6 +27,9 @@ defmodule GanttPhoenixWeb.Router do
     get "/project/:project_id/t/:task_id/:slug", TaskDetailController, :show
     get "/project/:project_id/t/:task_id", TaskDetailController, :show_redirect
 
+    # Password authentication (POST)
+    post "/project/:project_id/authenticate", TaskDetailController, :authenticate
+
     # Sitemap
     get "/sitemap.xml", SitemapController, :index
   end
