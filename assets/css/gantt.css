@@ -13,6 +13,70 @@ body.gantt-layout {
     user-select: none;
 }
 
+/* Calendar View Styles */
+.calendar-view-container {
+    position: relative;
+    width: 100%;
+    min-height: 400px;
+}
+
+.calendar-date-column {
+    position: absolute;
+    border-right: 1px solid #ddd;
+    padding: 4px 2px;
+    box-sizing: border-box;
+    transition: background-color 0.2s;
+}
+
+.calendar-date-column.weekend {
+    background-color: rgba(200, 200, 200, 0.1);
+}
+
+.calendar-date-column:hover {
+    background-color: rgba(33, 150, 243, 0.05) !important;
+}
+
+.calendar-task-card {
+    position: relative;
+    padding: 4px;
+    border-radius: 4px;
+    font-size: 11px;
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    box-sizing: border-box;
+    transition: all 0.2s ease;
+    user-select: none;
+}
+
+.calendar-task-card:hover {
+    transform: translateX(2px);
+    box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+    z-index: 10;
+}
+
+.calendar-task-card.group-card {
+    font-weight: bold;
+    color: white;
+}
+
+.calendar-task-card.task-card {
+    color: #333;
+}
+
+.calendar-task-card.selected {
+    box-shadow: 0 0 6px rgba(0,0,0,0.5) !important;
+    border: 2px solid #333 !important;
+    transform: scale(1.02);
+    z-index: 20;
+}
+
+/* 캘린더 뷰에서 타임라인 패널 전체 사용 */
+.timeline-panel.calendar-mode {
+    width: 100% !important;
+}
+
 .controls-panel {
     display: flex;
     flex-wrap: nowrap;

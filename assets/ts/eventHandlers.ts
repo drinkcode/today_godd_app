@@ -302,6 +302,27 @@ export const buttonBindings: ButtonBinding[] = [
         },
     },
     {
+        elementId: 'toggleViewModeBtn',
+        event: 'click',
+        description: '뷰 모드 전환 (타임라인/캘린더)',
+        handler: () => {
+            // 뷰 모드 토글
+            state.viewMode = state.viewMode === 'timeline' ? 'calendar' : 'timeline';
+
+            // 버튼 텍스트 업데이트
+            const btn = document.getElementById('toggleViewModeBtn') as HTMLButtonElement;
+            if (btn) {
+                btn.textContent = state.viewMode === 'timeline' ? '📊 타임라인' : '📅 캘린더';
+            }
+
+            // localStorage에 저장
+            localStorage.setItem('gantt_viewMode', state.viewMode);
+
+            // 화면 재렌더링
+            renderGantt();
+        },
+    },
+    {
         elementId: 'baselineToggleButton',
         event: 'click',
         description: '기준선 설정 모드 토글',
@@ -331,3 +352,22 @@ export function initButtonBindings(bindings: ButtonBinding[]): void {
 
 // localStorage에서 기준선 위치 불러오기
 loadBaselinePosition();
+
+// localStorage에서 뷰 모드 불러오기
+export function loadViewMode(): void {
+    const savedViewMode = localStorage.getItem('gantt_viewMode') as 'timeline' | 'calendar';
+    if (savedViewMode && (savedViewMode === 'timeline' || savedViewMode === 'calendar')) {
+        state.viewMode = savedViewMode;
+
+        // 버튼 텍스트 업데이트
+        setTimeout(() => {
+            const btn = document.getElementById('toggleViewModeBtn') as HTMLButtonElement;
+            if (btn) {
+                btn.textContent = state.viewMode === 'timeline' ? '📊 타임라인' : '📅 캘린더';
+            }
+        }, 100);
+    }
+}
+
+// 뷰 모드 불러오기
+loadViewMode();

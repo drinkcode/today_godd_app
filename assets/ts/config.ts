@@ -1,4 +1,4 @@
-import type { AppState } from './types';
+import type { AppState, ViewMode, CalendarViewSettings } from './types';
 
 /**
  * 간트 차트 애플리케이션의 전역 설정 및 상태 관리
@@ -19,6 +19,16 @@ export const INDENT_WIDTH: number = 20;
 
 /** 가상 스크롤 버퍼 크기 */
 export const BUFFER_SIZE: number = 20;
+
+/* ===== 캘린더 뷰 상수 ===== */
+
+/** 캘린더 뷰 기본 설정 */
+export const DEFAULT_CALENDAR_SETTINGS: CalendarViewSettings = {
+    cardHeight: 30,
+    cardMargin: 4,
+    columnMinHeight: 400,
+    maxTaskNameLength: 15
+};
 
 /* ===== 타임라인 기본 범위 계산 ===== */
 
@@ -47,6 +57,10 @@ export const state: AppState = {
     // 렌더링
     renderCallCount: 0,
     isRendering: false,
+
+    // 뷰 모드
+    viewMode: 'timeline' as ViewMode,
+    calendarViewSettings: { ...DEFAULT_CALENDAR_SETTINGS },
 
     // 타임라인 범위
     timelineStartDate: defaultDateRange.start,

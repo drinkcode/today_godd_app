@@ -94,6 +94,29 @@ export interface TaskBlock {
 }
 
 /**
+ * 뷰 모드 타입
+ *
+ * 간트 차트의 표시 방식을 정의합니다.
+ */
+export type ViewMode = 'timeline' | 'calendar';
+
+/**
+ * 캘린더 뷰 설정 인터페이스
+ *
+ * 캘린더 뷰 관련 설정값들을 정의합니다.
+ */
+export interface CalendarViewSettings {
+    /** 작업 카드 높이 (픽셀) */
+    cardHeight: number;
+    /** 작업 카드 간격 (픽셀) */
+    cardMargin: number;
+    /** 날짜 컬럼 최소 높이 (픽셀) */
+    columnMinHeight: number;
+    /** 작업명 최대 표시 길이 */
+    maxTaskNameLength: number;
+}
+
+/**
  * 애플리케이션 상태 인터페이스
  *
  * 전체 애플리케이션의 상태를 중앙 집중적으로 관리합니다.
@@ -104,6 +127,12 @@ export interface AppState {
     renderCallCount: number;
     /** 현재 렌더링 진행 중 여부 (중복 방지) */
     isRendering: boolean;
+
+    /* ===== 뷰 모드 ===== */
+    /** 현재 뷰 모드 (timeline: 기본 간트뷰, calendar: 날짜별 스택뷰) */
+    viewMode: ViewMode;
+    /** 캘린더 뷰 설정 */
+    calendarViewSettings: CalendarViewSettings;
 
     /* ===== 타임라인 범위 ===== */
     /** 타임라인 시작 날짜 */

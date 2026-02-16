@@ -1,5 +1,5 @@
 import type { Task, ElementConfig } from './types';
-import { state, DAY_WIDTH, ROW_HEIGHT, INDENT_WIDTH, BUFFER_SIZE } from './config';
+import { state, DAY_WIDTH, ROW_HEIGHT, INDENT_WIDTH, BUFFER_SIZE, DEFAULT_CALENDAR_SETTINGS } from './config';
 import { formatDate, addDaysToDate, dateDiffInDays, getTaskDepth, isTaskEffectivelyVisible, reorderTasksForHierarchy, updateAllGroupDates, calculateGroupDates, getTasksDateRange, calculateBaselineVisualPosition, createElement, getBlockToMove, scrollToDate, updateBaselineAfterGroupToggle } from './utils';
 import { getDefaultValues, markDirtyTask } from './data';
 import { selectTask, updateSelectionUI, enableTaskSelection, addEventListenersToGroupItems, addEventListenersToTaskActions } from './tasks';
@@ -7,6 +7,7 @@ import { enableTimeLineDragAndDrop, enableTaskListDragAndDrop } from './dragdrop
 import { enableTaskListResizing, enableTaskBarResizing } from './resizing';
 import { LS_KEY_TASK_LIST_WIDTH } from './constants';
 import { isMobile, refreshMobileEditor } from './mobileEditor';
+import { openEditTaskModal } from './modal';
 
 // ========================================
 // DOM 요소 참조
@@ -32,6 +33,9 @@ export const timelineScrollable = document.getElementById('timelineScrollable') 
 
 /** 타임라인 콘텐츠 래퍼 */
 export const timelineContentWrapper = document.querySelector('.timeline-content-wrapper') as HTMLElement;
+
+/** 타임라인 패널 */
+export const timelinePanel = document.getElementById('timelinePanel') as HTMLElement;
 
 // ========================================
 // 타임라인 그리드 요소
@@ -200,17 +204,44 @@ export function renderGantt(): void {
         const totalContentHeight = state.visibleTasksCache.length * ROW_HEIGHT;
         timelineContentWrapper.style.height = `${totalContentHeight}px`;
 
-        // 6. 그리드 생성 및 렌더링
-        createGridContainers();
-        renderGridLines(totalContentHeight);
+        // 6. 뷰 모드에 따른 렌더링 분기
+        if (state.viewMode === 'calendar') {
+            // 캘린더 뷰: 작업 목록 숨기고 캘린더 렌더링
 
-        // 7. 작업 렌더링
-        renderVisibleTasks();
+            // 기존 타임라인 요소 완전 제거
+            timelineGrid.innerHTML = '';
 
-        // 8. 이벤트 및 리사이저
-        setupScrollListeners();
-        taskListPanel.appendChild(createElement({ tag: 'div', className: 'task-list-resizer' }));
-        enableTaskListResizing();
+            // 작업 목록 패널 숨기기 (내용은 유지)
+            taskListPanel.style.display = 'none';
+            timelinePanel.style.width = '100%';
+
+            // 캘린더 뷰 렌더링
+            renderCalendarView();
+        } else {
+            // 타임라인 뷰: 기존 렌더링 방식
+
+            // 작업 목록 패널이 숨겨진 경우 표시
+            if (taskListPanel.style.display === 'none') {
+                taskListPanel.style.display = 'flex';
+                timelinePanel.style.width = '';
+            }
+
+            // 그리드 생성 및 렌더링
+            createGridContainers();
+            renderGridLines(totalContentHeight);
+
+            // 작업 렌더링
+            renderVisibleTasks();
+
+            // 이벤트 및 리사이저
+            setupScrollListeners();
+
+            // 리사이저가 없으면 추가
+            if (!taskListPanel.querySelector('.task-list-resizer')) {
+                taskListPanel.appendChild(createElement({ tag: 'div', className: 'task-list-resizer' }));
+            }
+            enableTaskListResizing();
+        }
 
         // 9. 모바일 에디터 갱신
         if (isMobile()) {
@@ -309,7 +340,32 @@ function handleTaskListScroll(): void {
  * 현재 스크롤 위치에 따라 가시적인 작업만 렌더링 (가상 스크롤)
  * 성능 최적화를 위해 뷰포트에 보이는 작업과 버퍼 영역의 작업만 DOM에 추가
  */
+/**
+ * 뷰 전환 시 모든 작업을 렌더링 (가상 스크롤 없이)
+ * 타임라인 뷰로 전환할 때 사용
+ */
+export function renderAllTasksForViewSwitch(): void {
+    const tasksMap: Map<string, Task> = new Map(state.allTasksReordered.map(task => [task.id, task]));
+
+    // 모든 작업 렌더링
+    renderTaskListItems(state.visibleTasksCache, 0, state.visibleTasksCache.length - 1, tasksMap);
+    renderTaskBars(state.visibleTasksCache, 0, state.visibleTasksCache.length - 1, tasksMap);
+
+    // 이벤트 설정
+    enableTaskSelection();
+    addEventListenersToGroupItems();
+    addEventListenersToTaskActions();
+    addEventListenersToGroupToggleButtons();
+    enableTimeLineDragAndDrop();
+    enableTaskListDragAndDrop();
+    enableTaskBarResizing();
+    updateSelectionUI();
+}
+
 export function renderVisibleTasks(): void {
+    // 캘린더 뷰에서는 타임라인 작업 렌더링 스킵
+    if (state.viewMode === 'calendar') return;
+
     const tasksMap: Map<string, Task> = new Map(state.allTasksReordered.map(task => [task.id, task]));
 
     // 현재 스크롤 위치와 뷰포트 높이 계산
@@ -639,6 +695,199 @@ function renderBaselineIfExists(): void {
 // 리사이징 기능
 // ========================================
 
+// ========================================
+// 캘린더 뷰 렌더링 함수
+// ========================================
+
+/**
+ * 캘린더 뷰를 렌더링합니다.
+ * 작업들을 날짜별로 그룹화하여 세로로 쌓는 형태로 표시합니다.
+ */
+function renderCalendarView(): void {
+    // 타임라인 그리드 완전 초기화
+    timelineGrid.innerHTML = '';
+
+    // 기존 그리드 배경/라인 제거를 위해 클래스 확인
+    timelineGrid.querySelectorAll('.timeline-grid-background, .timeline-grid-lines').forEach(el => {
+        el.remove();
+    });
+
+    // 날짜별로 작업 그룹화
+    const tasksByDate = groupTasksByDate(state.visibleTasksCache);
+
+    // 캘린더 컨테이너 생성
+    const calendarContainer = createElement({
+        tag: 'div',
+        className: 'calendar-view-container',
+        style: {
+            position: 'relative',
+            width: (state.datesInRange.length * DAY_WIDTH) + 'px',
+            minHeight: state.calendarViewSettings.columnMinHeight + 'px',
+            display: 'flex',
+            flexDirection: 'row'
+        } as any
+    });
+
+    // 각 날짜별 컬럼 생성
+    state.datesInRange.forEach((date, index) => {
+        const dateStr = formatDate(date);
+        const tasksForDate = tasksByDate[dateStr] || [];
+        const isWeekend = date.getDay() === 0 || date.getDay() === 6;
+
+        // 날짜 컬럼 생성
+        const dateColumn = createElement({
+            tag: 'div',
+            className: `calendar-date-column ${isWeekend ? 'weekend' : ''}`,
+            dataset: { date: dateStr },
+            style: {
+                position: 'absolute',
+                left: (index * DAY_WIDTH) + 'px',
+                width: DAY_WIDTH + 'px',
+                minHeight: state.calendarViewSettings.columnMinHeight + 'px',
+                borderRight: '1px solid #ddd',
+                backgroundColor: isWeekend ? 'rgba(200, 200, 200, 0.1)' : 'transparent',
+                padding: '4px 2px',
+                boxSizing: 'border-box'
+            } as any
+        });
+
+        // 작업 카드들 렌더링
+        tasksForDate.forEach((task, taskIndex) => {
+            const taskCard = createTaskCard(task, taskIndex);
+            dateColumn.appendChild(taskCard);
+        });
+
+        calendarContainer.appendChild(dateColumn);
+    });
+
+    timelineGrid.appendChild(calendarContainer);
+
+    // 캘린더 뷰 높이 조정
+    const taskCounts = Object.values(tasksByDate).map(tasks => tasks.length);
+    const maxTasks = taskCounts.length > 0 ? Math.max(...taskCounts) : 0;
+    const requiredHeight = Math.max(
+        state.calendarViewSettings.columnMinHeight,
+        maxTasks * (state.calendarViewSettings.cardHeight + state.calendarViewSettings.cardMargin) + 20
+    );
+    timelineContentWrapper.style.height = requiredHeight + 'px';
+
+    // 스크롤 위치 초기화
+    timelineScrollable.scrollTop = 0;
+
+    // 캘린더 뷰에서도 이벤트 핸들러 설정
+    setupCalendarViewEvents();
+}
+
+/**
+ * 작업들을 날짜별로 그룹화합니다.
+ * @param tasks - 그룹화할 작업 배열
+ * @returns 날짜를 키로, 작업 배열을 값으로 하는 객체
+ */
+function groupTasksByDate(tasks: Task[]): Record<string, Task[]> {
+    const grouped: Record<string, Task[]> = {};
+
+    tasks.forEach(task => {
+        if (!task.start || !task.end) return;
+
+        const startDate = new Date(task.start);
+        const endDate = new Date(task.end);
+
+        // 작업이 걸쳐있는 모든 날짜에 추가
+        const current = new Date(startDate);
+        while (current <= endDate) {
+            const dateStr = formatDate(current);
+            if (!grouped[dateStr]) {
+                grouped[dateStr] = [];
+            }
+            grouped[dateStr].push(task);
+            current.setDate(current.getDate() + 1);
+        }
+    });
+
+    return grouped;
+}
+
+/**
+ * 작업 카드를 생성합니다.
+ * @param task - 카드로 만들 작업
+ * @param index - 카드의 인덱스 (위치 계산용)
+ * @returns 생성된 카드 요소
+ */
+function createTaskCard(task: Task, index: number): HTMLElement {
+    const truncatedName = task.name.length > state.calendarViewSettings.maxTaskNameLength
+        ? task.name.substring(0, state.calendarViewSettings.maxTaskNameLength) + '...'
+        : task.name;
+
+    const cardStyle: Partial<CSSStyleDeclaration> = {
+        position: 'relative',
+        height: state.calendarViewSettings.cardHeight + 'px',
+        marginBottom: state.calendarViewSettings.cardMargin + 'px',
+        padding: '4px',
+        borderRadius: '4px',
+        fontSize: '11px',
+        cursor: 'pointer',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+        boxSizing: 'border-box',
+        lineHeight: (state.calendarViewSettings.cardHeight - 8) + 'px'
+    };
+
+    // 그룹인 경우와 일반 작업인 경우 스타일 구분
+    if (task.isGroup) {
+        cardStyle.backgroundColor = task.color || '#2196F3';
+        cardStyle.color = 'white';
+        cardStyle.fontWeight = 'bold';
+        cardStyle.border = '1px solid ' + (task.color || '#2196F3');
+    } else {
+        cardStyle.backgroundColor = hexToRgba(task.color || '#5cb85c', 0.3);
+        cardStyle.border = '1px solid ' + (task.color || '#5cb85c');
+        cardStyle.color = '#333';
+    }
+
+    // 선택된 작업 강조
+    const isSelected = state.selectedTaskIds.has(task.id);
+    if (isSelected) {
+        cardStyle.boxShadow = '0 0 4px rgba(0,0,0,0.5)';
+        cardStyle.border = '2px solid #333';
+    }
+
+    return createElement({
+        tag: 'div',
+        className: `calendar-task-card ${task.isGroup ? 'group-card' : 'task-card'} ${isSelected ? 'selected' : ''}`,
+        dataset: { taskId: task.id },
+        style: cardStyle as any,
+        text: truncatedName,
+        attrs: { title: task.name + (task.description ? '\n\n' + task.description : '') }
+    });
+}
+
+/**
+ * 캘린더 뷰의 이벤트 핸들러를 설정합니다.
+ */
+function setupCalendarViewEvents(): void {
+    // 카드 클릭 이벤트
+    const taskCards = document.querySelectorAll('.calendar-task-card');
+    taskCards.forEach(card => {
+        card.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const taskId = (card as HTMLElement).dataset.taskId;
+            if (taskId) {
+                selectTask(taskId, e as MouseEvent);
+            }
+        });
+
+        // 더블 클릭으로 편집
+        card.addEventListener('dblclick', (e) => {
+            e.stopPropagation();
+            const taskId = (card as HTMLElement).dataset.taskId;
+            if (taskId && !state.isEditLocked) {
+                // 직접 모달 열기
+                openEditTaskModal(taskId);
+            }
+        });
+    });
+}
 
 // ========================================
 // 이벤트 핸들러 설정 함수
