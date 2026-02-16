@@ -5,6 +5,7 @@
  */
 
 // ===== 타이밍 상수 =====
+export const SAVE_DEBOUNCE_MS = 300;             // dirty 작업 디바운스 (data.ts)
 export const FRAME_THROTTLE_MS = 16;           // 60fps (dragdrop.ts:139)
 export const DOUBLE_TAP_DELAY_MS = 300;        // tasks.ts:338
 export const KEEP_ALIVE_INTERVAL_MS = 5 * 60 * 1000;    // data.ts:322

@@ -7,7 +7,7 @@
 import type { Task } from './types';
 import { state, DAY_WIDTH } from './config';
 import { formatDate, addDaysToDate, dateDiffInDays } from './utils';
-import { saveTasksOrder } from './data';
+import { markDirtyTask } from './data';
 import { renderVisibleTasks, taskListPanel } from './render';
 import { LS_KEY_TASK_LIST_WIDTH } from './constants';
 
@@ -189,7 +189,7 @@ export function enableTaskBarResizing(): void {
         if (taskIndex !== -1) {
             state.tasks[taskIndex].start = formatDate(newStartDate);
             state.tasks[taskIndex].end = formatDate(newEndDate);
-            saveTasksOrder();
+            markDirtyTask(currentResizingTask!);
             renderVisibleTasks();
         }
 

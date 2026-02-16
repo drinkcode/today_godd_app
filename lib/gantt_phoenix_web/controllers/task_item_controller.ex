@@ -4,11 +4,15 @@ defmodule GanttPhoenixWeb.TaskItemController do
   alias GanttPhoenix.Tasks
   alias GanttPhoenix.Projects
 
+  # ===========================================================================
+  # GET /api/files/:project_id/items
+  # ===========================================================================
+
   def index(conn, %{"project_id" => project_id}) do
     with {:ok, project} <- fetch_project(project_id),
          :ok <- check_authorization(conn, project) do
       items = Tasks.list_items(project_id)
-      render(conn, :index, items: items)
+      json(conn, Enum.map(items, &Tasks.convert_db_to_frontend/1))
     else
       {:error, :not_found} ->
         conn |> put_status(:not_found) |> json(%{error: "Project not found"})
@@ -17,17 +21,21 @@ defmodule GanttPhoenixWeb.TaskItemController do
     end
   end
 
+  # ===========================================================================
+  # POST /api/files/:project_id/items — bulk replace (legacy/backup)
+  # ===========================================================================
+
   def update_all(conn, %{"project_id" => project_id, "_json" => items_params}) do
     with {:ok, project} <- fetch_project(project_id),
          :ok <- check_authorization(conn, project) do
-      case Tasks.replace_items(project_id, items_params) do
-        {:ok, _result} ->
+      case Tasks.replace_all_items(project_id, items_params) do
+        {:ok, _} ->
           items = Tasks.list_items(project_id)
-          render(conn, :index, items: items)
-        {:error, _changeset} ->
+          json(conn, Enum.map(items, &Tasks.convert_db_to_frontend/1))
+        {:error, reason} ->
           conn
           |> put_status(:unprocessable_entity)
-          |> json(%{error: "Failed to update items"})
+          |> json(%{error: "Failed to update items: #{inspect(reason)}"})
       end
     else
       {:error, :not_found} ->
@@ -37,11 +45,92 @@ defmodule GanttPhoenixWeb.TaskItemController do
     end
   end
 
+  # ===========================================================================
+  # POST /api/files/:project_id/items/create — single item creation
+  # ===========================================================================
+
+  def create_one(conn, %{"project_id" => project_id} = params) do
+    with {:ok, project} <- fetch_project(project_id),
+         :ok <- check_authorization(conn, project) do
+      attrs = Tasks.convert_frontend_to_db(params, project_id, params["sortOrder"] || 0)
+
+      case Tasks.create_item(attrs) do
+        {:ok, item} ->
+          conn
+          |> put_status(:created)
+          |> json(Tasks.convert_db_to_frontend(item))
+        {:error, changeset} ->
+          conn
+          |> put_status(:unprocessable_entity)
+          |> json(%{error: "Creation failed", details: inspect(changeset.errors)})
+      end
+    else
+      {:error, :not_found} ->
+        conn |> put_status(:not_found) |> json(%{error: "Project not found"})
+      {:error, :unauthorized} ->
+        conn |> put_status(:forbidden) |> json(%{error: "Access denied"})
+    end
+  end
+
+  # ===========================================================================
+  # PATCH /api/files/:project_id/items/:id — single item update
+  # ===========================================================================
+
+  def update_one(conn, %{"project_id" => project_id, "id" => id} = params) do
+    with {:ok, project} <- fetch_project(project_id),
+         :ok <- check_authorization(conn, project) do
+      attrs = convert_patch_params(params)
+
+      case Tasks.update_item(id, attrs) do
+        {:ok, item} ->
+          json(conn, Tasks.convert_db_to_frontend(item))
+        {:error, :not_found} ->
+          conn |> put_status(:not_found) |> json(%{error: "Item not found"})
+        {:error, changeset} ->
+          conn
+          |> put_status(:unprocessable_entity)
+          |> json(%{error: "Update failed", details: inspect(changeset.errors)})
+      end
+    else
+      {:error, :not_found} ->
+        conn |> put_status(:not_found) |> json(%{error: "Project not found"})
+      {:error, :unauthorized} ->
+        conn |> put_status(:forbidden) |> json(%{error: "Access denied"})
+    end
+  end
+
+  # ===========================================================================
+  # PUT /api/files/:project_id/items/reorder — batch reorder
+  # ===========================================================================
+
+  def reorder(conn, %{"project_id" => project_id, "_json" => items_order}) do
+    with {:ok, project} <- fetch_project(project_id),
+         :ok <- check_authorization(conn, project) do
+      case Tasks.reorder_items(project_id, items_order) do
+        {:ok, _} ->
+          json(conn, %{success: true})
+        {:error, reason} ->
+          conn
+          |> put_status(:unprocessable_entity)
+          |> json(%{error: "Reorder failed: #{inspect(reason)}"})
+      end
+    else
+      {:error, :not_found} ->
+        conn |> put_status(:not_found) |> json(%{error: "Project not found"})
+      {:error, :unauthorized} ->
+        conn |> put_status(:forbidden) |> json(%{error: "Access denied"})
+    end
+  end
+
+  # ===========================================================================
+  # DELETE /api/files/:project_id/items/:id
+  # ===========================================================================
+
   def delete(conn, %{"project_id" => project_id, "id" => id}) do
     with {:ok, project} <- fetch_project(project_id),
          :ok <- check_authorization(conn, project) do
       case Tasks.delete_item_with_descendants(project_id, id) do
-        {:ok, _result} ->
+        {:ok, _count} ->
           json(conn, %{success: true})
         {:error, :not_found} ->
           conn
@@ -55,6 +144,44 @@ defmodule GanttPhoenixWeb.TaskItemController do
         conn |> put_status(:forbidden) |> json(%{error: "Access denied"})
     end
   end
+
+  # ===========================================================================
+  # Private helpers
+  # ===========================================================================
+
+  @camel_to_snake %{
+    "name" => :name,
+    "isGroup" => :is_group,
+    "parentId" => :parent_id,
+    "sortOrder" => :sort_order,
+    "color" => :color,
+    "isCollapsed" => :is_collapsed,
+    "start" => :start_date,
+    "end" => :end_date,
+    "description" => :description,
+    "pinToToday" => :pin_to_today,
+    "pinToTop" => :pin_to_top
+  }
+
+  defp convert_patch_params(params) do
+    Enum.reduce(@camel_to_snake, %{}, fn {camel_key, snake_key}, acc ->
+      case Map.get(params, camel_key) do
+        nil -> acc
+        value ->
+          converted =
+            case snake_key do
+              :parent_id -> normalize_parent_id(value)
+              _ -> value
+            end
+          Map.put(acc, snake_key, converted)
+      end
+    end)
+  end
+
+  defp normalize_parent_id(nil), do: nil
+  defp normalize_parent_id("null"), do: nil
+  defp normalize_parent_id(""), do: nil
+  defp normalize_parent_id(id), do: id
 
   defp fetch_project(project_id) do
     if String.ends_with?(project_id, "_backup") do

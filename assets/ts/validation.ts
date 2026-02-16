@@ -7,7 +7,7 @@
 import type { Task, ValidationRule } from './types';
 import { state } from './config';
 import { formatDate } from './utils';
-import { saveTasksOrder } from './data';
+import { saveBulk } from './data';
 import { renderGantt } from './render';
 
 // ============================================================================
@@ -183,7 +183,7 @@ export function generateDummyTasks(count: number = 100): Task[] {
 export async function generateMassiveDummyTasks(count: number): Promise<number> {
     const newTasks: Task[] = generateDummyTasks(count);
     state.tasks = state.tasks.concat(newTasks);
-    await saveTasksOrder();
+    await saveBulk();
     renderGantt();
     return newTasks.length;
 }

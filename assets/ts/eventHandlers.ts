@@ -1,7 +1,7 @@
 import type { KeyboardShortcut, ButtonBinding } from './types';
 import { state } from './config';
 import { scrollToDate, getTodayDate, loadBaselinePosition, toggleBaselineMode, removeBaseline } from './utils';
-import { saveTasksOrder, updateProjectThumbnail } from './data';
+import { saveBulk, updateProjectThumbnail } from './data';
 import { renderGantt, renderVisibleTasks } from './render';
 import { addTask, deleteSelectedTasks, collapseAllGroups, expandAllGroups, toggleGroupColorMode } from './tasks';
 import { openDefaultValueModal } from './modal';
@@ -286,7 +286,7 @@ export const buttonBindings: ButtonBinding[] = [
             state.timelineStartDate = startDateObj;
             state.timelineEndDate = endDateObj;
             resetAllScrollPositions();
-            await saveTasksOrder();
+            await saveBulk();
             renderGantt();
         },
     },

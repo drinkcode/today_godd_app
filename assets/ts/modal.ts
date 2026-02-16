@@ -1,7 +1,7 @@
 import type { Task } from './types';
 import { state } from './config';
 import { formatDate, convertYouTubeLinks } from './utils';
-import { saveTasksOrder, generateUniqueId, getDefaultValues } from './data';
+import { markDirtyTask, generateUniqueId, getDefaultValues } from './data';
 import { renderGantt } from './render';
 import { colorManager } from './colorManager';
 import { initImageUpload } from './imageUpload';
@@ -365,7 +365,7 @@ async function saveTaskChanges(): Promise<void> {
 
     try {
         // 변경사항 저장 및 화면 갱신
-        await saveTasksOrder();
+        markDirtyTask(taskId);
         renderGantt();
 
         // 색상 매니저에 색상 저장

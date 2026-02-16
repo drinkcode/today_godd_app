@@ -1,7 +1,7 @@
 import type { Task, ElementConfig } from './types';
 import { state, DAY_WIDTH, ROW_HEIGHT, INDENT_WIDTH, BUFFER_SIZE } from './config';
 import { formatDate, addDaysToDate, dateDiffInDays, getTaskDepth, isTaskEffectivelyVisible, reorderTasksForHierarchy, updateAllGroupDates, calculateGroupDates, getTasksDateRange, calculateBaselineVisualPosition, createElement, getBlockToMove, scrollToDate, updateBaselineAfterGroupToggle } from './utils';
-import { getDefaultValues, saveTasksOrder } from './data';
+import { getDefaultValues, markDirtyTask } from './data';
 import { selectTask, updateSelectionUI, enableTaskSelection, addEventListenersToGroupItems, addEventListenersToTaskActions } from './tasks';
 import { enableTimeLineDragAndDrop, enableTaskListDragAndDrop } from './dragdrop';
 import { enableTaskListResizing, enableTaskBarResizing } from './resizing';
@@ -677,7 +677,7 @@ async function groupToggleButtonClickHandler(this: Element, e: Event): Promise<v
         updateBaselineAfterGroupToggle(state.tasks);
 
         // 변경사항 저장 및 다시 렌더링
-        await saveTasksOrder();
+        markDirtyTask(taskId);
         renderGantt();
     }
 }

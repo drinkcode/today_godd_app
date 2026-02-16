@@ -1,7 +1,7 @@
 import type { Task } from './types';
 import { state, DAY_WIDTH, ROW_HEIGHT } from './config';
 import { formatDate, dateDiffInDays, addDaysToDate, reorderTasksForHierarchy, isTaskEffectivelyVisible, getBlockToMove, getTaskMovementBoundaries, getActualIndexInTasksArray, moveGroupAndChildren, updateAllGroupDates, collectDescendantIds } from './utils';
-import { saveTasksOrder } from './data';
+import { markDirtyTask, markDirtyReorder } from './data';
 import { renderGantt, renderVisibleTasks, taskListScrollable, timelineScrollable, timelineContentWrapper } from './render';
 import { selectTask } from './tasks';
 import { broadcastTaskChange } from './syncManager';
@@ -299,7 +299,8 @@ export function enableTimeLineDragAndDrop(): void {
             }
 
             // 변경사항 저장
-            saveTasksOrder();
+            selectedIds.forEach(id => markDirtyTask(id));
+            if (positionChanged) markDirtyReorder();
 
             // 위치가 변경된 경우 전체 렌더링, 날짜만 변경된 경우 가시 영역만 렌더링
             if (positionChanged) {
@@ -820,7 +821,7 @@ export function enableTaskListDragAndDrop(): void {
             tasksIdMap.clear();
 
             // 변경사항 저장 및 화면 갱신
-            await saveTasksOrder();
+            markDirtyReorder();
             renderGantt();
         } else {
             // 위치 변경이 없는 경우

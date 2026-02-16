@@ -9,7 +9,7 @@
 import type { Task } from './types';
 import { state } from './config';
 import { MOBILE_BREAKPOINT } from './constants';
-import { saveTasksOrder } from './data';
+import { markDirtyTask } from './data';
 import { addTask, deleteSelectedTasks } from './tasks';
 import { reorderTasksForHierarchy, isTaskEffectivelyVisible, getTaskDepth, convertYouTubeLinks } from './utils';
 import { initImageUpload } from './imageUpload';
@@ -134,7 +134,7 @@ export function renderSidebarList(): void {
             toggle.addEventListener('click', async (e) => {
                 e.stopPropagation();
                 task.isCollapsed = !task.isCollapsed;
-                await saveTasksOrder();
+                markDirtyTask(task.id);
                 renderSidebarList();
             });
             item.appendChild(toggle);
@@ -329,7 +329,7 @@ async function autoSaveCurrentTask(): Promise<void> {
     }
 
     try {
-        await saveTasksOrder();
+        markDirtyTask(currentEditingTaskId!);
 
         // 사이드바 항목 이름/색상 업데이트
         updateSidebarItemInfo(task.id, task.name, task.color);

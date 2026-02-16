@@ -1,0 +1,37 @@
+defmodule GanttPhoenix.Tasks.TaskItem do
+  use Ecto.Schema
+  import Ecto.Changeset
+
+  @primary_key {:id, :string, autogenerate: false}
+  schema "task_items" do
+    field :project_id, :string
+    field :name, :string, default: ""
+    field :is_group, :boolean, default: false
+    field :parent_id, :string
+    field :sort_order, :integer, default: 0
+    field :color, :string, default: "#4CAF50"
+    field :is_collapsed, :boolean, default: false
+    field :start_date, :string
+    field :end_date, :string
+    field :description, :string, default: ""
+    field :pin_to_today, :boolean, default: false
+    field :pin_to_top, :boolean, default: false
+
+    timestamps()
+  end
+
+  @required_fields [:id, :project_id, :name]
+  @optional_fields [:is_group, :parent_id, :sort_order, :color, :is_collapsed,
+                     :start_date, :end_date, :description, :pin_to_today, :pin_to_top]
+
+  def changeset(task_item, attrs) do
+    task_item
+    |> cast(attrs, @required_fields ++ @optional_fields)
+    |> validate_required(@required_fields)
+  end
+
+  def update_changeset(task_item, attrs) do
+    task_item
+    |> cast(attrs, @optional_fields ++ [:name])
+  end
+end

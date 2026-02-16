@@ -1,7 +1,7 @@
 import type { Task, DefaultValues } from './types';
 import { state, DAY_WIDTH, ROW_HEIGHT } from './config';
 import { formatDate, addDaysToDate, getTodayDate, isDateInRange, getClosestDateInRange, reorderTasksForHierarchy, isTaskEffectivelyVisible, setBaselinePosition, toggleBaselineMode, updateBaselineAfterGroupToggle, scrollToDate, getBlockToMove, collectDescendantIds } from './utils';
-import { saveTasksOrder, loadTasksOrder, generateUniqueId, getDefaultValues, getApiBaseUrl } from './data';
+import { loadTasksOrder, generateUniqueId, getDefaultValues, getApiBaseUrl, createTaskOnServer, markDirtyTask, markDirtyReorder } from './data';
 import { renderGantt, renderVisibleTasks, taskListPanel, timelineGrid, timelineScrollable } from './render';
 import { openEditTaskModal } from './modal';
 import { broadcastTaskChange } from './syncManager';
@@ -564,7 +564,7 @@ async function groupToggleClickHandler(this: Element, e: Event): Promise<void> {
     if (groupTask && groupTask.isGroup) {
        groupTask.isCollapsed = !groupTask.isCollapsed;
        updateBaselineAfterGroupToggle(state.tasks);
-       await saveTasksOrder();
+       markDirtyTask(taskId);
        renderGantt();
     }
 }
@@ -606,7 +606,7 @@ async function groupItemClickHandler(this: Element, e: Event): Promise<void> {
     if (groupTask && groupTask.isGroup) {
        groupTask.isCollapsed = !groupTask.isCollapsed;
        updateBaselineAfterGroupToggle(state.tasks);
-       await saveTasksOrder();
+       markDirtyTask(taskId);
        renderGantt();
     }
 }
@@ -691,8 +691,9 @@ async function addSubTaskBtnClickHandler(this: Element, e: Event): Promise<void>
         let insertAtIndex: number = parentIndex + 1;
         state.tasks.splice(insertAtIndex, 0, newTask);
 
-        // 변경사항 저장 및 UI 업데이트
-        await saveTasksOrder();
+        // 서버에 개별 생성 및 리오더
+        await createTaskOnServer(newTask, insertAtIndex);
+        markDirtyReorder();
         renderGantt();
     }
 }
@@ -729,8 +730,9 @@ async function addSubGroupBtnClickHandler(this: Element, e: Event): Promise<void
         let insertAtIndex: number = parentIndex + 1;
         state.tasks.splice(insertAtIndex, 0, newGroup);
 
-        // 변경사항 저장 및 UI 업데이트
-        await saveTasksOrder();
+        // 서버에 개별 생성 및 리오더
+        await createTaskOnServer(newGroup, insertAtIndex);
+        markDirtyReorder();
         renderGantt();
     }
 }
@@ -822,8 +824,9 @@ export async function addTask(parentId: string | null = null, type: 'task' | 'gr
             state.tasks.unshift(newTask);
         }
     }
-    // 변경사항 저장 및 UI 업데이트
-    await saveTasksOrder();
+    // 서버에 개별 생성 및 리오더
+    await createTaskOnServer(newTask, state.tasks.indexOf(newTask));
+    markDirtyReorder();
     renderGantt();
 
     // 실시간 동기화: 작업 생성 이벤트 브로드캐스트
@@ -887,8 +890,9 @@ export async function addSubTask(parentId: string, subTaskName: string = '새 �
         let insertAtIndex: number = parentIndex + 1;
         state.tasks.splice(insertAtIndex, 0, newSubTask);
 
-        // 변경사항 저장 및 UI 업데이트
-        await saveTasksOrder();
+        // 서버에 개별 생성 및 리오더
+        await createTaskOnServer(newSubTask, insertAtIndex);
+        markDirtyReorder();
         renderGantt();
     } else {
         console.error("Parent task not found for adding subtask (should not happen if first check passed).");

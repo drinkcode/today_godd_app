@@ -1,79 +1,195 @@
 defmodule GanttPhoenix.Tasks do
   @moduledoc """
-  The Tasks context using JSONB store.
+  The Tasks context — row-based storage in task_items table.
   """
 
   import Ecto.Query, warn: false
   alias GanttPhoenix.Repo
-  alias GanttPhoenix.Projects.ProjectData
+  alias GanttPhoenix.Tasks.TaskItem
 
-  @doc """
-  Returns the list of items for a given project from the JSON store.
-  """
+  # ===========================================================================
+  # LIST
+  # ===========================================================================
+
+  @doc "Returns all items for a project, ordered by sort_order."
   def list_items(project_id) do
-    case Repo.get(ProjectData, project_id) do
-      nil -> []
-      %ProjectData{items: items} -> items || []
-    end
+    TaskItem
+    |> where([t], t.project_id == ^project_id)
+    |> order_by([t], asc: t.sort_order)
+    |> Repo.all()
   end
 
-  @doc """
-  Replaces all items for a specific project by updating the JSONB column.
-  """
-  def replace_items(project_id, items_params) when is_list(items_params) do
-    # Prepare data for upsert
-    data = %{
-      project_id: project_id,
-      items: items_params
-    }
+  # ===========================================================================
+  # CREATE
+  # ===========================================================================
 
-    # Upsert logic
-    case Repo.get(ProjectData, project_id) do
-      nil ->
-        %ProjectData{}
-        |> ProjectData.changeset(data)
-        |> Repo.insert()
-      existing ->
-        existing
-        |> ProjectData.changeset(data)
-        |> Repo.update()
-    end
+  @doc "Creates a single task item."
+  def create_item(attrs) do
+    %TaskItem{}
+    |> TaskItem.changeset(attrs)
+    |> Repo.insert()
   end
 
-  @doc """
-  Deletes an item and its descendants from the JSON structure.
-  """
-  def delete_item_with_descendants(project_id, item_id) do
-    case Repo.get(ProjectData, project_id) do
+  # ===========================================================================
+  # UPDATE ONE
+  # ===========================================================================
+
+  @doc "Updates a single task item by ID."
+  def update_item(id, attrs) do
+    case Repo.get(TaskItem, id) do
       nil -> {:error, :not_found}
-      %ProjectData{items: items} = project_data ->
-        # Filter items in memory
-        new_items = remove_item_recursive(items, item_id)
-        
-        project_data
-        |> ProjectData.changeset(%{items: new_items})
+      item ->
+        item
+        |> TaskItem.update_changeset(attrs)
         |> Repo.update()
     end
   end
 
-  defp remove_item_recursive(items, target_id) do
-    # 1. Find the target item and all its children IDs
-    ids_to_remove = find_descendant_ids(items, target_id, [target_id])
-    
-    # 2. Filter out items that are in the removal list
-    Enum.reject(items, fn item -> 
-      item["id"] in ids_to_remove 
+  # ===========================================================================
+  # REORDER (100K optimized: VALUES + UPDATE JOIN, single query)
+  # ===========================================================================
+
+  @doc """
+  Batch update sort_order and parent_id for changed items.
+  Expects a list of maps: [%{"id" => ..., "sort_order" => ..., "parent_id" => ...}, ...]
+  Only changed items should be sent by the frontend for optimal performance.
+  """
+  def reorder_items(_project_id, []), do: {:ok, 0}
+
+  def reorder_items(project_id, items_order) when is_list(items_order) do
+    values =
+      items_order
+      |> Enum.map(fn item ->
+        id = item["id"] || to_string(item[:id])
+        sort = item["sort_order"] || item[:sort_order]
+        parent = normalize_parent_id(item["parent_id"] || item[:parent_id])
+        parent_sql = if parent, do: "'#{String.replace(parent, "'", "''")}'", else: "NULL"
+        safe_id = String.replace(id, "'", "''")
+        "('#{safe_id}', #{sort}, #{parent_sql})"
+      end)
+      |> Enum.join(", ")
+
+    Repo.query("""
+    UPDATE task_items ti
+    SET sort_order = v.sort_order,
+        parent_id = v.parent_id::text,
+        updated_at = NOW()
+    FROM (VALUES #{values}) AS v(id, sort_order, parent_id)
+    WHERE ti.id = v.id AND ti.project_id = $1
+    """, [project_id])
+  end
+
+  # ===========================================================================
+  # REPLACE ALL (bulk / backup, 100K optimized: insert_all + chunk)
+  # ===========================================================================
+
+  @doc """
+  Replaces ALL items for a project. Used for backup writes and legacy bulk save.
+  Deletes existing items and inserts new ones in a transaction.
+  """
+  def replace_all_items(project_id, items_params) when is_list(items_params) do
+    now = NaiveDateTime.utc_now() |> NaiveDateTime.truncate(:second)
+
+    entries =
+      items_params
+      |> Enum.with_index()
+      |> Enum.map(fn {item, index} ->
+        convert_frontend_to_db(item, project_id, index)
+        |> Map.put(:inserted_at, now)
+        |> Map.put(:updated_at, now)
+      end)
+
+    Repo.transaction(fn ->
+      TaskItem
+      |> where([t], t.project_id == ^project_id)
+      |> Repo.delete_all()
+
+      entries
+      |> Enum.chunk_every(5000)
+      |> Enum.each(fn chunk ->
+        Repo.insert_all(TaskItem, chunk, on_conflict: :nothing)
+      end)
     end)
   end
 
-  defp find_descendant_ids(items, parent_id, acc) do
-    children = Enum.filter(items, fn item -> item["parentId"] == parent_id end)
-    child_ids = Enum.map(children, & &1["id"])
-    
-    new_acc = acc ++ child_ids
-    
-    Enum.reduce(child_ids, new_acc, fn child_id, current_acc -> 
-      find_descendant_ids(items, child_id, current_acc)
-    end) |> Enum.uniq()
+  # ===========================================================================
+  # DELETE (recursive CTE for descendants)
+  # ===========================================================================
+
+  @doc "Deletes an item and all its descendants."
+  def delete_item_with_descendants(project_id, item_id) do
+    descendant_ids = find_all_descendant_ids(project_id, item_id)
+    all_ids = [item_id | descendant_ids]
+
+    {count, _} =
+      TaskItem
+      |> where([t], t.project_id == ^project_id and t.id in ^all_ids)
+      |> Repo.delete_all()
+
+    {:ok, count}
   end
+
+  defp find_all_descendant_ids(project_id, parent_id) do
+    query = """
+    WITH RECURSIVE descendants AS (
+      SELECT id FROM task_items
+      WHERE project_id = $1 AND parent_id = $2
+      UNION ALL
+      SELECT ti.id FROM task_items ti
+      INNER JOIN descendants d ON ti.parent_id = d.id
+      WHERE ti.project_id = $1
+    )
+    SELECT id FROM descendants
+    """
+
+    case Repo.query(query, [project_id, parent_id]) do
+      {:ok, %{rows: rows}} -> Enum.map(rows, fn [id] -> id end)
+      _ -> []
+    end
+  end
+
+  # ===========================================================================
+  # Conversion: frontend camelCase <-> DB snake_case
+  # ===========================================================================
+
+  @doc "Convert frontend camelCase map to DB snake_case attrs."
+  def convert_frontend_to_db(item, project_id, sort_order) do
+    %{
+      id: item["id"],
+      project_id: project_id,
+      name: item["name"] || "",
+      is_group: item["isGroup"] || false,
+      parent_id: normalize_parent_id(item["parentId"]),
+      sort_order: sort_order,
+      color: item["color"] || "#4CAF50",
+      is_collapsed: item["isCollapsed"] || false,
+      start_date: item["start"],
+      end_date: item["end"],
+      description: item["description"] || "",
+      pin_to_today: item["pinToToday"] || false,
+      pin_to_top: item["pinToTop"] || false
+    }
+  end
+
+  @doc "Convert DB row to frontend camelCase map."
+  def convert_db_to_frontend(%TaskItem{} = item) do
+    %{
+      "id" => item.id,
+      "name" => item.name,
+      "isGroup" => item.is_group,
+      "parentId" => item.parent_id,
+      "color" => item.color,
+      "isCollapsed" => item.is_collapsed,
+      "start" => item.start_date,
+      "end" => item.end_date,
+      "description" => item.description || "",
+      "pinToToday" => item.pin_to_today || false,
+      "pinToTop" => item.pin_to_top || false
+    }
+  end
+
+  defp normalize_parent_id(nil), do: nil
+  defp normalize_parent_id("null"), do: nil
+  defp normalize_parent_id(""), do: nil
+  defp normalize_parent_id(id), do: id
 end

@@ -14,6 +14,7 @@ import {
     lsKeyTimelineStart,
     lsKeyTimelineEnd,
     API_FILES_TEMPLATE,
+    SAVE_DEBOUNCE_MS,
 } from './constants';
 
 // ============================================================================
@@ -50,22 +51,199 @@ export function getApiBaseUrl(): string {
 }
 
 // ============================================================================
+// Dirty 추적 및 개별 저장
+//
+// 10만 개 규모 최적화: 변경된 항목만 개별 PATCH/PUT 전송
+// ============================================================================
+
+const dirtyTasks = new Set<string>();
+let dirtyReorder = false;
+let saveTaskTimer: ReturnType<typeof setTimeout> | null = null;
+let reorderTimer: ReturnType<typeof setTimeout> | null = null;
+let previousOrder: Map<string, { sortOrder: number; parentId: string | null }> = new Map();
+
+/** 현재 작업 순서의 스냅샷을 저장합니다. */
+export function snapshotOrder(): void {
+    previousOrder.clear();
+    state.tasks.forEach((task, index) => {
+        previousOrder.set(task.id, { sortOrder: index, parentId: task.parentId || null });
+    });
+}
+
+/** 미처리 변경사항 존재 여부 */
+export function hasPendingChanges(): boolean {
+    return dirtyTasks.size > 0 || dirtyReorder;
+}
+
+/** 단일 작업을 dirty로 표시 — 300ms 디바운스 후 개별 PATCH 전송 */
+export function markDirtyTask(taskId: string): void {
+    dirtyTasks.add(taskId);
+    if (saveTaskTimer) clearTimeout(saveTaskTimer);
+    saveTaskTimer = setTimeout(() => { flushDirtyTasks(); }, SAVE_DEBOUNCE_MS);
+}
+
+/** 리오더를 dirty로 표시 — 300ms 디바운스 후 변경된 항목만 PUT 전송 */
+export function markDirtyReorder(): void {
+    dirtyReorder = true;
+    if (reorderTimer) clearTimeout(reorderTimer);
+    reorderTimer = setTimeout(() => { flushReorder(); }, SAVE_DEBOUNCE_MS);
+}
+
+/** 개별 dirty 작업을 PATCH로 전송 (10개 이하), 초과 시 벌크 폴백 */
+async function flushDirtyTasks(): Promise<void> {
+    if (dirtyTasks.size === 0) return;
+
+    const apiUrl = getApiBaseUrl();
+    if (!apiUrl) return;
+
+    const taskIds = Array.from(dirtyTasks);
+    dirtyTasks.clear();
+
+    if (taskIds.length > 10) {
+        await saveBulk();
+        return;
+    }
+
+    const promises = taskIds.map(async (taskId) => {
+        const task = state.tasks.find(t => t.id === taskId);
+        if (!task) return;
+
+        try {
+            const response = await fetch(`${apiUrl}/items/${taskId}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    name: task.name,
+                    isGroup: task.isGroup,
+                    parentId: task.parentId,
+                    color: task.color,
+                    isCollapsed: task.isCollapsed,
+                    start: task.start,
+                    end: task.end,
+                    description: task.description,
+                    pinToToday: task.pinToToday,
+                    pinToTop: task.pinToTop,
+                }),
+            });
+
+            if (!response.ok) {
+                console.error(`PATCH failed for ${taskId}: ${response.status}`);
+                dirtyTasks.add(taskId);
+            }
+        } catch (error) {
+            console.error(`PATCH error for ${taskId}:`, error);
+            dirtyTasks.add(taskId);
+        }
+    });
+
+    await Promise.all(promises);
+    broadcastTaskChange('updated', state.tasks);
+    if (shouldCreateBackup()) {
+        createBackup();
+    }
+}
+
+/** 리오더 diff를 PUT으로 전송 — 이전 스냅샷과 비교하여 변경된 항목만 전송 */
+async function flushReorder(): Promise<void> {
+    if (!dirtyReorder) return;
+    dirtyReorder = false;
+
+    const apiUrl = getApiBaseUrl();
+    if (!apiUrl) return;
+
+    const changedItems: Array<{ id: string; sort_order: number; parent_id: string | null }> = [];
+    state.tasks.forEach((task, index) => {
+        const prev = previousOrder.get(task.id);
+        if (!prev || prev.sortOrder !== index || prev.parentId !== (task.parentId || null)) {
+            changedItems.push({
+                id: task.id,
+                sort_order: index,
+                parent_id: task.parentId || null,
+            });
+        }
+    });
+
+    if (changedItems.length === 0) return;
+
+    try {
+        const response = await fetch(`${apiUrl}/items/reorder`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(changedItems),
+        });
+
+        if (response.ok) {
+            snapshotOrder();
+        } else {
+            console.error(`Reorder failed: ${response.status}`);
+            dirtyReorder = true;
+        }
+    } catch (error) {
+        console.error('Reorder error:', error);
+        dirtyReorder = true;
+    }
+    broadcastTaskChange('reordered', state.tasks);
+}
+
+/** 서버에 단일 작업을 생성합니다 (POST /items/create) */
+export async function createTaskOnServer(task: Task, sortOrder: number): Promise<boolean> {
+    const apiUrl = getApiBaseUrl();
+    if (!apiUrl) return false;
+
+    try {
+        const response = await fetch(`${apiUrl}/items/create`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                id: task.id,
+                name: task.name,
+                isGroup: task.isGroup || false,
+                parentId: task.parentId || null,
+                color: task.color,
+                isCollapsed: task.isCollapsed || false,
+                start: task.start,
+                end: task.end,
+                description: task.description || '',
+                pinToToday: task.pinToToday || false,
+                pinToTop: task.pinToTop || false,
+                sortOrder: sortOrder,
+            }),
+        });
+
+        if (!response.ok) {
+            console.error(`Create task failed: ${response.status}`);
+            return false;
+        }
+        return true;
+    } catch (error) {
+        console.error('Create task error:', error);
+        return false;
+    }
+}
+
+/** 페이지 언로드 시 dirty 데이터를 sendBeacon으로 전송 (안전망) */
+export function flushDirtyOnUnload(): void {
+    if (dirtyTasks.size === 0 && !dirtyReorder) return;
+
+    const apiUrl = getApiBaseUrl();
+    if (!apiUrl) return;
+
+    navigator.sendBeacon && navigator.sendBeacon(
+        `${apiUrl}/items`,
+        JSON.stringify(state.tasks)
+    );
+}
+
+// ============================================================================
 // API 통신 함수들
 //
 // 서버와의 데이터 동기화를 담당하는 함수들입니다.
 // ============================================================================
 
 /**
- * 현재 작업 목록을 서버에 저장합니다.
- *
- * @returns Promise<void>
- *
- * @description
- * - 전체 작업 목록을 JSON 형식으로 서버에 전송
- * - 타임라인 설정도 함께 로컬 스토리지에 저장
- * - 오류 발생 시 콘솔에 상세 오류 내용 출력
+ * 벌크 저장 — 전체 작업 목록을 서버에 POST. 백업/대량작업/폴백용.
  */
-export async function saveTasksOrder(): Promise<void> {
+export async function saveBulk(): Promise<void> {
     try {
         const apiUrl = getApiBaseUrl();
         if (!apiUrl) {
@@ -86,9 +264,12 @@ export async function saveTasksOrder(): Promise<void> {
             throw new Error(`Failed to save tasks: ${response.status} ${response.statusText}. Server: ${errorText}`);
         }
 
+        // 벌크 저장 성공 후 스냅샷 갱신 및 dirty 상태 클리어
+        snapshotOrder();
+        dirtyTasks.clear();
+        dirtyReorder = false;
 
         // 타임라인 설정 로컬 저장 (프로젝트별로 저장)
-        // 모바일(768px 이하)에서는 자동 계산된 범위를 저장하지 않음
         if (window.innerWidth > MOBILE_BREAKPOINT) {
             const projectId = postgresApi?.getCurrentProject();
             if (projectId) {
@@ -102,13 +283,20 @@ export async function saveTasksOrder(): Promise<void> {
             createBackup();
         }
 
-        // 실시간 동기화: 작업 순서 변경 이벤트 브로드캐스트
+        // 실시간 동기화
         broadcastTaskChange('reordered', state.tasks);
 
     } catch (error) {
         console.error("Error saving tasks to API (in catch block):", error);
         throw error;
     }
+}
+
+/**
+ * 하위 호환 래퍼 — saveTasksOrder() 호출자를 위해 유지.
+ */
+export async function saveTasksOrder(): Promise<void> {
+    await saveBulk();
 }
 
 /**
@@ -225,7 +413,7 @@ export async function loadTasksOrder(): Promise<void> {
                 state.tasks.some((task, index) =>
                     loadedTasks[index] && task.parentId !== loadedTasks[index].parentId)) {
                 console.log('데이터 오류가 감지되고 수정됨, 수정된 버전 저장 중...');
-                setTimeout(() => saveTasksOrder(), 1000); // 1초 후 저장 (렌더링 완료 후)
+                setTimeout(() => saveBulk(), 1000); // 1초 후 저장 (렌더링 완료 후)
             }
         } else {
             console.warn("로드된 데이터가 배열이 아님. 빈 작업 목록 사용.", loadedTasks);
@@ -245,6 +433,9 @@ export async function loadTasksOrder(): Promise<void> {
         }
         state.tasks = [];
     }
+
+    // 로드 성공 후 순서 스냅샷 저장
+    snapshotOrder();
 
     // 타임라인 설정 복원 (프로젝트별)
     const projectId = postgresApi?.getCurrentProject() || 'gantt';
@@ -477,6 +668,9 @@ export function startAutoBackup(): void {
 
 // 페이지 언로드 시 백업 (브라우저 닫을 때)
 window.addEventListener('beforeunload', () => {
+    // Dirty 작업 flush (데이터 유실 방지)
+    flushDirtyOnUnload();
+
     if (shouldCreateBackup()) {
         // 동기적으로 백업 시도 (sendBeacon 사용 - 브라우저 종료 시에도 전송 가능)
         navigator.sendBeacon && navigator.sendBeacon(
@@ -582,8 +776,9 @@ export async function addTaskFromAPI(taskData: Partial<Task>): Promise<{ success
         // 작업 추가
         state.tasks.push(newTask);
 
-        // 저장 및 렌더링
-        await saveTasksOrder();
+        // 서버에 개별 생성 + 리오더
+        await createTaskOnServer(newTask, state.tasks.length - 1);
+        markDirtyReorder();
         renderGantt();
 
         return {

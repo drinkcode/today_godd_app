@@ -63,6 +63,9 @@ defmodule GanttPhoenixWeb.Router do
     # Task Items
     get "/files/:project_id/items", TaskItemController, :index
     post "/files/:project_id/items", TaskItemController, :update_all
+    post "/files/:project_id/items/create", TaskItemController, :create_one
+    put "/files/:project_id/items/reorder", TaskItemController, :reorder
+    patch "/files/:project_id/items/:id", TaskItemController, :update_one
     delete "/files/:project_id/items/:id", TaskItemController, :delete
   end
 
