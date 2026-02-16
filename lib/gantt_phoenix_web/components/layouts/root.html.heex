@@ -38,8 +38,35 @@
     <link rel="apple-touch-icon" href={~p"/images/apple-touch-icon.png"} />
     <link rel="apple-touch-icon" sizes="180x180" href={~p"/images/apple-touch-icon.png"} />
 
-    <!-- PWA Description -->
-    <meta name="description" content="오늘도 행복한 시간을 기록하세요. 일상을 기록하는 메모장" />
+    <!-- SEO: Description -->
+    <meta name="description" content={assigns[:meta_description] || "오늘도 행복한 시간을 기록하세요. 일상을 기록하는 메모장"} />
+
+    <!-- SEO: Canonical -->
+    <%= if assigns[:canonical_url] do %>
+      <link rel="canonical" href={@canonical_url} />
+    <% end %>
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="오행시" />
+    <meta property="og:title" content={assigns[:page_title] || "오행시"} />
+    <meta property="og:description" content={assigns[:meta_description] || "오늘도 행복한 시간을 기록하세요"} />
+    <%= if assigns[:og_image] do %>
+      <meta property="og:image" content={@og_image} />
+    <% end %>
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={assigns[:page_title] || "오행시"} />
+    <meta name="twitter:description" content={assigns[:meta_description] || "오늘도 행복한 시간을 기록하세요"} />
+
+    <!-- JSON-LD Structured Data -->
+    <%= if assigns[:json_ld] do %>
+      <%= for ld <- List.wrap(@json_ld) do %>
+        <script type="application/ld+json"><%= raw(Jason.encode!(ld)) %></script>
+      <% end %>
+    <% end %>
+
     <!-- Marked.js for Markdown parsing -->
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <!-- Highlight.js for Code Syntax Highlighting -->

@@ -1,6 +1,6 @@
 import type { Task } from './types';
 import { state } from './config';
-import { formatDate, convertYouTubeLinks } from './utils';
+import { formatDate, convertYouTubeLinks, getTaskDetailUrl } from './utils';
 import { markDirtyTask, generateUniqueId, getDefaultValues } from './data';
 import { renderGantt } from './render';
 import { colorManager } from './colorManager';
@@ -202,6 +202,29 @@ export function openEditTaskModal(taskId: string, readOnly: boolean = false): vo
     taskColorInput.oninput = function() {
         colorPreviewElement.style.backgroundColor = (this as HTMLInputElement).value;
     };
+
+    // 상세 페이지 링크 업데이트
+    let detailLink = document.getElementById('modalDetailPageLink') as HTMLAnchorElement;
+    if (!detailLink) {
+        detailLink = document.createElement('a');
+        detailLink.id = 'modalDetailPageLink';
+        detailLink.className = 'modal-detail-link';
+        detailLink.target = '_blank';
+        detailLink.rel = 'noopener';
+        // modal-header-actions 안의 첫 번째 자식 앞에 삽입 (닫기 버튼 왼쪽)
+        const headerActions = modalTitle.parentElement?.querySelector('.modal-header-actions');
+        if (headerActions) {
+            headerActions.insertBefore(detailLink, headerActions.firstChild);
+        }
+    }
+    const projectMatch = window.location.pathname.match(/\/project\/([^/]+)/);
+    if (projectMatch) {
+        detailLink.href = getTaskDetailUrl(projectMatch[1], task.id, task.name);
+        detailLink.textContent = '상세 페이지 열기 ↗';
+        detailLink.style.display = '';
+    } else {
+        detailLink.style.display = 'none';
+    }
 
     // 모달 표시
     modal.style.display = 'flex';

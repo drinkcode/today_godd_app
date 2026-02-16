@@ -2,6 +2,7 @@ defmodule GanttPhoenixWeb.PageController do
   use GanttPhoenixWeb, :controller
 
   alias GanttPhoenix.Projects
+  alias GanttPhoenixWeb.SEO
 
   def home(conn, _params) do
     # Render Gantt chart application
@@ -15,6 +16,9 @@ defmodule GanttPhoenixWeb.PageController do
     conn
     |> put_root_layout(html: {GanttPhoenixWeb.Layouts, :introduce})
     |> assign(:projects, projects)
+    |> assign(:page_title, "프로젝트 목록 - 오행시")
+    |> assign(:meta_description, "오행시에서 만들어진 공개 프로젝트들을 둘러보세요.")
+    |> assign(:json_ld, SEO.web_application_json_ld())
     |> render(:projects)
   end
 
@@ -22,6 +26,9 @@ defmodule GanttPhoenixWeb.PageController do
     # Render introduce page with custom layout
     conn
     |> put_root_layout(html: {GanttPhoenixWeb.Layouts, :introduce})
+    |> assign(:page_title, "오행시 - 오늘도 행복한 시간을 기록하세요")
+    |> assign(:meta_description, "간트 차트 기반 일정 관리 웹 앱. 프로젝트의 작업과 일정을 시각적으로 관리하세요.")
+    |> assign(:json_ld, [SEO.web_application_json_ld(), SEO.faq_json_ld()])
     |> render(:introduce)
   end
 end

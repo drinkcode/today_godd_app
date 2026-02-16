@@ -728,6 +728,39 @@ export function convertYouTubeLinks(text: string): string {
 }
 
 // ====================================
+// Slug 생성 및 상세 페이지 URL
+// Slug Generation and Detail Page URL
+// ====================================
+
+/**
+ * 이름으로부터 URL-safe slug을 생성합니다 (한국어 지원).
+ * @param name - 작업/그룹 이름
+ * @returns URL-safe slug 문자열
+ */
+export function generateSlug(name: string): string {
+    if (!name) return 'untitled';
+    return name
+        .toLowerCase()
+        .replace(/[^\w\s가-힣ㄱ-ㅎㅏ-ㅣ-]/gu, '')
+        .replace(/[\s_]+/g, '-')
+        .replace(/-{2,}/g, '-')
+        .replace(/^-|-$/g, '')
+        || 'untitled';
+}
+
+/**
+ * 작업 상세 페이지 URL을 생성합니다.
+ * @param projectId - 프로젝트 ID
+ * @param taskId - 작업 ID
+ * @param taskName - 작업 이름
+ * @returns 상세 페이지 URL
+ */
+export function getTaskDetailUrl(projectId: string, taskId: string, taskName: string): string {
+    const slug = generateSlug(taskName);
+    return `/project/${projectId}/t/${taskId}/${slug}`;
+}
+
+// ====================================
 // 데이터 검증 및 정리 함수
 // Data Validation and Cleanup Functions
 // ====================================

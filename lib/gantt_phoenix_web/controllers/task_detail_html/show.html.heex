@@ -1,0 +1,117 @@
+<header class="task-detail-header">
+  <div class="task-detail-header-inner">
+    <a href="/" class="task-detail-logo">오행시</a>
+    <a href={~p"/project/#{@project.id}"} class="task-detail-gantt-link">
+      간트 차트에서 보기 →
+    </a>
+  </div>
+</header>
+
+<main class="task-detail-main">
+  <%!-- Breadcrumb --%>
+  <nav class="task-detail-breadcrumb" aria-label="breadcrumb">
+    <ol itemscope itemtype="https://schema.org/BreadcrumbList">
+      <li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="/">
+          <span itemprop="name">홈</span>
+        </a>
+        <meta itemprop="position" content="1" />
+      </li>
+      <li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href={~p"/project/#{@project.id}"}>
+          <span itemprop="name"><%= @project.name %></span>
+        </a>
+        <meta itemprop="position" content="2" />
+      </li>
+      <%= for {ancestor, idx} <- Enum.with_index(@parent_chain) do %>
+        <li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+          <a itemprop="item" href={~p"/project/#{@project.id}/t/#{ancestor.id}/#{GanttPhoenix.Slug.generate(ancestor.name)}"}>
+            <span itemprop="name"><%= ancestor.name %></span>
+          </a>
+          <meta itemprop="position" content={to_string(idx + 3)} />
+        </li>
+      <% end %>
+      <li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem" aria-current="page">
+        <span itemprop="name"><%= @task.name %></span>
+        <meta itemprop="position" content={to_string(length(@parent_chain) + 3)} />
+      </li>
+    </ol>
+  </nav>
+
+  <article class="task-detail-article">
+    <%!-- Color bar --%>
+    <div class="task-detail-color-bar" style={"background-color: #{@task.color || "#4CAF50"}"}></div>
+
+    <%!-- Badge --%>
+    <span class={"task-detail-badge #{if @task.is_group, do: "badge-group", else: "badge-task"}"}>
+      <%= if @task.is_group, do: "그룹", else: "작업" %>
+    </span>
+
+    <%!-- Title --%>
+    <h1 class="task-detail-title"><%= @task.name %></h1>
+
+    <%!-- Metadata: dates, flags --%>
+    <section class="task-detail-meta">
+      <%= if @task.start_date do %>
+        <div class="task-detail-meta-item">
+          <span class="task-detail-meta-label">시작일</span>
+          <time datetime={@task.start_date}><%= @task.start_date %></time>
+        </div>
+      <% end %>
+      <%= if @task.end_date do %>
+        <div class="task-detail-meta-item">
+          <span class="task-detail-meta-label">종료일</span>
+          <time datetime={@task.end_date}><%= @task.end_date %></time>
+        </div>
+      <% end %>
+      <%= if @task.pin_to_today do %>
+        <div class="task-detail-flag">오늘에 고정</div>
+      <% end %>
+      <%= if @task.pin_to_top do %>
+        <div class="task-detail-flag">상단 고정</div>
+      <% end %>
+    </section>
+
+    <%!-- Description (markdown rendered by JS) --%>
+    <%= if @task.description && @task.description != "" do %>
+      <section class="task-detail-description">
+        <h2>설명</h2>
+        <div id="taskDescriptionContent" class="task-detail-description-content markdown-body" data-raw={@task.description}>
+          <%= @task.description %>
+        </div>
+      </section>
+    <% end %>
+
+    <%!-- Children list (for groups) --%>
+    <%= if @task.is_group && length(@children) > 0 do %>
+      <section class="task-detail-children">
+        <h2>하위 항목 (<%= length(@children) %>개)</h2>
+        <ul class="task-detail-children-list">
+          <%= for child <- @children do %>
+            <li>
+              <a href={~p"/project/#{@project.id}/t/#{child.id}/#{GanttPhoenix.Slug.generate(child.name)}"} class="task-detail-child-link">
+                <span class="task-detail-child-dot" style={"background-color: #{child.color || "#4CAF50"}"}></span>
+                <span class={"task-detail-child-badge #{if child.is_group, do: "badge-group", else: "badge-task"}"}>
+                  <%= if child.is_group, do: "그룹", else: "작업" %>
+                </span>
+                <span class="task-detail-child-name"><%= child.name %></span>
+                <%= if child.start_date && child.end_date do %>
+                  <span class="task-detail-child-dates">
+                    <time datetime={child.start_date}><%= child.start_date %></time> ~
+                    <time datetime={child.end_date}><%= child.end_date %></time>
+                  </span>
+                <% end %>
+              </a>
+            </li>
+          <% end %>
+        </ul>
+      </section>
+    <% end %>
+  </article>
+
+  <div class="task-detail-back">
+    <a href={~p"/project/#{@project.id}"}>← 간트 차트에서 보기</a>
+  </div>
+</main>
+
+<script src={~p"/assets/js/task-detail.js"}></script>

@@ -55,3 +55,45 @@ esbuild.build({
   console.error('❌ Build failed:', error);
   process.exit(1);
 });
+
+// Task Detail 페이지용 별도 번들
+const taskDetailOutput = 'js/task-detail.js';
+if (fs.existsSync(taskDetailOutput)) {
+  fs.unlinkSync(taskDetailOutput);
+}
+if (fs.existsSync(taskDetailOutput + '.map')) {
+  fs.unlinkSync(taskDetailOutput + '.map');
+}
+
+esbuild.build({
+  entryPoints: ['ts/taskDetail.ts'],
+  bundle: true,
+  outfile: taskDetailOutput,
+  sourcemap: !isProduction,
+  target: 'es2020',
+  platform: 'browser',
+  format: 'iife',
+  minify: isProduction,
+  drop: isProduction ? ['console', 'debugger'] : [],
+  logOverride: {
+    'duplicate-case': 'silent',
+  },
+}).then(() => {
+  const phoenixStaticDir = path.join(__dirname, '..', 'priv', 'static', 'assets', 'js');
+  if (!fs.existsSync(phoenixStaticDir)) {
+    fs.mkdirSync(phoenixStaticDir, { recursive: true });
+  }
+
+  const destFile = path.join(phoenixStaticDir, 'task-detail.js');
+  fs.copyFileSync(taskDetailOutput, destFile);
+
+  if (!isProduction && fs.existsSync(taskDetailOutput + '.map')) {
+    fs.copyFileSync(taskDetailOutput + '.map', destFile + '.map');
+  }
+
+  console.log('✅ Task Detail bundle created!');
+  console.log(`📦 Copied to: ${destFile}`);
+}).catch((error) => {
+  console.error('❌ Task Detail build failed:', error);
+  process.exit(1);
+});

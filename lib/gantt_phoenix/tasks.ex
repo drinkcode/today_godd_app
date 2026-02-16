@@ -188,6 +188,41 @@ defmodule GanttPhoenix.Tasks do
     }
   end
 
+  # ===========================================================================
+  # SINGLE ITEM LOOKUP (for detail pages)
+  # ===========================================================================
+
+  @doc "Gets a single task item by project_id and task_id."
+  def get_item(project_id, task_id) do
+    TaskItem
+    |> where([t], t.project_id == ^project_id and t.id == ^task_id)
+    |> Repo.one()
+  end
+
+  @doc "Gets direct children of a parent item, ordered by sort_order."
+  def get_children(project_id, parent_id) do
+    TaskItem
+    |> where([t], t.project_id == ^project_id and t.parent_id == ^parent_id)
+    |> order_by([t], asc: t.sort_order)
+    |> Repo.all()
+  end
+
+  @doc "Builds ancestor chain from parent_id up to root, for breadcrumb navigation."
+  def build_parent_chain(_project_id, nil), do: []
+  def build_parent_chain(project_id, parent_id) do
+    do_build_parent_chain(project_id, parent_id, [], 0)
+  end
+
+  defp do_build_parent_chain(_project_id, nil, acc, _depth), do: Enum.reverse(acc)
+  defp do_build_parent_chain(_project_id, _parent_id, acc, depth) when depth > 20, do: Enum.reverse(acc)
+
+  defp do_build_parent_chain(project_id, parent_id, acc, depth) do
+    case get_item(project_id, parent_id) do
+      nil -> Enum.reverse(acc)
+      parent -> do_build_parent_chain(project_id, parent.parent_id, [parent | acc], depth + 1)
+    end
+  end
+
   defp normalize_parent_id(nil), do: nil
   defp normalize_parent_id("null"), do: nil
   defp normalize_parent_id(""), do: nil

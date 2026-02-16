@@ -137,13 +137,13 @@
         <button id="applyDatesButton">날짜 적용</button>
         <button id="todayButton">오늘</button>
         <button id="toggleTaskNameBtn">작업명 위치 변경</button>
-        <button id="toggleViewModeBtn" title="뷰 모드 전환">📊 타임라인</button>
         <button id="addRootTaskButton" style="margin-left: 10px;" disabled>최상위 작업 추가</button>
         <button id="addRootGroupButton" disabled>최상위 그룹 추가</button>
         <button id="deleteSelectedButton" disabled>선택 항목 삭제</button>
         <button id="setDefaultValuesButton">초기값 설정</button>
         <button id="baselineToggleButton" style="margin-left: 10px;">기준선 설정</button>
         <button id="baselineRemoveButton">기준선 제거</button>
+        <button id="toggleViewModeBtn" title="뷰 모드 전환" style="margin-left: auto;">📊 타임라인</button>
     </div>
 </div>
 
@@ -338,6 +338,15 @@
                 <div class="form-group">
                     <label for="defaultTaskDuration">기본 기간 (일)</label>
                     <input type="number" id="defaultTaskDuration" min="1" value="1" class="number-input">
+                </div>
+            </div>
+
+            <!-- 날짜 칸 너비 설정 섹션 -->
+            <div class="settings-section">
+                <h4 class="section-title">↔️ 날짜 칸 너비</h4>
+                <div class="form-group">
+                    <label for="defaultDayWidth">너비 (px, 20~200)</label>
+                    <input type="number" id="defaultDayWidth" min="20" max="200" value="40" class="number-input">
                 </div>
             </div>
 

@@ -32,8 +32,26 @@
     <link rel="apple-touch-icon" href={~p"/apple-touch-icon.png"} />
     <link rel="apple-touch-icon" sizes="180x180" href={~p"/apple-touch-icon.png"} />
 
-    <!-- PWA Description -->
-    <meta name="description" content="오늘도 행복한 시간을 기록하세요 - 오행시" />
+    <!-- SEO: Description -->
+    <meta name="description" content={assigns[:meta_description] || "오늘도 행복한 시간을 기록하세요 - 오행시"} />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="오행시" />
+    <meta property="og:title" content={assigns[:page_title] || "오행시 - 오늘도 행복한 시간을 기록하세요"} />
+    <meta property="og:description" content={assigns[:meta_description] || "오늘도 행복한 시간을 기록하세요"} />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={assigns[:page_title] || "오행시 - 오늘도 행복한 시간을 기록하세요"} />
+    <meta name="twitter:description" content={assigns[:meta_description] || "오늘도 행복한 시간을 기록하세요"} />
+
+    <!-- JSON-LD Structured Data -->
+    <%= if assigns[:json_ld] do %>
+      <%= for ld <- List.wrap(@json_ld) do %>
+        <script type="application/ld+json"><%= raw(Jason.encode!(ld)) %></script>
+      <% end %>
+    <% end %>
     <link phx-track-static rel="stylesheet" href={~p"/assets/app.css"} />
   </head>
   <body class="intro-layout">
