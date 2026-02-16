@@ -14,6 +14,7 @@ import { addTask, deleteSelectedTasks } from './tasks';
 import { reorderTasksForHierarchy, isTaskEffectivelyVisible, getTaskDepth, convertYouTubeLinks } from './utils';
 import { initImageUpload } from './imageUpload';
 import { initTagInput, renderTagChips, getTagLeafName } from './tagInput';
+import { buildTagTree, TagTreeNode } from './tagSidebar';
 
 /* ==========================================================================
    CDN 라이브러리 타입 선언
@@ -35,6 +36,7 @@ let isImageUploadInit = false;
 let isMarkdownPreviewActive = false;
 let mobileCurrentTags: string[] = [];
 let mobileTagFilter: string | null = null;
+let mobileTagTreeCollapsed: Record<string, boolean> = {};
 
 /* ==========================================================================
    모바일 감지
@@ -670,10 +672,12 @@ function renderMobileTagSheetList(): void {
 
     // "전체 보기" 항목
     const allItem = document.createElement('div');
-    allItem.className = `mobile-tag-sheet-item${!mobileTagFilter ? ' active' : ''}`;
+    allItem.className = `mobile-tag-tree-item${!mobileTagFilter ? ' selected' : ''}`;
     allItem.innerHTML = `
-        <span class="mobile-tag-sheet-item-name">전체 보기</span>
-        <span class="mobile-tag-sheet-item-count">${state.tasks.filter(t => !t.isGroup).length}</span>
+        <span class="mobile-tag-tree-toggle"></span>
+        <span class="mobile-tag-tree-icon">📋</span>
+        <span class="mobile-tag-tree-label">전체 보기</span>
+        <span class="mobile-tag-tree-count">${state.tasks.filter(t => !t.isGroup).length}</span>
     `;
     allItem.addEventListener('click', () => {
         setMobileTagFilter(null);
@@ -681,32 +685,78 @@ function renderMobileTagSheetList(): void {
     });
     listContainer.appendChild(allItem);
 
-    // 태그별 카운트 계산
-    const tagCounts = new Map<string, number>();
-    state.tasks.forEach(task => {
-        if (task.isGroup) return;
-        task.tags?.forEach(tag => {
-            tagCounts.set(tag, (tagCounts.get(tag) || 0) + 1);
-        });
-    });
+    // 트리 빌드 (tagSidebar.ts 재사용)
+    const tree = buildTagTree(state.tasks);
+    if (tree.length === 0) return;
 
-    // 빈도순 정렬
-    const sortedTags = Array.from(tagCounts.entries())
-        .sort((a, b) => b[1] - a[1]);
+    renderMobileTagTreeNodes(listContainer, tree, 0);
+}
 
-    sortedTags.forEach(([tag, count]) => {
-        const item = document.createElement('div');
-        item.className = `mobile-tag-sheet-item${mobileTagFilter === tag ? ' active' : ''}`;
-        item.innerHTML = `
-            <span class="mobile-tag-sheet-item-name">🏷️ ${tag}</span>
-            <span class="mobile-tag-sheet-item-count">${count}</span>
-        `;
-        item.addEventListener('click', () => {
-            setMobileTagFilter(tag);
+function renderMobileTagTreeNodes(container: HTMLElement, nodes: TagTreeNode[], depth: number): void {
+    for (const node of nodes) {
+        const nodeEl = document.createElement('div');
+        nodeEl.className = 'mobile-tag-tree-node';
+
+        const contentEl = document.createElement('div');
+        contentEl.className = 'mobile-tag-tree-item';
+        contentEl.style.paddingLeft = (16 + depth * 20) + 'px';
+
+        // 선택 상태
+        if (mobileTagFilter === node.fullPath) {
+            contentEl.classList.add('selected');
+        }
+
+        const isCollapsed = mobileTagTreeCollapsed[node.fullPath] ?? false;
+
+        // 토글 아이콘
+        const toggleEl = document.createElement('span');
+        toggleEl.className = 'mobile-tag-tree-toggle';
+        if (node.children.length > 0) {
+            toggleEl.textContent = isCollapsed ? '▶' : '▼';
+            toggleEl.addEventListener('click', (e) => {
+                e.stopPropagation();
+                mobileTagTreeCollapsed[node.fullPath] = !isCollapsed;
+                renderMobileTagSheetList();
+            });
+        }
+        contentEl.appendChild(toggleEl);
+
+        // 아이콘
+        const iconEl = document.createElement('span');
+        iconEl.className = 'mobile-tag-tree-icon';
+        iconEl.textContent = node.children.length > 0 ? '📁' : '🏷️';
+        contentEl.appendChild(iconEl);
+
+        // 라벨
+        const labelEl = document.createElement('span');
+        labelEl.className = 'mobile-tag-tree-label';
+        labelEl.textContent = node.name;
+        contentEl.appendChild(labelEl);
+
+        // 카운트
+        const countEl = document.createElement('span');
+        countEl.className = 'mobile-tag-tree-count';
+        countEl.textContent = String(node.taskCount);
+        contentEl.appendChild(countEl);
+
+        // 클릭 → 필터 적용 + 시트 닫기
+        contentEl.addEventListener('click', () => {
+            setMobileTagFilter(node.fullPath);
             closeMobileTagSheet();
         });
-        listContainer.appendChild(item);
-    });
+
+        nodeEl.appendChild(contentEl);
+
+        // 자식 노드 (접힘 상태가 아닐 때)
+        if (node.children.length > 0 && !isCollapsed) {
+            const childrenEl = document.createElement('div');
+            childrenEl.className = 'mobile-tag-tree-children';
+            renderMobileTagTreeNodes(childrenEl, node.children, depth + 1);
+            nodeEl.appendChild(childrenEl);
+        }
+
+        container.appendChild(nodeEl);
+    }
 }
 
 function setMobileTagFilter(tag: string | null): void {
