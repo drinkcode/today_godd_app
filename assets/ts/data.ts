@@ -493,6 +493,7 @@ const initialDefaultValues: DefaultValues = {
     taskColor: '#4CAF50',         // 작업 기본 색상 (녹색)
     groupColor: '#2196F3',        // 그룹 기본 색상 (파란색)
     useCurrentDateAsDefault: true, // 오늘 날짜를 기본값으로 사용
+    dayWidth: 40,                 // 타임라인 날짜 칸 너비 (픽셀)
 };
 
 /**
@@ -516,6 +517,7 @@ export function getDefaultValues(): DefaultValues {
             groupColor: parsed.groupColor || '#2196F3',
             useCurrentDateAsDefault: parsed.useCurrentDateAsDefault !== undefined ? parsed.useCurrentDateAsDefault : true,
             defaultStartDate: parsed.defaultStartDate,
+            dayWidth: parsed.dayWidth || 40,
         };
     }
     return initialDefaultValues;

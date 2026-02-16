@@ -9,7 +9,12 @@ import type { AppState, ViewMode, CalendarViewSettings } from './types';
 /* ===== 레이아웃 상수 ===== */
 
 /** 타임라인에서 하루를 나타내는 너비 (픽셀) */
-export const DAY_WIDTH: number = 40;
+export let DAY_WIDTH: number = 40;
+
+/** DAY_WIDTH 값을 런타임에 변경 */
+export function setDayWidth(width: number): void {
+    DAY_WIDTH = Math.max(20, Math.min(200, width));
+}
 
 /** 작업 목록의 각 행 높이 (픽셀) */
 export const ROW_HEIGHT: number = 40;

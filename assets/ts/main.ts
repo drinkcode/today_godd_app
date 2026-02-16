@@ -1,5 +1,5 @@
-import { state } from './config';
-import { loadTasksOrder, saveTasksOrder, setDefaultTaskProperties, startSessionKeepAlive } from './data';
+import { state, setDayWidth } from './config';
+import { loadTasksOrder, saveTasksOrder, setDefaultTaskProperties, startSessionKeepAlive, getDefaultValues } from './data';
 import { generateMassiveDummyTasks } from './validation';
 import { renderGantt, taskListPanel } from './render';
 import { initRealtimeSync } from './syncManager';
@@ -92,6 +92,12 @@ async function initializeApp(): Promise<void> {
 
     // 세션 유지 기능 시작
     startSessionKeepAlive();
+
+    // 저장된 날짜 칸 너비 적용
+    const defaultValues = getDefaultValues();
+    if (defaultValues.dayWidth) {
+        setDayWidth(defaultValues.dayWidth);
+    }
 
     // 간트 차트 렌더링
     renderGantt();

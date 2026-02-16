@@ -814,9 +814,6 @@ function groupTasksByDate(tasks: Task[]): Record<string, Task[]> {
  * @returns 생성된 카드 요소
  */
 function createTaskCard(task: Task, index: number): HTMLElement {
-    const truncatedName = task.name.length > state.calendarViewSettings.maxTaskNameLength
-        ? task.name.substring(0, state.calendarViewSettings.maxTaskNameLength) + '...'
-        : task.name;
 
     const cardStyle: Partial<CSSStyleDeclaration> = {
         position: 'relative',
@@ -857,7 +854,7 @@ function createTaskCard(task: Task, index: number): HTMLElement {
         className: `calendar-task-card ${task.isGroup ? 'group-card' : 'task-card'} ${isSelected ? 'selected' : ''}`,
         dataset: { taskId: task.id },
         style: cardStyle as any,
-        text: truncatedName,
+        text: task.name,
         attrs: { title: task.name + (task.description ? '\n\n' + task.description : '') }
     });
 }

@@ -64,6 +64,9 @@ export interface DefaultValues {
 
     /** 커스텀 기본 시작일 (useCurrentDateAsDefault가 false일 때 사용) */
     defaultStartDate?: string;
+
+    /** 타임라인 날짜 칸 너비 (픽셀, 20~100) */
+    dayWidth?: number;
 }
 
 /**

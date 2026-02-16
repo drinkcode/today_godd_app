@@ -7,6 +7,8 @@
 import type { DefaultValues } from './types';
 import { getDefaultValues, setDefaultValues } from './data';
 import { formatDate } from './utils';
+import { setDayWidth } from './config';
+import { renderGantt } from './render';
 
 /* ==========================================================================
    기본값 설정 모달 관련 요소 및 함수
@@ -28,6 +30,7 @@ const useTodayDateRadio = document.getElementById('useTodayDate') as HTMLInputEl
 const useCustomDateRadio = document.getElementById('useCustomDate') as HTMLInputElement;
 const customStartDateGroup = document.getElementById('customStartDateGroup') as HTMLElement;
 const defaultStartDateInput = document.getElementById('defaultStartDate') as HTMLInputElement;
+const defaultDayWidthInput = document.getElementById('defaultDayWidth') as HTMLInputElement;
 
 /**
  * 기본값 설정 모달을 엽니다.
@@ -54,6 +57,9 @@ export function openDefaultValueModal(): void {
         defaultStartDateInput.value = formatDate(new Date());
     }
 
+    // 날짜 칸 너비 설정
+    defaultDayWidthInput.value = (defaultValues.dayWidth || 40).toString();
+
     // 라디오 선택에 따라 사용자 정의 날짜 입력 표시/숨김
     customStartDateGroup.style.display = defaultValues.useCurrentDateAsDefault ? 'none' : 'block';
 
@@ -74,8 +80,11 @@ export function closeDefaultValueModal(): void {
         groupColor: defaultGroupColorInput.value || '#2196F3',
         useCurrentDateAsDefault: useTodayDateRadio.checked,
         defaultStartDate: useTodayDateRadio.checked ? undefined : defaultStartDateInput.value,
+        dayWidth: parseInt(defaultDayWidthInput.value, 10) || 40,
     };
     setDefaultValues(newDefaultValues);
+    setDayWidth(newDefaultValues.dayWidth!);
+    renderGantt();
 
     // 모달 닫기
     defaultValueModal.style.display = 'none';
@@ -94,10 +103,13 @@ function saveDefaultValues(): void {
         groupColor: defaultGroupColorInput.value || '#2196F3',
         useCurrentDateAsDefault: useTodayDateRadio.checked,
         defaultStartDate: useTodayDateRadio.checked ? undefined : defaultStartDateInput.value,
+        dayWidth: parseInt(defaultDayWidthInput.value, 10) || 40,
     };
 
     // 기본값 저장
     setDefaultValues(newDefaultValues);
+    setDayWidth(newDefaultValues.dayWidth!);
+    renderGantt();
 
     // 모달 닫기
     closeDefaultValueModal();
