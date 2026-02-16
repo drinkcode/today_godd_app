@@ -60,6 +60,11 @@ defmodule GanttPhoenixWeb.Router do
     get "/postgres/:project_id/canvas-state", CanvasController, :get_state
     post "/postgres/:project_id/canvas-state", CanvasController, :upsert_state
 
+    # Backups
+    post "/projects/:project_id/backups", BackupController, :create
+    get "/projects/:project_id/backups", BackupController, :index
+    get "/projects/:project_id/backups/:id", BackupController, :show
+
     # Task Items
     get "/files/:project_id/items", TaskItemController, :index
     post "/files/:project_id/items", TaskItemController, :update_all

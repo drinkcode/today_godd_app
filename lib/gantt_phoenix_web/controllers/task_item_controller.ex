@@ -184,18 +184,11 @@ defmodule GanttPhoenixWeb.TaskItemController do
   defp normalize_parent_id(id), do: id
 
   defp fetch_project(project_id) do
-    if String.ends_with?(project_id, "_backup") do
-      case Projects.ensure_backup_project_exists(project_id) do
-        {:ok, project} -> {:ok, project}
-        _ -> {:error, :not_found}
-      end
-    else
-      try do
-        project = Projects.get_project!(project_id)
-        {:ok, project}
-      rescue
-        Ecto.NoResultsError -> {:error, :not_found}
-      end
+    try do
+      project = Projects.get_project!(project_id)
+      {:ok, project}
+    rescue
+      Ecto.NoResultsError -> {:error, :not_found}
     end
   end
 
