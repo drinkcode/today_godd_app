@@ -8,6 +8,8 @@ import { enableTaskListResizing, enableTaskBarResizing } from './resizing';
 import { LS_KEY_TASK_LIST_WIDTH } from './constants';
 import { isMobile, refreshMobileEditor } from './mobileEditor';
 import { openEditTaskModal } from './modal';
+import { renderMiniTagChips } from './tagInput';
+import { reorderTasksForTagGrouping, isVirtualTagGroup } from './tagSidebar';
 
 // ========================================
 // DOM 요소 참조
@@ -182,7 +184,11 @@ export function renderGantt(): void {
         // 1. 데이터 준비 파이프라인
         updatePinnedTaskDates();
         updateAllGroupDates(state.tasks);
-        state.allTasksReordered = reorderTasksForHierarchy(state.tasks);
+        if (state.isTagGroupingActive) {
+            state.allTasksReordered = reorderTasksForTagGrouping(state.tasks, state.selectedTagPath);
+        } else {
+            state.allTasksReordered = reorderTasksForHierarchy(state.tasks);
+        }
         const tasksMap = new Map(state.allTasksReordered.map(t => [t.id, t]));
 
         // 2. 타임라인 범위 결정
@@ -356,8 +362,10 @@ export function renderAllTasksForViewSwitch(): void {
     addEventListenersToGroupItems();
     addEventListenersToTaskActions();
     addEventListenersToGroupToggleButtons();
-    enableTimeLineDragAndDrop();
-    enableTaskListDragAndDrop();
+    if (!state.isTagGroupingActive) {
+        enableTimeLineDragAndDrop();
+        enableTaskListDragAndDrop();
+    }
     enableTaskBarResizing();
     updateSelectionUI();
 }
@@ -401,8 +409,10 @@ export function renderVisibleTasks(): void {
     addEventListenersToGroupItems();     // 그룹 항목 클릭 이벤트
     addEventListenersToTaskActions();    // 작업 액션 버튼 이벤트
     addEventListenersToGroupToggleButtons(); // 그룹 토글 버튼 이벤트
-    enableTimeLineDragAndDrop();         // 타임라인 드래그앤드롭
-    enableTaskListDragAndDrop();         // 작업 목록 드래그앤드롭
+    if (!state.isTagGroupingActive) {
+        enableTimeLineDragAndDrop();         // 타임라인 드래그앤드롭
+        enableTaskListDragAndDrop();         // 작업 목록 드래그앤드롭
+    }
     enableTaskBarResizing();             // 작업 바 리사이징
     updateSelectionUI();                 // DOM 재생성 후 선택 상태 복원
 }
@@ -425,8 +435,10 @@ function renderTaskListItems(visibleTasks: Task[], startIndex: number, endIndex:
         const task = visibleTasks[i];
         const depth = getTaskDepth(task.id, tasksMap);
 
-        // 액션 버튼 설정
-        const actionButtons: ElementConfig[] = [
+        const isVirtual = isVirtualTagGroup(task.id);
+
+        // 액션 버튼 설정 (가상 태그 그룹은 액션 버튼 없음)
+        const actionButtons: ElementConfig[] = isVirtual ? [] : [
             ...(task.isGroup ? [{
                 tag: 'button', className: 'task-item-action-btn add-sub-group-btn',
                 dataset: { parentId: task.id }, attrs: { title: 'Add Sub-Group' }, text: '+G',
@@ -445,6 +457,7 @@ function renderTaskListItems(visibleTasks: Task[], startIndex: number, endIndex:
             className: [
                 'task-item',
                 task.isGroup ? 'task-group' : '',
+                isVirtual ? 'tag-group-header' : '',
                 state.selectedTaskIds.has(task.id) ? 'selected' : '',
             ].filter(Boolean).join(' '),
             dataset: { taskId: task.id, taskIndex: i.toString() },
@@ -463,10 +476,13 @@ function renderTaskListItems(visibleTasks: Task[], startIndex: number, endIndex:
         };
 
         const el = createElement(config);
-        // toggleHtml + name은 액션 버튼 앞에 삽입
+        // toggleHtml + name + tags은 액션 버튼 앞에 삽입
+        const tagsHtml = task.tags && task.tags.length > 0
+            ? `<span class="task-item-tags">${renderMiniTagChips(task.tags)}</span>`
+            : '';
         const actionsDiv = el.querySelector('.task-item-actions');
         if (actionsDiv) {
-            actionsDiv.insertAdjacentHTML('beforebegin', `${toggleHtml}${task.name}`);
+            actionsDiv.insertAdjacentHTML('beforebegin', `${toggleHtml}${task.name}${tagsHtml}`);
         }
 
         taskListScrollable.appendChild(el);
@@ -590,8 +606,8 @@ function renderTaskBars(visibleTasks: Task[], startIndex: number, endIndex: numb
     for (let i = startIndex; i <= endIndex && i < visibleTasks.length; i++) {
         const task = visibleTasks[i];
 
-        // 그룹 날짜 계산
-        if (task.isGroup) {
+        // 그룹 날짜 계산 (가상 태그 그룹은 이미 계산된 날짜 사용)
+        if (task.isGroup && !isVirtualTagGroup(task.id)) {
             const groupDates = calculateGroupDates(task.id, state.tasks);
             task.start = groupDates.start;
             task.end = groupDates.end;
@@ -615,6 +631,7 @@ function renderTaskBars(visibleTasks: Task[], startIndex: number, endIndex: numb
             const barClassName = [
                 'task-bar',
                 task.isGroup ? 'task-bar-group' : '',
+                isVirtualTagGroup(task.id) ? 'tag-group-bar' : '',
                 (!task.isGroup && task.parentId && tasksMap.get(task.parentId)?.isGroup) ? 'task-bar-child' : '',
                 state.selectedTaskIds.has(task.id) ? 'selected' : '',
             ].filter(Boolean).join(' ');
@@ -913,6 +930,15 @@ async function groupToggleButtonClickHandler(this: Element, e: Event): Promise<v
     mouseEvent.preventDefault();
 
     const taskId = (this as HTMLElement).dataset.taskId || '';
+
+    // 가상 태그 그룹 토글
+    if (isVirtualTagGroup(taskId)) {
+        const tagPath = taskId.replace('__tag_group_', '');
+        state.tagTreeCollapsedState[tagPath] = !state.tagTreeCollapsedState[tagPath];
+        renderGantt();
+        return;
+    }
+
     const groupTask = state.tasks.find(t => t.id === taskId);
 
     if (groupTask && groupTask.isGroup) {

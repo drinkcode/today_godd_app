@@ -266,6 +266,13 @@ const taskValidationRules: ValidationRule<Task>[] = [
         severity: 'warning',
         fix: (t) => ({ ...t, pinToToday: t.pinToToday ?? false }),
     },
+    {
+        name: 'default-tags',
+        test: (t) => Array.isArray(t.tags),
+        message: 'tags 기본값 설정',
+        severity: 'warning',
+        fix: (t) => ({ ...t, tags: [] }),
+    },
 ];
 
 /**

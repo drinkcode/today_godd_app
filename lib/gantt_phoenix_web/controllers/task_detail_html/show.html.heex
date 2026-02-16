@@ -70,6 +70,14 @@
       <%= if @task.pin_to_top do %>
         <div class="task-detail-flag">상단 고정</div>
       <% end %>
+      <%= if @task.tags && length(@task.tags) > 0 do %>
+        <div class="task-detail-tags">
+          <span class="task-detail-meta-label">태그</span>
+          <%= for tag <- @task.tags do %>
+            <span class="task-detail-tag-chip"><%= tag %></span>
+          <% end %>
+        </div>
+      <% end %>
     </section>
 
     <%!-- Description (markdown rendered by JS) --%>

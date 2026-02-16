@@ -160,7 +160,8 @@ defmodule GanttPhoenixWeb.TaskItemController do
     "end" => :end_date,
     "description" => :description,
     "pinToToday" => :pin_to_today,
-    "pinToTop" => :pin_to_top
+    "pinToTop" => :pin_to_top,
+    "tags" => :tags
   }
 
   defp convert_patch_params(params) do

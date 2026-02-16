@@ -42,6 +42,9 @@ export interface Task {
 
     /** 최상단에 고정할지 여부 */
     pinToTop?: boolean;
+
+    /** 계층적 태그 (예: 'dev/frontend', 'design/ui/color') */
+    tags?: string[];
 }
 
 /**
@@ -182,6 +185,16 @@ export interface AppState {
     visibleTasksStartIndex: number;
     /** 현재 보이는 작업 끝 인덱스 */
     visibleTasksEndIndex: number;
+
+    /* ===== 태그 사이드바 ===== */
+    /** 태그 사이드바 표시 여부 */
+    isTagSidebarOpen: boolean;
+    /** 태그 그룹핑 모드 활성화 여부 */
+    isTagGroupingActive: boolean;
+    /** 현재 선택된 태그 경로 (null = 전체 태그 보기) */
+    selectedTagPath: string | null;
+    /** 태그 트리 노드의 접힘 상태 (fullPath → isCollapsed) */
+    tagTreeCollapsedState: Record<string, boolean>;
 }
 
 /**

@@ -32,6 +32,12 @@ export const lsKeyTimelineEnd = (pid: string) => `ganttTimelineEnd_${pid}`;
 export const lsKeyBaselineData = (pid: string) => `ganttBaselineData_${pid}`;
 export const lsKeyEditUnlocked = (pid: string) => `ganttEditUnlocked_${pid}`;
 
+// ===== 태그 사이드바 localStorage 키 =====
+export const LS_KEY_TAG_SIDEBAR_OPEN = 'ganttTagSidebarOpen';
+export const LS_KEY_TAG_GROUPING_ACTIVE = 'ganttTagGroupingActive';
+export const LS_KEY_SELECTED_TAG_PATH = 'ganttSelectedTagPath';
+export const LS_KEY_TAG_TREE_COLLAPSED = 'ganttTagTreeCollapsed';
+
 // ===== API 경로 =====
 export const API_FILES_TEMPLATE = '/api/files/{projectId}';
 export const API_POSTGRES_BASE = '/api/postgres';

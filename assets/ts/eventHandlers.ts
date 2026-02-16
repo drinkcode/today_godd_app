@@ -6,6 +6,7 @@ import { renderGantt, renderVisibleTasks } from './render';
 import { addTask, deleteSelectedTasks, collapseAllGroups, expandAllGroups, toggleGroupColorMode } from './tasks';
 import { openDefaultValueModal } from './modal';
 import { postgresApi } from './postgresApi';
+import { toggleTagSidebar } from './tagSidebar';
 
 /**
  * 이벤트 핸들러 모듈
@@ -333,6 +334,12 @@ export const buttonBindings: ButtonBinding[] = [
         event: 'click',
         description: '기준선 제거',
         handler: () => removeBaseline(),
+    },
+    {
+        elementId: 'toggleTagSidebarBtn',
+        event: 'click',
+        description: '태그 사이드바 토글',
+        handler: () => toggleTagSidebar(),
     },
 ];
 

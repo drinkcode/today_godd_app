@@ -123,6 +123,7 @@ async function flushDirtyTasks(): Promise<void> {
                     description: task.description,
                     pinToToday: task.pinToToday,
                     pinToTop: task.pinToTop,
+                    tags: task.tags || [],
                 }),
             });
 
@@ -206,6 +207,7 @@ export async function createTaskOnServer(task: Task, sortOrder: number): Promise
                 description: task.description || '',
                 pinToToday: task.pinToToday || false,
                 pinToTop: task.pinToTop || false,
+                tags: task.tags || [],
                 sortOrder: sortOrder,
             }),
         });
@@ -674,6 +676,7 @@ export async function addTaskFromAPI(taskData: Partial<Task>): Promise<{ success
             parentId: taskData.parentId || null,
             color: taskData.color || (taskData.isGroup ? defaultValues.groupColor : defaultValues.taskColor),
             description: taskData.description || '',
+            tags: taskData.tags || [],
         };
 
         // 그룹이 아닌 경우 날짜 처리

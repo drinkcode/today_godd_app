@@ -13,6 +13,7 @@ import { markDirtyTask } from './data';
 import { addTask, deleteSelectedTasks } from './tasks';
 import { reorderTasksForHierarchy, isTaskEffectivelyVisible, getTaskDepth, convertYouTubeLinks } from './utils';
 import { initImageUpload } from './imageUpload';
+import { initTagInput, renderTagChips, getTagLeafName } from './tagInput';
 
 /* ==========================================================================
    CDN 라이브러리 타입 선언
@@ -32,6 +33,8 @@ let isMobileMode = false;
 let autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
 let isImageUploadInit = false;
 let isMarkdownPreviewActive = false;
+let mobileCurrentTags: string[] = [];
+let mobileTagFilter: string | null = null;
 
 /* ==========================================================================
    모바일 감지
@@ -54,6 +57,7 @@ export function initMobileEditor(): void {
     setupInlineEditorEvents();
     setupMobileTopBarActions();
     setupMobileActionSheet();
+    setupMobileTagFilter();
     setupMarkdownToggle();
     renderSidebarList();
 
@@ -120,6 +124,23 @@ export function renderSidebarList(): void {
     orderedTasks.forEach(task => {
         if (!isTaskEffectivelyVisible(task.id, tasksMap)) return;
 
+        // 태그 필터 적용
+        if (mobileTagFilter) {
+            if (task.isGroup) {
+                const hasMatchingChild = state.tasks.some(t =>
+                    t.parentId === task.id &&
+                    t.tags?.some(tag => tag === mobileTagFilter || tag.startsWith(mobileTagFilter + '/'))
+                );
+                if (!hasMatchingChild && !task.tags?.some(tag =>
+                    tag === mobileTagFilter || tag.startsWith(mobileTagFilter + '/')
+                )) return;
+            } else {
+                if (!task.tags?.some(tag =>
+                    tag === mobileTagFilter || tag.startsWith(mobileTagFilter + '/')
+                )) return;
+            }
+        }
+
         const depth = getTaskDepth(task.id, tasksMap);
         const item = document.createElement('div');
         item.className = `mobile-sidebar-item${task.isGroup ? ' is-group' : ''}${task.id === currentEditingTaskId ? ' selected' : ''}`;
@@ -146,11 +167,41 @@ export function renderSidebarList(): void {
         dot.style.backgroundColor = task.color || '#ccc';
         item.appendChild(dot);
 
-        // 이름
-        const name = document.createElement('span');
-        name.className = 'item-name';
-        name.textContent = task.name;
-        item.appendChild(name);
+        // 콘텐츠 래퍼 (이름 + 태그)
+        const content = document.createElement('div');
+        content.className = 'mobile-sidebar-item-content';
+
+        const nameEl = document.createElement('span');
+        nameEl.className = 'item-name';
+        nameEl.textContent = task.name;
+        content.appendChild(nameEl);
+
+        // 태그 칩 (최대 2개 + 더보기)
+        if (task.tags && task.tags.length > 0) {
+            const tagsRow = document.createElement('div');
+            tagsRow.className = 'mobile-sidebar-item-tags';
+            const maxShow = 2;
+            task.tags.slice(0, maxShow).forEach(tag => {
+                const chip = document.createElement('span');
+                chip.className = 'mobile-sidebar-tag-chip';
+                chip.textContent = getTagLeafName(tag);
+                chip.title = tag;
+                chip.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    setMobileTagFilter(tag);
+                });
+                tagsRow.appendChild(chip);
+            });
+            if (task.tags.length > maxShow) {
+                const more = document.createElement('span');
+                more.className = 'mobile-sidebar-tag-more';
+                more.textContent = `+${task.tags.length - maxShow}`;
+                tagsRow.appendChild(more);
+            }
+            content.appendChild(tagsRow);
+        }
+
+        item.appendChild(content);
 
         // 클릭 시 편집 화면 로드
         item.addEventListener('click', () => {
@@ -242,6 +293,29 @@ export function loadTaskInEditor(taskId: string): void {
             isImageUploadInit = true;
         }
     }
+
+    // 태그 초기화
+    mobileCurrentTags = [...(task.tags || [])];
+    const mobileTagsChips = document.getElementById('mobileTagsChips') as HTMLElement;
+    const mobileTagsInput = document.getElementById('mobileEditTagsInput') as HTMLInputElement;
+    const mobileTagsAutocomplete = document.getElementById('mobileTagsAutocomplete') as HTMLElement;
+
+    if (mobileTagsChips && mobileTagsInput && mobileTagsAutocomplete) {
+        if (isLocked) {
+            renderTagChips(mobileTagsChips, mobileCurrentTags, null);
+            mobileTagsInput.style.display = 'none';
+        } else {
+            mobileTagsInput.style.display = '';
+            mobileTagsInput.disabled = false;
+            initTagInput(
+                mobileTagsInput,
+                mobileTagsChips,
+                mobileTagsAutocomplete,
+                () => mobileCurrentTags,
+                (newTags) => { mobileCurrentTags = newTags; scheduleAutoSave(); }
+            );
+        }
+    }
 }
 
 function updateSidebarSelection(): void {
@@ -314,6 +388,7 @@ async function autoSaveCurrentTask(): Promise<void> {
     task.color = colorInput?.value || task.color;
     task.pinToToday = pinTodayCheckbox?.checked || false;
     task.pinToTop = pinTopCheckbox?.checked || false;
+    task.tags = [...mobileCurrentTags];
 
     if (!task.isGroup) {
         const newStart = startInput?.value;
@@ -554,6 +629,110 @@ function syncProjectName(): void {
         });
         observer.observe(desktopProjectDisplay, { childList: true, characterData: true, subtree: true });
     }
+}
+
+/* ==========================================================================
+   모바일 태그 필터
+   ========================================================================== */
+
+function setupMobileTagFilter(): void {
+    // 🏷️ 태그 필터 버튼
+    document.getElementById('mobileTagFilterBtn')?.addEventListener('click', openMobileTagSheet);
+
+    // 태그 시트 백드롭
+    document.getElementById('mobileTagSheetBackdrop')?.addEventListener('click', closeMobileTagSheet);
+
+    // 필터 배너 닫기 버튼
+    document.getElementById('mobileTagFilterClear')?.addEventListener('click', () => {
+        setMobileTagFilter(null);
+    });
+}
+
+function openMobileTagSheet(): void {
+    const sheet = document.getElementById('mobileTagSheet');
+    const backdrop = document.getElementById('mobileTagSheetBackdrop');
+    sheet?.classList.add('active');
+    backdrop?.classList.add('active');
+    renderMobileTagSheetList();
+}
+
+function closeMobileTagSheet(): void {
+    const sheet = document.getElementById('mobileTagSheet');
+    const backdrop = document.getElementById('mobileTagSheetBackdrop');
+    sheet?.classList.remove('active');
+    backdrop?.classList.remove('active');
+}
+
+function renderMobileTagSheetList(): void {
+    const listContainer = document.getElementById('mobileTagSheetList');
+    if (!listContainer) return;
+    listContainer.innerHTML = '';
+
+    // "전체 보기" 항목
+    const allItem = document.createElement('div');
+    allItem.className = `mobile-tag-sheet-item${!mobileTagFilter ? ' active' : ''}`;
+    allItem.innerHTML = `
+        <span class="mobile-tag-sheet-item-name">전체 보기</span>
+        <span class="mobile-tag-sheet-item-count">${state.tasks.filter(t => !t.isGroup).length}</span>
+    `;
+    allItem.addEventListener('click', () => {
+        setMobileTagFilter(null);
+        closeMobileTagSheet();
+    });
+    listContainer.appendChild(allItem);
+
+    // 태그별 카운트 계산
+    const tagCounts = new Map<string, number>();
+    state.tasks.forEach(task => {
+        if (task.isGroup) return;
+        task.tags?.forEach(tag => {
+            tagCounts.set(tag, (tagCounts.get(tag) || 0) + 1);
+        });
+    });
+
+    // 빈도순 정렬
+    const sortedTags = Array.from(tagCounts.entries())
+        .sort((a, b) => b[1] - a[1]);
+
+    sortedTags.forEach(([tag, count]) => {
+        const item = document.createElement('div');
+        item.className = `mobile-tag-sheet-item${mobileTagFilter === tag ? ' active' : ''}`;
+        item.innerHTML = `
+            <span class="mobile-tag-sheet-item-name">🏷️ ${tag}</span>
+            <span class="mobile-tag-sheet-item-count">${count}</span>
+        `;
+        item.addEventListener('click', () => {
+            setMobileTagFilter(tag);
+            closeMobileTagSheet();
+        });
+        listContainer.appendChild(item);
+    });
+}
+
+function setMobileTagFilter(tag: string | null): void {
+    mobileTagFilter = tag;
+
+    // 필터 배너 업데이트
+    const banner = document.getElementById('mobileTagFilterBanner');
+    const label = document.getElementById('mobileTagFilterLabel');
+    if (banner && label) {
+        if (tag) {
+            label.textContent = `🏷️ ${getTagLeafName(tag)}`;
+            label.title = tag;
+            banner.style.display = 'flex';
+        } else {
+            banner.style.display = 'none';
+        }
+    }
+
+    // 🏷️ 버튼 활성 상태
+    const btn = document.getElementById('mobileTagFilterBtn');
+    if (btn) {
+        btn.classList.toggle('active', !!tag);
+    }
+
+    // 사이드바 다시 렌더링
+    renderSidebarList();
 }
 
 /* ==========================================================================

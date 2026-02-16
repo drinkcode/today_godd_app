@@ -167,7 +167,8 @@ defmodule GanttPhoenix.Tasks do
       end_date: item["end"],
       description: item["description"] || "",
       pin_to_today: item["pinToToday"] || false,
-      pin_to_top: item["pinToTop"] || false
+      pin_to_top: item["pinToTop"] || false,
+      tags: item["tags"] || []
     }
   end
 
@@ -184,7 +185,8 @@ defmodule GanttPhoenix.Tasks do
       "end" => item.end_date,
       "description" => item.description || "",
       "pinToToday" => item.pin_to_today || false,
-      "pinToTop" => item.pin_to_top || false
+      "pinToTop" => item.pin_to_top || false,
+      "tags" => item.tags || []
     }
   end
 

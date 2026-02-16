@@ -96,4 +96,10 @@ export const state: AppState = {
     visibleTasksCache: [],
     visibleTasksStartIndex: 0,
     visibleTasksEndIndex: 0,
+
+    // 태그 사이드바
+    isTagSidebarOpen: false,
+    isTagGroupingActive: false,
+    selectedTagPath: null,
+    tagTreeCollapsedState: {},
 };

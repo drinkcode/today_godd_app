@@ -8,6 +8,7 @@ import { initImageUpload } from './imageUpload';
 import { MOBILE_BREAKPOINT } from './constants';
 import { openDefaultValueModal, initDefaultValueModalEventListeners, closeDefaultValueModal } from './defaultValueModal';
 import { isMobile, loadTaskInEditor } from './mobileEditor';
+import { initTagInput, renderTagChips } from './tagInput';
 
 /* ==========================================================================
    CDN 라이브러리 타입 선언
@@ -232,6 +233,42 @@ export function openEditTaskModal(taskId: string, readOnly: boolean = false): vo
     // 색상 팔레트 렌더링
     colorManager.renderColorPalette();
 
+    // 태그 입력 초기화
+    const tagsChips = document.getElementById('tagsChips') as HTMLElement;
+    const tagsInput = document.getElementById('editTagsInput') as HTMLInputElement;
+    const tagsAutocomplete = document.getElementById('tagsAutocomplete') as HTMLElement;
+    const editTagsGroup = document.getElementById('editTagsGroup') as HTMLElement;
+
+    if (tagsChips && tagsInput && tagsAutocomplete) {
+        // 현재 편집 중인 태그를 모달 내부에서 관리
+        let modalTags = [...(task.tags || [])];
+        modal.dataset.modalTagsJson = JSON.stringify(modalTags);
+
+        if (readOnly) {
+            renderTagChips(tagsChips, modalTags, null);
+            tagsInput.style.display = 'none';
+        } else {
+            tagsInput.style.display = '';
+            initTagInput(
+                tagsInput,
+                tagsChips,
+                tagsAutocomplete,
+                () => modalTags,
+                (newTags) => {
+                    modalTags = newTags;
+                    modal.dataset.modalTagsJson = JSON.stringify(newTags);
+                }
+            );
+        }
+
+        // 태그가 없고 읽기 전용이면 태그 영역 숨김
+        if (readOnly && modalTags.length === 0 && editTagsGroup) {
+            editTagsGroup.style.display = 'none';
+        } else if (editTagsGroup) {
+            editTagsGroup.style.display = '';
+        }
+    }
+
     // 마크다운 및 전체 화면 토글 버튼 초기화
     const markdownToggleBtn = document.getElementById('markdownToggleBtn') as HTMLButtonElement;
     const fullscreenToggleBtn = document.getElementById('fullscreenToggleBtn') as HTMLButtonElement;
@@ -379,6 +416,14 @@ async function saveTaskChanges(): Promise<void> {
     taskToUpdate.color = taskColor;
     taskToUpdate.pinToToday = pinToToday;
     taskToUpdate.pinToTop = pinToTop;
+
+    // 태그 업데이트 (모달 data attribute에서 읽기)
+    const modal = document.getElementById('taskEditModal') as HTMLElement;
+    if (modal?.dataset.modalTagsJson) {
+        try {
+            taskToUpdate.tags = JSON.parse(modal.dataset.modalTagsJson);
+        } catch { /* ignore */ }
+    }
 
     // 작업(그룹이 아닌 경우)의 날짜 업데이트
     if (!taskToUpdate.isGroup) {
