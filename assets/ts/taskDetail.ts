@@ -7,7 +7,10 @@
 declare const marked: {
   parse: (markdown: string) => string;
   setOptions: (options: any) => void;
+  use: (options: any) => void;
 } | undefined;
+
+import { registerInlineTagExtension } from './inlineTagSyntax';
 
 declare const hljs: {
   highlight: (code: string, options: { language: string }) => { value: string };
@@ -36,6 +39,7 @@ function renderMarkdownContent(): void {
         },
       });
     }
+    registerInlineTagExtension();
 
     const processed = convertYouTubeLinks(raw);
     el.innerHTML = marked.parse(processed);

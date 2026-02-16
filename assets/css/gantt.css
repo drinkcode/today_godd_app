@@ -3993,6 +3993,39 @@ body.gantt-layout {
     border-radius: 3px;
 }
 
+/* 인라인 태그 하이라이트 */
+.inline-tagged {
+    position: relative;
+    background: rgba(255, 235, 59, 0.25);
+    border-radius: 3px;
+    padding: 1px 2px;
+}
+
+.inline-tag-badges {
+    position: absolute;
+    top: -1px;
+    right: -3px;
+    font-size: 0;
+    line-height: 0;
+    white-space: nowrap;
+}
+
+.inline-tag-chip {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    font-size: 0;
+    background: rgba(33, 150, 243, 0.5);
+    padding: 0;
+    border-radius: 50%;
+    margin: 0 1px;
+    cursor: pointer;
+}
+
+.inline-tag-chip:hover {
+    background: rgba(33, 150, 243, 0.8);
+}
+
 /* 모바일에서 태그 사이드바 숨김 */
 @media (max-width: 768px) {
     .tag-sidebar-panel,

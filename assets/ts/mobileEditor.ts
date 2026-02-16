@@ -15,6 +15,7 @@ import { reorderTasksForHierarchy, isTaskEffectivelyVisible, getTaskDepth, conve
 import { initImageUpload } from './imageUpload';
 import { initTagInput, renderTagChips, getTagLeafName } from './tagInput';
 import { buildTagTree, TagTreeNode } from './tagSidebar';
+import { registerInlineTagExtension, extractInlineTags, wrapSelectionWithTagSyntax } from './inlineTagSyntax';
 
 /* ==========================================================================
    CDN 라이브러리 타입 선언
@@ -53,6 +54,8 @@ export function isMobile(): boolean {
 export function initMobileEditor(): void {
     if (!isMobile()) return;
     isMobileMode = true;
+
+    registerInlineTagExtension();
 
     setupSidebarToggle();
     setupSidebarActions();
@@ -392,6 +395,12 @@ async function autoSaveCurrentTask(): Promise<void> {
     task.pinToTop = pinTopCheckbox?.checked || false;
     task.tags = [...mobileCurrentTags];
 
+    // 인라인 태그 병합
+    const inlineTags = extractInlineTags(task.description || '');
+    if (inlineTags.length > 0) {
+        task.tags = [...new Set([...task.tags, ...inlineTags])];
+    }
+
     if (!task.isGroup) {
         const newStart = startInput?.value;
         const newEnd = endInput?.value;
@@ -455,6 +464,25 @@ function setupMarkdownToggle(): void {
             descTextarea.style.display = 'block';
             preview.style.display = 'none';
             toggleBtn?.classList.remove('active');
+        }
+    });
+
+    // 태그 래핑 툴바 버튼
+    const mobileTagWrapBtn = document.getElementById('mobileTagWrapBtn');
+    mobileTagWrapBtn?.addEventListener('click', () => {
+        const descTextarea = document.getElementById('mobileEditTaskDescription') as HTMLTextAreaElement;
+        if (!descTextarea || descTextarea.style.display === 'none') return;
+        wrapSelectionWithTagSyntax(descTextarea);
+        scheduleAutoSave();
+    });
+
+    // 미리보기 인라인 태그 칩 클릭 핸들러
+    const preview = document.getElementById('mobileEditDescriptionPreview');
+    preview?.addEventListener('click', (e) => {
+        const chip = (e.target as HTMLElement).closest('.inline-tag-chip');
+        if (chip) {
+            const tag = (chip as HTMLElement).dataset.tag;
+            if (tag) setMobileTagFilter(tag);
         }
     });
 }

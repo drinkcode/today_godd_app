@@ -9,6 +9,7 @@ import { MOBILE_BREAKPOINT } from './constants';
 import { openDefaultValueModal, initDefaultValueModalEventListeners, closeDefaultValueModal } from './defaultValueModal';
 import { isMobile, loadTaskInEditor } from './mobileEditor';
 import { initTagInput, renderTagChips } from './tagInput';
+import { registerInlineTagExtension, extractInlineTags, wrapSelectionWithTagSyntax } from './inlineTagSyntax';
 
 /* ==========================================================================
    CDN 라이브러리 타입 선언
@@ -20,6 +21,7 @@ import { initTagInput, renderTagChips } from './tagInput';
 declare const marked: {
     parse: (markdown: string) => string;
     setOptions: (options: any) => void;
+    use: (options: any) => void;
 } | undefined;
 
 /**
@@ -71,6 +73,7 @@ if (typeof marked !== 'undefined') {
             return code; // 기본값으로 원본 코드 반환
         }
     });
+    registerInlineTagExtension();
 }
 
 /* ==========================================================================
@@ -314,6 +317,33 @@ export function openEditTaskModal(taskId: string, readOnly: boolean = false): vo
             isImageUploadInitialized = true;
         }
     }
+
+    // 태그 래핑 툴바 버튼 이벤트
+    const tagWrapBtn = document.getElementById('tagWrapBtn') as HTMLButtonElement;
+    if (tagWrapBtn) {
+        tagWrapBtn.onclick = () => {
+            if (taskDescriptionTextarea.style.display === 'none') return; // 미리보기 모드에서는 비활성
+            wrapSelectionWithTagSyntax(taskDescriptionTextarea);
+        };
+        if (readOnly) {
+            tagWrapBtn.style.display = 'none';
+        } else {
+            tagWrapBtn.style.display = '';
+        }
+    }
+
+    // 미리보기 인라인 태그 칩 클릭 핸들러
+    if (taskDescriptionPreview) {
+        taskDescriptionPreview.addEventListener('click', (e) => {
+            const chip = (e.target as HTMLElement).closest('.inline-tag-chip');
+            if (chip) {
+                const tag = (chip as HTMLElement).dataset.tag;
+                if (tag) {
+                    import('./tagSidebar').then(m => m.selectTag(tag));
+                }
+            }
+        });
+    }
 }
 
 /**
@@ -423,6 +453,13 @@ async function saveTaskChanges(): Promise<void> {
         try {
             taskToUpdate.tags = JSON.parse(modal.dataset.modalTagsJson);
         } catch { /* ignore */ }
+    }
+
+    // 인라인 태그 병합: description에서 ==...=={#tag} 구문의 태그를 추출하여 합집합
+    const inlineTags = extractInlineTags(taskToUpdate.description || '');
+    if (inlineTags.length > 0) {
+        const chipTags = taskToUpdate.tags || [];
+        taskToUpdate.tags = [...new Set([...chipTags, ...inlineTags])];
     }
 
     // 작업(그룹이 아닌 경우)의 날짜 업데이트
