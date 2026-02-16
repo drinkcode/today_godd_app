@@ -87,20 +87,6 @@ defmodule GanttPhoenixWeb.ProjectChannel do
     {:reply, :ok, socket}
   end
 
-  # Canvas 노트 생성/수정 이벤트 (클라이언트가 보내는 이벤트)
-  @impl true
-  def handle_in("canvas:note:update", %{"note" => note}, socket) do
-    broadcast_from!(socket, "canvas:note:updated", %{note: note})
-    {:reply, :ok, socket}
-  end
-
-  # Canvas 노트 삭제 이벤트 (클라이언트가 보내는 이벤트)
-  @impl true
-  def handle_in("canvas:note:delete", %{"noteId" => note_id}, socket) do
-    broadcast_from!(socket, "canvas:note:deleted", %{noteId: note_id})
-    {:reply, :ok, socket}
-  end
-
   # 헬퍼 함수: 세션에서 값 가져오기
   defp get_session(socket, key) do
     case socket.assigns[:session] do

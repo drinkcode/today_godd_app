@@ -38,28 +38,6 @@ defmodule GanttPhoenixWeb.Router do
     put "/projects/:id/password", ProjectController, :update_password
     post "/projects/:id/thumbnail", ProjectController, :update_thumbnail
 
-    # Canvas - Initialize
-    post "/postgres/initialize", CanvasController, :initialize
-
-    # Canvas - Notes
-    get "/postgres/:project_id/notes", CanvasController, :list_notes
-    post "/postgres/:project_id/notes", CanvasController, :upsert_note
-    delete "/postgres/:project_id/notes/:id", CanvasController, :delete_note
-
-    # Canvas - Connections
-    get "/postgres/:project_id/connections", CanvasController, :list_connections
-    post "/postgres/:project_id/connections", CanvasController, :upsert_connection
-    delete "/postgres/:project_id/connections/:id", CanvasController, :delete_connection
-
-    # Canvas - Elements
-    get "/postgres/:project_id/canvas-elements", CanvasController, :list_elements
-    post "/postgres/:project_id/canvas-elements", CanvasController, :upsert_element
-    delete "/postgres/:project_id/canvas-elements/:id", CanvasController, :delete_element
-
-    # Canvas - State
-    get "/postgres/:project_id/canvas-state", CanvasController, :get_state
-    post "/postgres/:project_id/canvas-state", CanvasController, :upsert_state
-
     # Backups
     post "/projects/:project_id/backups", BackupController, :create
     get "/projects/:project_id/backups", BackupController, :index

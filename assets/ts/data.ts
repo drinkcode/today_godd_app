@@ -383,14 +383,6 @@ export function startSessionKeepAlive(): void {
  */
 export async function loadTasksOrder(): Promise<void> {
     try {
-        const projectId = postgresApi?.getCurrentProject();
-        // 백업 파일은 API로 로드할 수 없으므로 요청 차단
-        if (projectId && typeof projectId === 'string' && projectId.endsWith('_backup')) {
-            console.warn('Backup file detected. Skipping API load for:', projectId);
-            state.tasks = [];
-            return;
-        }
-
         const apiUrl = getApiBaseUrl();
         if (!apiUrl) {
             console.warn('No project selected. Cannot load tasks.');
@@ -551,62 +543,17 @@ if (!localStorage.getItem(LS_KEY_DEFAULT_VALUES)) {
 // ============================================================================
 
 /**
- * 한국 시간 기준으로 백업 파일명을 생성합니다.
- *
- * @returns 형식: projectId_YYMMDD_HHMMSS_backup
- *
- * @description
- * - UTC+9 (한국 시간) 기준으로 시간 계산
- * - 프로젝트 ID를 포함한 백업 파일명
- */
-function getBackupFilename(): string {
-    const now = new Date();
-    // 한국 시간으로 변환 (UTC+9)
-    const koreanTime = new Date(now.getTime() + (9 * 60 * 60 * 1000));
-
-    const year = koreanTime.getFullYear().toString().slice(-2);
-    const month = String(koreanTime.getMonth() + 1).padStart(2, '0');
-    const day = String(koreanTime.getDate()).padStart(2, '0');
-    const hour = String(koreanTime.getHours()).padStart(2, '0');
-    const minute = String(koreanTime.getMinutes()).padStart(2, '0');
-    const second = String(koreanTime.getSeconds()).padStart(2, '0');
-
-    let projectId = postgresApi?.getCurrentProject() || 'gantt';
-
-    // 이미 백업 파일인 경우 원본 프로젝트 ID 추출 (파일명이 계속 길어지는 것 방지)
-    // 예: project_250101_120000_backup -> project
-    if (typeof projectId === 'string') {
-        // _backup 접미사 제거
-        if (projectId.endsWith('_backup')) {
-            projectId = projectId.replace(/_backup$/, '');
-        }
-        // 날짜/시간 패턴 제거 (_YYMMDD_HHMMSS)
-        projectId = projectId.replace(/_\d{6}_\d{6}$/, '');
-    }
-
-    return `${projectId}_${year}${month}${day}_${hour}${minute}${second}_backup`;
-}
-
-/**
  * 현재 작업 데이터의 백업을 생성합니다.
- *
- * @returns Promise<void>
- *
- * @description
- * - 한국 시간 기준 타임스탬프로 백업 파일 생성
- * - 별도의 API 엔드포인트에 저장
- * - 마지막 백업 시간 기록
+ * 전용 project_backups 테이블에 JSONB로 저장됩니다.
  */
 async function createBackup(): Promise<void> {
-    try {
-        const backupFilename = getBackupFilename();
-        const backupUrl = `/api/files/${backupFilename}/items`;
+    const projectId = postgresApi?.getCurrentProject();
+    if (!projectId) return;
 
-        const response = await fetch(backupUrl, {
+    try {
+        const response = await fetch(`/api/projects/${projectId}/backups`, {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(state.tasks),
         });
 
@@ -614,12 +561,8 @@ async function createBackup(): Promise<void> {
             throw new Error(`Backup failed: ${response.status} ${response.statusText}`);
         }
 
-        console.log(`백업 생성 성공: ${backupFilename}`);
-
-        // 마지막 백업 시간 기록 (프로젝트별)
-        const projectId = postgresApi?.getCurrentProject() || 'gantt';
+        console.log(`백업 생성 성공: ${projectId}`);
         localStorage.setItem(`lastBackupTime_${projectId}`, new Date().toISOString());
-
     } catch (error) {
         console.error('백업 생성 실패:', error);
     }
@@ -672,11 +615,13 @@ window.addEventListener('beforeunload', () => {
     flushDirtyOnUnload();
 
     if (shouldCreateBackup()) {
-        // 동기적으로 백업 시도 (sendBeacon 사용 - 브라우저 종료 시에도 전송 가능)
-        navigator.sendBeacon && navigator.sendBeacon(
-            `/api/files/${getBackupFilename()}/items`,
-            JSON.stringify(state.tasks)
-        );
+        const projectId = postgresApi?.getCurrentProject();
+        if (projectId && navigator.sendBeacon) {
+            navigator.sendBeacon(
+                `/api/projects/${projectId}/backups`,
+                new Blob([JSON.stringify(state.tasks)], { type: 'application/json' })
+            );
+        }
     }
 });
 
