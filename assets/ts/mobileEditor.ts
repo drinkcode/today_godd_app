@@ -16,6 +16,7 @@ import { initImageUpload } from './imageUpload';
 import { initTagInput, renderTagChips, getTagLeafName } from './tagInput';
 import { buildTagTree, TagTreeNode } from './tagSidebar';
 import { registerInlineTagExtension, extractInlineTags, wrapSelectionWithTagSyntax } from './inlineTagSyntax';
+import { registerColorExtensions } from './colorMarkdown';
 
 /* ==========================================================================
    CDN 라이브러리 타입 선언
@@ -56,6 +57,7 @@ export function initMobileEditor(): void {
     isMobileMode = true;
 
     registerInlineTagExtension();
+    registerColorExtensions();
 
     setupSidebarToggle();
     setupSidebarActions();
@@ -474,6 +476,12 @@ function setupMarkdownToggle(): void {
         if (!descTextarea || descTextarea.style.display === 'none') return;
         wrapSelectionWithTagSyntax(descTextarea);
         scheduleAutoSave();
+    });
+
+    // 마크다운 문법 도움말 버튼
+    const mobileHelpBtn = document.getElementById('mobileMarkdownHelpBtn');
+    mobileHelpBtn?.addEventListener('click', () => {
+        import('./modal').then(m => m.toggleMarkdownHelp(mobileHelpBtn as HTMLElement));
     });
 
     // 미리보기 인라인 태그 칩 클릭 핸들러

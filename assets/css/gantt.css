@@ -2419,6 +2419,87 @@ body.gantt-layout {
     }
 }
 
+/* ===== 마크다운 색상 문법 도움말 팝오버 ===== */
+
+.markdown-help-popover {
+    display: none;
+    position: fixed;
+    z-index: 10002;
+    width: 340px;
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+    border: 1px solid #e0e0e0;
+}
+
+.markdown-help-popover.active {
+    display: block;
+}
+
+.markdown-help-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 14px;
+    border-bottom: 1px solid #f0f0f0;
+    font-weight: 600;
+    font-size: 14px;
+}
+
+.markdown-help-close {
+    background: none;
+    border: none;
+    font-size: 20px;
+    cursor: pointer;
+    color: #999;
+    line-height: 1;
+}
+
+.markdown-help-close:hover {
+    color: #333;
+}
+
+.markdown-help-body {
+    padding: 12px 14px;
+}
+
+.markdown-help-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.markdown-help-table th {
+    text-align: left;
+    padding: 4px 8px;
+    border-bottom: 1px solid #e0e0e0;
+    color: #666;
+    font-size: 12px;
+}
+
+.markdown-help-table td {
+    padding: 5px 8px;
+    border-bottom: 1px solid #f5f5f5;
+}
+
+.markdown-help-table code {
+    background: #f5f5f5;
+    padding: 1px 4px;
+    border-radius: 3px;
+    font-size: 12px;
+}
+
+.markdown-help-colors {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid #f0f0f0;
+    font-size: 12px;
+    color: #666;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
 /* ===== 키보드 단축키 도움말 (데스크탑 전용) ===== */
 
 /* 키보드 아이콘 버튼 */

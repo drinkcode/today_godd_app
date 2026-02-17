@@ -10,6 +10,7 @@ import { openDefaultValueModal, initDefaultValueModalEventListeners, closeDefaul
 import { isMobile, loadTaskInEditor } from './mobileEditor';
 import { initTagInput, renderTagChips } from './tagInput';
 import { registerInlineTagExtension, extractInlineTags, wrapSelectionWithTagSyntax } from './inlineTagSyntax';
+import { registerColorExtensions } from './colorMarkdown';
 
 /* ==========================================================================
    CDN 라이브러리 타입 선언
@@ -74,6 +75,7 @@ if (typeof marked !== 'undefined') {
         }
     });
     registerInlineTagExtension();
+    registerColorExtensions();
 }
 
 /* ==========================================================================
@@ -330,6 +332,12 @@ export function openEditTaskModal(taskId: string, readOnly: boolean = false): vo
         } else {
             tagWrapBtn.style.display = '';
         }
+    }
+
+    // 마크다운 문법 도움말 버튼
+    const markdownHelpBtn = document.getElementById('markdownHelpBtn') as HTMLButtonElement;
+    if (markdownHelpBtn) {
+        markdownHelpBtn.onclick = () => toggleMarkdownHelp(markdownHelpBtn);
     }
 
     // 미리보기 인라인 태그 칩 클릭 핸들러
@@ -719,6 +727,12 @@ function initFullscreenToggle(textarea: HTMLTextAreaElement, toggleBtn: HTMLButt
         fullscreenModal.style.display = 'flex';
         isFullscreenMode = true;
 
+        // 전체 화면 모드용 마크다운 도움말 버튼
+        const fullscreenHelpBtn = document.getElementById('fullscreenMarkdownHelpBtn') as HTMLButtonElement;
+        if (fullscreenHelpBtn) {
+            fullscreenHelpBtn.onclick = () => toggleMarkdownHelp(fullscreenHelpBtn);
+        }
+
         // 전체 화면 모드용 마크다운 토글 초기화
         initMarkdownToggle(fullscreenTextarea, fullscreenPreview, fullscreenMarkdownBtn);
         // 버튼 툴팁 업데이트
@@ -842,11 +856,35 @@ function initModalEventListeners(): void {
 }
 
 /* ==========================================================================
+   마크다운 문법 도움말 팝오버
+   ========================================================================== */
+
+function toggleMarkdownHelp(btn: HTMLElement): void {
+    const popover = document.getElementById('markdownHelpPopover');
+    if (!popover) return;
+
+    if (popover.classList.contains('active')) {
+        popover.classList.remove('active');
+        return;
+    }
+
+    const rect = btn.getBoundingClientRect();
+    popover.style.top = (rect.bottom + 6) + 'px';
+    popover.style.left = Math.max(8, rect.left - 160) + 'px';
+    popover.classList.add('active');
+}
+
+function closeMarkdownHelp(): void {
+    const popover = document.getElementById('markdownHelpPopover');
+    if (popover) popover.classList.remove('active');
+}
+
+/* ==========================================================================
    초기화 및 전역 이벤트 핸들러
    ========================================================================== */
 
 // Re-export for compatibility
-export { openDefaultValueModal };
+export { openDefaultValueModal, toggleMarkdownHelp, closeMarkdownHelp };
 
 /**
  * DOM이 로드되면 모든 모달 이벤트 리스너를 초기화합니다.
@@ -854,6 +892,20 @@ export { openDefaultValueModal };
 document.addEventListener('DOMContentLoaded', () => {
     initModalEventListeners();
     initDefaultValueModalEventListeners();
+
+    // 마크다운 도움말 팝오버 닫기 핸들러
+    const helpCloseBtn = document.getElementById('markdownHelpClose');
+    if (helpCloseBtn) helpCloseBtn.onclick = closeMarkdownHelp;
+
+    // 외부 클릭 시 팝오버 닫기
+    document.addEventListener('click', (e: MouseEvent) => {
+        const popover = document.getElementById('markdownHelpPopover');
+        if (!popover || !popover.classList.contains('active')) return;
+        const target = e.target as HTMLElement;
+        if (!popover.contains(target) && !target.closest('.markdown-help-btn')) {
+            closeMarkdownHelp();
+        }
+    });
 
     /**
      * 전역 키보드 이벤트 핸들러
@@ -876,8 +928,14 @@ document.addEventListener('DOMContentLoaded', () => {
         // 모달이 열려있지 않으면 리턴
         if (!isAnyModalOpen) return;
 
-        // ESC 키: 모달 닫기 (자동 저장)
+        // ESC 키: 팝오버가 열려있으면 먼저 닫기, 아니면 모달 닫기
         if (keyEvent.key === 'Escape') {
+            const helpPopover = document.getElementById('markdownHelpPopover');
+            if (helpPopover && helpPopover.classList.contains('active')) {
+                closeMarkdownHelp();
+                keyEvent.preventDefault();
+                return;
+            }
             keyEvent.preventDefault();
             keyEvent.stopPropagation();
 
