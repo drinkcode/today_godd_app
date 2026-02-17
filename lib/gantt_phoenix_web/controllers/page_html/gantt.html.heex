@@ -340,6 +340,13 @@
                         <div class="textarea-wrapper">
                             <textarea id="editTaskDescription" rows="20"></textarea>
                             <div id="editTaskDescriptionPreview" class="markdown-preview" style="display: none;"></div>
+                            <button type="button" class="btn-icon split-scroll-sync-btn" id="splitScrollSyncBtn"
+                                    title="스크롤 동기화" style="display: none;">
+                                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                                    <path d="M6.354 5.5H4a3 3 0 0 0 0 6h3a3 3 0 0 0 2.83-4H9.4a2 2 0 0 1-1.4 3H5a2 2 0 1 1 0-4h1.354z"/>
+                                    <path d="M9.646 10.5H12a3 3 0 1 0 0-6H9a3 3 0 0 0-2.83 4h.54A2 2 0 0 1 8 5.5h3a2 2 0 1 1 0 4H9.646z"/>
+                                </svg>
+                            </button>
                             <div class="textarea-buttons">
                                 <button type="button" class="btn-icon" id="imageUploadBtn" title="이미지 업로드">
                                     <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
@@ -352,6 +359,12 @@
                                          stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                         <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/>
                                         <line x1="7" y1="7" x2="7.01" y2="7"/>
+                                    </svg>
+                                </button>
+                                <button type="button" class="btn-icon" id="splitToggleBtn" title="분할 보기 (Ctrl+Alt+S)">
+                                    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                                        <path d="M14 1a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1h12zM2 0a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V2a2 2 0 0 0-2-2H2z"/>
+                                        <path d="M8 1v14" stroke="currentColor" stroke-width="1"/>
                                     </svg>
                                 </button>
                                 <button type="button" class="btn-icon markdown-help-btn" id="markdownHelpBtn" title="마크다운 문법 도움말">
@@ -611,6 +624,16 @@
                 <span class="shortcut-description">저장</span>
                 <div class="shortcut-keys">
                     <kbd class="shortcut-key">Ctrl</kbd>
+                    <span class="key-plus">+</span>
+                    <kbd class="shortcut-key">S</kbd>
+                </div>
+            </div>
+            <div class="shortcut-item">
+                <span class="shortcut-description">분할 보기</span>
+                <div class="shortcut-keys">
+                    <kbd class="shortcut-key">Ctrl</kbd>
+                    <span class="key-plus">+</span>
+                    <kbd class="shortcut-key">Alt</kbd>
                     <span class="key-plus">+</span>
                     <kbd class="shortcut-key">S</kbd>
                 </div>

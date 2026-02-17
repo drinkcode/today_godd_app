@@ -273,15 +273,20 @@ export function openEditTaskModal(taskId: string, readOnly: boolean = false): vo
     const imageUploadBtn = document.getElementById('imageUploadBtn') as HTMLButtonElement;
     const taskDescriptionPreview = document.getElementById('editTaskDescriptionPreview') as HTMLElement;
 
+    // Split 토글 버튼
+    const splitToggleBtn = document.getElementById('splitToggleBtn') as HTMLButtonElement;
+
     // 읽기 전용 모드에서는 편집 버튼들 숨기기
     if (readOnly) {
         if (imageUploadBtn) imageUploadBtn.style.display = 'none';
         if (fullscreenToggleBtn) fullscreenToggleBtn.style.display = 'none';
+        if (splitToggleBtn) splitToggleBtn.style.display = 'none';
         // 잠금 상태일 때는 편집 모드로 변환되지 않게 하고 토글 버튼을 숨김 (사용자 요청)
         if (markdownToggleBtn) markdownToggleBtn.style.display = 'none';
     } else {
         if (imageUploadBtn) imageUploadBtn.style.display = '';
         if (fullscreenToggleBtn) fullscreenToggleBtn.style.display = '';
+        if (splitToggleBtn) splitToggleBtn.style.display = '';
         if (markdownToggleBtn) markdownToggleBtn.style.display = '';
     }
 
@@ -295,6 +300,22 @@ export function openEditTaskModal(taskId: string, readOnly: boolean = false): vo
         if (currentMarkdownToggle) {
             currentMarkdownToggle();
         }
+    }
+
+    // Split 토글 버튼 클릭 핸들러
+    if (splitToggleBtn && taskDescriptionTextarea && taskDescriptionPreview && !readOnly) {
+        splitToggleBtn.onclick = () => {
+            const wrapper = taskDescriptionTextarea.closest('.textarea-wrapper') as HTMLElement;
+            if (wrapper) {
+                toggleSplitMode(taskDescriptionTextarea, taskDescriptionPreview, wrapper);
+            }
+        };
+    }
+
+    // 스크롤 동기화 버튼 클릭 핸들러
+    const splitScrollSyncBtn = document.getElementById('splitScrollSyncBtn') as HTMLButtonElement;
+    if (splitScrollSyncBtn) {
+        splitScrollSyncBtn.onclick = () => toggleScrollSync();
     }
 
     // 전체 화면 토글 버튼 초기화
@@ -367,6 +388,19 @@ async function closeEditTaskModal(): Promise<void> {
     // 마크다운 모드 초기화
     isMarkdownMode = false;
     currentMarkdownToggle = null;
+
+    // Split 모드 초기화
+    isSplitMode = false;
+    const wrapper = document.querySelector('#taskEditModal .textarea-wrapper') as HTMLElement;
+    if (wrapper) wrapper.classList.remove('split-mode');
+
+    // 스크롤 동기화 초기화
+    isScrollSynced = false;
+    const syncBtn = document.getElementById('splitScrollSyncBtn');
+    if (syncBtn) {
+        syncBtn.style.display = 'none';
+        syncBtn.classList.remove('active');
+    }
 
     // 텍스트 영역과 미리보기 초기화
     const textarea = document.getElementById('editTaskDescription') as HTMLTextAreaElement;
@@ -492,6 +526,15 @@ async function saveTaskChanges(): Promise<void> {
 /** 현재 마크다운 미리보기 모드 활성화 상태 */
 let isMarkdownMode = false;
 
+/** 현재 Split(분할) 편집 모드 활성화 상태 */
+let isSplitMode = false;
+
+/** 스크롤 동기화 활성화 상태 */
+let isScrollSynced = false;
+
+/** 스크롤 동기화 순환 방지 플래그 */
+let isSyncingScroll = false;
+
 /** 현재 전체 화면 편집 모드 활성화 상태 */
 let isFullscreenMode = false;
 
@@ -503,6 +546,9 @@ let isFullscreenImageUploadInitialized = false;
 
 /** 현재 활성화된 마크다운 토글 함수 참조 */
 let currentMarkdownToggle: (() => void) | null = null;
+
+/** Split 모드 미리보기 디바운스 타이머 */
+let splitPreviewTimer: ReturnType<typeof setTimeout> | null = null;
 
 /* ==========================================================================
    알림 시스템
@@ -561,6 +607,87 @@ function showNotification(message: string, type: 'success' | 'error' = 'success'
    ========================================================================== */
 
 /**
+ * Split 모드에서 미리보기 영역을 업데이트합니다.
+ * @param {HTMLTextAreaElement} textarea - 텍스트 입력 영역
+ * @param {HTMLElement} preview - 마크다운 미리보기 영역
+ */
+function updateSplitPreview(textarea: HTMLTextAreaElement, preview: HTMLElement): void {
+    let content = convertYouTubeLinks(textarea.value || '');
+    content = content.replace(/\n\n(\n+)/g, (match) => {
+        const extra = match.length - 2;
+        let result = '\n\n';
+        for (let i = 0; i < extra; i++) result += '&nbsp;\n\n';
+        return result;
+    });
+    preview.innerHTML = marked ? marked.parse(content) : content;
+    if (hljs) {
+        preview.querySelectorAll('pre code').forEach((block) => {
+            hljs.highlightElement(block as HTMLElement);
+        });
+    }
+}
+
+/**
+ * 비율 기반 스크롤 동기화 — source의 스크롤 비율을 target에 적용합니다.
+ */
+function onSplitScrollSync(source: HTMLElement, target: HTMLElement): void {
+    if (!isScrollSynced || !isSplitMode) return;
+    const maxScroll = source.scrollHeight - source.clientHeight;
+    const ratio = maxScroll > 0 ? source.scrollTop / maxScroll : 0;
+    const targetMax = target.scrollHeight - target.clientHeight;
+    target.scrollTop = ratio * targetMax;
+}
+
+/**
+ * 스크롤 동기화 토글
+ */
+function toggleScrollSync(): void {
+    isScrollSynced = !isScrollSynced;
+    const btn = document.getElementById('splitScrollSyncBtn');
+    if (btn) {
+        btn.classList.toggle('active', isScrollSynced);
+        btn.title = isScrollSynced ? '스크롤 동기화 해제' : '스크롤 동기화';
+    }
+}
+
+/**
+ * Split(분할) 모드를 토글합니다.
+ * textarea와 마크다운 미리보기를 좌우로 나란히 표시합니다.
+ * @param {HTMLTextAreaElement} textarea - 텍스트 입력 영역
+ * @param {HTMLElement} preview - 마크다운 미리보기 영역
+ * @param {HTMLElement} wrapper - textarea-wrapper 요소
+ */
+function toggleSplitMode(
+    textarea: HTMLTextAreaElement,
+    preview: HTMLElement,
+    wrapper: HTMLElement
+): void {
+    isSplitMode = !isSplitMode;
+
+    const syncBtn = document.getElementById('splitScrollSyncBtn');
+
+    if (isSplitMode) {
+        // Split 모드 진입: 둘 다 표시
+        wrapper.classList.add('split-mode');
+        textarea.style.display = 'block';
+        preview.style.display = 'block';
+        // 미리보기 모드였으면 해제
+        isMarkdownMode = false;
+        // 즉시 미리보기 렌더링
+        updateSplitPreview(textarea, preview);
+        // 스크롤 동기화 버튼 표시
+        if (syncBtn) syncBtn.style.display = '';
+    } else {
+        // Split 모드 해제: 편집 모드로 복귀
+        wrapper.classList.remove('split-mode');
+        textarea.style.display = 'block';
+        preview.style.display = 'none';
+        // 스크롤 동기화 버튼 숨김
+        if (syncBtn) syncBtn.style.display = 'none';
+    }
+}
+
+/**
  * 마크다운 토글 기능을 초기화합니다.
  * 텍스트 편집 모드와 마크다운 미리보기 모드를 전환합니다.
  * @param {HTMLTextAreaElement} textarea - 텍스트 입력 영역
@@ -596,6 +723,13 @@ function initMarkdownToggle(textarea: HTMLTextAreaElement, preview: HTMLElement,
 
     // 마크다운 토글 함수 정의
     const toggleMarkdown = () => {
+        // Split 모드 활성 상태에서 Ctrl+E → split 해제 후 미리보기 모드로
+        if (isSplitMode) {
+            isSplitMode = false;
+            const wrapper = textarea.closest('.textarea-wrapper') as HTMLElement;
+            if (wrapper) wrapper.classList.remove('split-mode');
+        }
+
         isMarkdownMode = !isMarkdownMode;
 
         if (isMarkdownMode) {
@@ -689,6 +823,29 @@ function initMarkdownToggle(textarea: HTMLTextAreaElement, preview: HTMLElement,
 
     // 미리보기 영역을 포커스 가능하게 설정 (키보드 이벤트 캡처용)
     preview.setAttribute('tabindex', '0');
+
+    // Split 모드: textarea input 시 실시간 미리보기 업데이트 (200ms 디바운스)
+    textarea.addEventListener('input', () => {
+        if (!isSplitMode) return;
+        if (splitPreviewTimer) clearTimeout(splitPreviewTimer);
+        splitPreviewTimer = setTimeout(() => updateSplitPreview(textarea, preview), 200);
+    });
+
+    // 스크롤 동기화 리스너 (textarea → preview)
+    textarea.addEventListener('scroll', () => {
+        if (isSyncingScroll) return;
+        isSyncingScroll = true;
+        onSplitScrollSync(textarea, preview);
+        isSyncingScroll = false;
+    });
+
+    // 스크롤 동기화 리스너 (preview → textarea)
+    preview.addEventListener('scroll', () => {
+        if (isSyncingScroll) return;
+        isSyncingScroll = true;
+        onSplitScrollSync(preview, textarea);
+        isSyncingScroll = false;
+    });
 }
 
 /* ==========================================================================
@@ -950,6 +1107,19 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
+        // Ctrl+Alt+S: Split 모드 토글
+        if (keyEvent.ctrlKey && keyEvent.altKey && keyEvent.key.toLowerCase() === 's') {
+            keyEvent.preventDefault();
+            keyEvent.stopPropagation();
+            const textarea = document.getElementById('editTaskDescription') as HTMLTextAreaElement;
+            const preview = document.getElementById('editTaskDescriptionPreview') as HTMLElement;
+            const wrapper = textarea?.closest('.textarea-wrapper') as HTMLElement;
+            if (textarea && preview && wrapper) {
+                toggleSplitMode(textarea, preview, wrapper);
+            }
+            return;
+        }
+
         // Ctrl+E: 마크다운 토글
         if (keyEvent.ctrlKey && keyEvent.key.toLowerCase() === 'e') {
             keyEvent.preventDefault();
@@ -961,8 +1131,8 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
-        // Ctrl+S: 저장
-        if (keyEvent.ctrlKey && keyEvent.key.toLowerCase() === 's') {
+        // Ctrl+S: 저장 (Alt 키가 눌리지 않았을 때만 — Ctrl+Alt+S와 충돌 방지)
+        if (keyEvent.ctrlKey && !keyEvent.altKey && keyEvent.key.toLowerCase() === 's') {
             keyEvent.preventDefault();
             keyEvent.stopPropagation();
 

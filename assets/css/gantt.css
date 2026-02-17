@@ -1472,6 +1472,52 @@ body.gantt-layout {
     #fullscreenToggleBtn {
         display: none;
     }
+
+    /* Split mode: textarea와 preview 나란히 */
+    .textarea-wrapper.split-mode {
+        flex-direction: row;
+        gap: 1px;
+    }
+
+    .textarea-wrapper.split-mode textarea,
+    .textarea-wrapper.split-mode .markdown-preview {
+        flex: 1;
+        min-width: 0;
+        height: 100%;
+        overflow-y: auto;
+    }
+
+    .textarea-wrapper.split-mode .markdown-preview {
+        border-left: 1px solid #e0e0e0;
+        padding: 15px;
+        background: #fff;
+    }
+
+    .textarea-wrapper.split-mode .textarea-buttons {
+        bottom: 8px;
+        right: 8px;
+    }
+
+    /* Split 모드 스크롤 동기화 버튼 — preview 우상단 */
+    .split-scroll-sync-btn {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        z-index: 11;
+        opacity: 0.6;
+        transition: opacity 0.2s;
+    }
+
+    .split-scroll-sync-btn:hover {
+        opacity: 1;
+    }
+
+    .split-scroll-sync-btn.active {
+        opacity: 1;
+        border-color: var(--primary-color);
+        color: var(--primary-color);
+        background: #e8f0fe;
+    }
 }
 
 /* Mobile: layout is single column (default block flow) */
