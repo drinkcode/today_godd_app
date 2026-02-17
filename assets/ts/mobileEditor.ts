@@ -39,6 +39,7 @@ let isMarkdownPreviewActive = false;
 let mobileCurrentTags: string[] = [];
 let mobileTagFilter: string | null = null;
 let mobileTagTreeCollapsed: Record<string, boolean> = {};
+let isMobileDateRangeExpanded = false;
 
 /* ==========================================================================
    모바일 감지
@@ -231,6 +232,43 @@ function handleSidebarItemClick(taskId: string): void {
    인라인 에디터
    ========================================================================== */
 
+function updateMobileDuration(): void {
+    const startVal = (document.getElementById('mobileEditTaskStart') as HTMLInputElement)?.value;
+    const endVal = (document.getElementById('mobileEditTaskEnd') as HTMLInputElement)?.value;
+    const el = document.getElementById('mobileEditTaskDuration');
+    if (!el) return;
+    if (!startVal || !endVal) { el.textContent = ''; return; }
+    const days = Math.round((new Date(endVal).getTime() - new Date(startVal).getTime()) / 86400000) + 1;
+    el.textContent = days > 0 ? `${days}일` : '';
+}
+
+function toggleMobileDateRange(expand: boolean): void {
+    isMobileDateRangeExpanded = expand;
+    const endInput = document.getElementById('mobileEditTaskEnd') as HTMLInputElement;
+    const toggleBtn = document.getElementById('mobileEditDateRangeToggle');
+    if (!endInput || !toggleBtn) return;
+
+    if (expand) {
+        endInput.classList.remove('task-date-end-collapsed');
+        endInput.classList.add('task-date-end-expanded');
+        toggleBtn.classList.add('expanded');
+    } else {
+        endInput.classList.add('task-date-end-collapsed');
+        endInput.classList.remove('task-date-end-expanded');
+        toggleBtn.classList.remove('expanded');
+        const startInput = document.getElementById('mobileEditTaskStart') as HTMLInputElement;
+        if (startInput?.value) endInput.value = startInput.value;
+    }
+    updateMobileDuration();
+}
+
+function mobileDateISO(date: Date): string {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
+
 export function loadTaskInEditor(taskId: string): void {
     const task = state.tasks.find(t => t.id === taskId);
     if (!task) return;
@@ -275,6 +313,10 @@ export function loadTaskInEditor(taskId: string): void {
     if (!task.isGroup) {
         if (startInput) startInput.value = task.start || '';
         if (endInput) endInput.value = task.end || '';
+        // 단일 날짜 vs 기간 모드 판별
+        const sameDay = !task.start || !task.end || task.start === task.end;
+        toggleMobileDateRange(!sameDay);
+        updateMobileDuration();
     }
 
     // 잠금 상태에 따른 입력 비활성화
@@ -363,6 +405,52 @@ function setupInlineEditorEvents(): void {
     colorInput?.addEventListener('input', () => {
         if (colorPreview) colorPreview.style.backgroundColor = colorInput.value;
     });
+
+    // 시작일 변경 시 단일 모드면 종료일 자동 동기화
+    const startInput = document.getElementById('mobileEditTaskStart') as HTMLInputElement;
+    const endInput = document.getElementById('mobileEditTaskEnd') as HTMLInputElement;
+    startInput?.addEventListener('change', () => {
+        if (!isMobileDateRangeExpanded && endInput) {
+            endInput.value = startInput.value;
+        }
+        updateMobileDuration();
+    });
+    endInput?.addEventListener('change', () => updateMobileDuration());
+
+    // ~ 토글 버튼
+    const toggleBtn = document.getElementById('mobileEditDateRangeToggle');
+    toggleBtn?.addEventListener('click', () => {
+        toggleMobileDateRange(!isMobileDateRangeExpanded);
+        scheduleAutoSave();
+    });
+
+    // 날짜 프리셋 버튼 (모바일)
+    document.querySelectorAll('#mobileEditDatesRow .task-date-preset').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const mStartInput = document.getElementById('mobileEditTaskStart') as HTMLInputElement;
+            const mEndInput = document.getElementById('mobileEditTaskEnd') as HTMLInputElement;
+            if (!mStartInput || !mEndInput) return;
+
+            const preset = (btn as HTMLElement).dataset.preset;
+            if (preset === 'today') {
+                const today = mobileDateISO(new Date());
+                mStartInput.value = today;
+                mEndInput.value = today;
+                toggleMobileDateRange(false);
+            } else {
+                const days = parseInt((btn as HTMLElement).dataset.days || '0', 10);
+                if (days > 0) {
+                    const startDate = new Date();
+                    const endDate = new Date();
+                    endDate.setDate(endDate.getDate() + days - 1);
+                    if (!mStartInput.value) mStartInput.value = mobileDateISO(startDate);
+                    mEndInput.value = mobileDateISO(endDate);
+                    toggleMobileDateRange(true);
+                }
+            }
+            scheduleAutoSave();
+        });
+    });
 }
 
 function scheduleAutoSave(): void {
@@ -405,7 +493,11 @@ async function autoSaveCurrentTask(): Promise<void> {
 
     if (!task.isGroup) {
         const newStart = startInput?.value;
-        const newEnd = endInput?.value;
+        let newEnd = endInput?.value;
+        // 단일 날짜 모드: 종료일이 비거나 접힘 상태이면 시작일로 채움
+        if (newStart && (!newEnd || !isMobileDateRangeExpanded)) {
+            newEnd = newStart;
+        }
         if (newStart && newEnd) {
             const startDate = new Date(newStart);
             const endDate = new Date(newEnd);

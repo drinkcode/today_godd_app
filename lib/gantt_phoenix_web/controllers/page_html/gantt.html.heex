@@ -62,11 +62,19 @@
 
             <!-- Metadata section -->
             <div class="mobile-edit-metadata" id="mobileEditMetadata">
-                <div class="mobile-edit-meta-row" id="mobileEditDatesRow">
-                    <label>시작일</label>
-                    <input type="date" id="mobileEditTaskStart">
-                    <label>종료일</label>
-                    <input type="date" id="mobileEditTaskEnd">
+                <div class="mobile-edit-meta-row task-date-range-mobile" id="mobileEditDatesRow">
+                    <div class="task-date-range-inputs">
+                        <input type="date" id="mobileEditTaskStart">
+                        <button type="button" class="task-date-range-toggle" id="mobileEditDateRangeToggle" title="기간 설정">~</button>
+                        <input type="date" id="mobileEditTaskEnd" class="task-date-end-collapsed">
+                    </div>
+                    <span class="task-date-duration" id="mobileEditTaskDuration"></span>
+                    <div class="task-date-presets">
+                        <button type="button" class="task-date-preset task-date-preset-today" data-preset="today">오늘</button>
+                        <button type="button" class="task-date-preset" data-days="7">1주</button>
+                        <button type="button" class="task-date-preset" data-days="14">2주</button>
+                        <button type="button" class="task-date-preset" data-days="30">1개월</button>
+                    </div>
                 </div>
                 <div class="mobile-edit-meta-row">
                     <label>색상</label>
@@ -173,11 +181,17 @@
             <span class="lock-icon">🔒</span>
             <span class="lock-text">잠금</span>
         </button>
-        <label for="startDateInput">시작일:</label>
-        <input type="date" id="startDateInput" value={"#{Date.utc_today().year}-01-01"}>
-        <label for="endDateInput">종료일:</label>
-        <input type="date" id="endDateInput" value={"#{Date.utc_today().year + 1}-12-31"}>
-        <button id="applyDatesButton">날짜 적용</button>
+        <div class="date-range-container" id="dateRangeContainer">
+            <button class="date-range-chip" id="dateRangeChip" title="날짜 범위 설정">
+                <svg class="date-range-chip-icon" width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+                    <path d="M3.5 0a.5.5 0 0 1 .5.5V1h8V.5a.5.5 0 0 1 1 0V1h1a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2h1V.5a.5.5 0 0 1 .5-.5zM1 4v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V4H1z"/>
+                </svg>
+                <span id="dateRangeChipText">2025.01 ~ 2026.12</span>
+                <svg class="date-range-chip-arrow" width="10" height="10" viewBox="0 0 16 16" fill="currentColor">
+                    <path d="M7.247 11.14L2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z"/>
+                </svg>
+            </button>
+        </div>
         <button id="todayButton">오늘</button>
         <button id="toggleTaskNameBtn">작업명 위치 변경</button>
         <button id="addRootTaskButton" style="margin-left: 10px;" disabled>최상위 작업 추가</button>
@@ -188,6 +202,31 @@
         <button id="baselineRemoveButton">기준선 제거</button>
         <button id="toggleTagSidebarBtn" title="태그 사이드바 토글" style="margin-left: 10px;">🏷️ 태그</button>
         <button id="toggleViewModeBtn" title="뷰 모드 전환" style="margin-left: auto;">📊 타임라인</button>
+    </div>
+</div>
+
+<!-- Date Range Popover (controls-panel 밖에 배치: overflow:hidden/backdrop-filter 영향 회피) -->
+<div class="date-range-popover" id="dateRangePopover">
+    <div class="date-range-popover-header">타임라인 기간 설정</div>
+    <div class="date-range-popover-body">
+        <div class="date-range-inputs">
+            <div class="date-range-field">
+                <label for="startDateInput">시작일</label>
+                <input type="date" id="startDateInput" value={"#{Date.utc_today().year}-01-01"}>
+            </div>
+            <span class="date-range-separator">~</span>
+            <div class="date-range-field">
+                <label for="endDateInput">종료일</label>
+                <input type="date" id="endDateInput" value={"#{Date.utc_today().year + 1}-12-31"}>
+            </div>
+        </div>
+        <div class="date-range-presets">
+            <button class="date-range-preset-btn" data-preset="thisYear">올해</button>
+            <button class="date-range-preset-btn" data-preset="nextYear">내년</button>
+            <button class="date-range-preset-btn" data-preset="thisQuarter">이번 분기</button>
+            <button class="date-range-preset-btn" data-preset="sixMonths">6개월</button>
+            <button class="date-range-preset-btn" data-preset="autoFit">전체 기간</button>
+        </div>
     </div>
 </div>
 
@@ -284,13 +323,23 @@
                             <div class="bottom-sheet-handle"></div>
                             <h4>추가 설정</h4>
                         </div>
-                        <div class="form-group" id="editTaskDatesGroup">
-                            <label for="editTaskStart">시작일</label>
-                            <input type="date" id="editTaskStart">
-                        </div>
-                        <div class="form-group" id="editTaskEndGroup">
-                            <label for="editTaskEnd">종료일</label>
-                            <input type="date" id="editTaskEnd">
+                        <div class="task-date-range" id="editTaskDatesGroup">
+                            <div class="task-date-range-header">
+                                <label>날짜</label>
+                                <span class="task-date-duration" id="editTaskDuration"></span>
+                            </div>
+                            <div class="task-date-range-inputs">
+                                <input type="date" id="editTaskStart">
+                                <button type="button" class="task-date-range-toggle" id="editDateRangeToggle" title="기간 설정">~</button>
+                                <input type="date" id="editTaskEnd" class="task-date-end-collapsed">
+                            </div>
+                            <div class="task-date-presets">
+                                <button type="button" class="task-date-preset task-date-preset-today" data-preset="today">오늘</button>
+                                <button type="button" class="task-date-preset" data-days="7">1주</button>
+                                <button type="button" class="task-date-preset" data-days="14">2주</button>
+                                <button type="button" class="task-date-preset" data-days="30">1개월</button>
+                                <button type="button" class="task-date-preset" data-days="90">3개월</button>
+                            </div>
                         </div>
                         <div class="form-group">
                             <label class="checkbox-label">

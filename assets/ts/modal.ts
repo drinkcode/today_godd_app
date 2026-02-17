@@ -84,6 +84,51 @@ if (typeof marked !== 'undefined') {
    ========================================================================== */
 
 /**
+ * 날짜 범위의 기간(일수)을 계산하여 표시합니다.
+ */
+function updateTaskDuration(startId: string, endId: string, durationId: string): void {
+    const startVal = (document.getElementById(startId) as HTMLInputElement)?.value;
+    const endVal = (document.getElementById(endId) as HTMLInputElement)?.value;
+    const el = document.getElementById(durationId);
+    if (!el) return;
+    if (!startVal || !endVal) { el.textContent = ''; return; }
+    const days = Math.round((new Date(endVal).getTime() - new Date(startVal).getTime()) / 86400000) + 1;
+    el.textContent = days > 0 ? `${days}일` : '';
+}
+
+let isDateRangeExpanded = false;
+
+/**
+ * 종료일 표시/숨김 토글 (단일 날짜 ↔ 기간 모드)
+ */
+function toggleDateRange(expand: boolean, prefix: string = 'edit'): void {
+    isDateRangeExpanded = expand;
+    const endInput = document.getElementById(`${prefix}TaskEnd`) as HTMLInputElement;
+    const toggleBtn = document.getElementById(`${prefix}DateRangeToggle`);
+    if (!endInput || !toggleBtn) return;
+
+    if (expand) {
+        endInput.classList.remove('task-date-end-collapsed');
+        endInput.classList.add('task-date-end-expanded');
+        toggleBtn.classList.add('expanded');
+    } else {
+        endInput.classList.add('task-date-end-collapsed');
+        endInput.classList.remove('task-date-end-expanded');
+        toggleBtn.classList.remove('expanded');
+        // 접을 때 종료일 = 시작일로 동기화
+        const startInput = document.getElementById(`${prefix}TaskStart`) as HTMLInputElement;
+        if (startInput?.value) endInput.value = startInput.value;
+    }
+}
+
+function formatDateISO(date: Date): string {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
+
+/**
  * 작업 또는 그룹 편집 모달을 엽니다.
  * @param {string} taskId - 편집할 작업 또는 그룹의 ID
  * @returns {void}
@@ -123,7 +168,6 @@ export function openEditTaskModal(taskId: string, readOnly: boolean = false): vo
     const taskColorInput = document.getElementById('editTaskColor') as HTMLInputElement;
     const colorPreviewElement = document.getElementById('colorPreview') as HTMLElement;
     const taskDatesGroupElement = document.getElementById('editTaskDatesGroup') as HTMLElement;
-    const taskEndGroupElement = document.getElementById('editTaskEndGroup') as HTMLElement;
     const pinToTodayCheckbox = document.getElementById('editPinToToday') as HTMLInputElement;
     const pinToTopCheckbox = document.getElementById('editPinToTop') as HTMLInputElement;
     const saveBtn = document.getElementById('modalSaveBtn') as HTMLButtonElement;
@@ -184,12 +228,14 @@ export function openEditTaskModal(taskId: string, readOnly: boolean = false): vo
     // 그룹/작업에 따라 날짜 필드 표시/숨김 처리
     if (task.isGroup) {
         taskDatesGroupElement.style.display = 'none';
-        taskEndGroupElement.style.display = 'none';
     } else {
         taskDatesGroupElement.style.display = 'block';
-        taskEndGroupElement.style.display = 'block';
         taskStartDateInput.value = task.start || '';
         taskEndDateInput.value = task.end || '';
+        // start === end → 단일 날짜 모드(접힘), 다르면 기간 모드(펼침)
+        const sameDay = !task.start || !task.end || task.start === task.end;
+        toggleDateRange(!sameDay, 'edit');
+        updateTaskDuration('editTaskStart', 'editTaskEnd', 'editTaskDuration');
     }
 
     // 설명 및 색상 설정
@@ -228,6 +274,53 @@ export function openEditTaskModal(taskId: string, readOnly: boolean = false): vo
 
     // 모달 표시
     modal.style.display = 'flex';
+
+    // 시작일 변경: 단일 모드면 종료일 자동 동기화
+    taskStartDateInput.addEventListener('change', () => {
+        if (!isDateRangeExpanded) {
+            taskEndDateInput.value = taskStartDateInput.value;
+        }
+        updateTaskDuration('editTaskStart', 'editTaskEnd', 'editTaskDuration');
+    });
+    taskEndDateInput.addEventListener('change', () => {
+        updateTaskDuration('editTaskStart', 'editTaskEnd', 'editTaskDuration');
+    });
+
+    // ~ 토글 버튼: 기간 모드 펼침/접힘
+    const dateRangeToggle = document.getElementById('editDateRangeToggle');
+    if (dateRangeToggle) {
+        dateRangeToggle.onclick = () => {
+            if (readOnly) return;
+            toggleDateRange(!isDateRangeExpanded, 'edit');
+            updateTaskDuration('editTaskStart', 'editTaskEnd', 'editTaskDuration');
+        };
+    }
+
+    // 프리셋 버튼 핸들러
+    document.querySelectorAll('#editTaskDatesGroup .task-date-preset').forEach(btn => {
+        btn.addEventListener('click', () => {
+            if (readOnly) return;
+            const preset = (btn as HTMLElement).dataset.preset;
+
+            if (preset === 'today') {
+                // "오늘" → 단일 날짜 모드
+                const today = formatDateISO(new Date());
+                taskStartDateInput.value = today;
+                taskEndDateInput.value = today;
+                toggleDateRange(false, 'edit');
+            } else {
+                // 기간 프리셋 → 기간 모드로 확장
+                const days = parseInt((btn as HTMLElement).dataset.days || '7');
+                const startDate = taskStartDateInput.value ? new Date(taskStartDateInput.value) : new Date();
+                if (!taskStartDateInput.value) taskStartDateInput.value = formatDateISO(startDate);
+                const endDate = new Date(startDate);
+                endDate.setDate(endDate.getDate() + days - 1);
+                taskEndDateInput.value = formatDateISO(endDate);
+                toggleDateRange(true, 'edit');
+            }
+            updateTaskDuration('editTaskStart', 'editTaskEnd', 'editTaskDuration');
+        });
+    });
 
     // 색상 팔레트 렌더링
     colorManager.renderColorPalette();
@@ -506,7 +599,9 @@ async function saveTaskChanges(): Promise<void> {
     const taskId = (document.getElementById('editTaskId') as HTMLInputElement).value;
     const taskName = (document.getElementById('editTaskName') as HTMLInputElement).value;
     const taskStartDate = (document.getElementById('editTaskStart') as HTMLInputElement).value;
-    const taskEndDate = (document.getElementById('editTaskEnd') as HTMLInputElement).value;
+    let taskEndDate = (document.getElementById('editTaskEnd') as HTMLInputElement).value;
+    // 단일 날짜 모드: 종료일 빈 경우 시작일로 채움
+    if (!taskEndDate && taskStartDate) taskEndDate = taskStartDate;
     const taskDescription = (document.getElementById('editTaskDescription') as HTMLTextAreaElement).value;
     const taskColor = (document.getElementById('editTaskColor') as HTMLInputElement).value;
     const pinToTodayCheckbox = (document.getElementById('editPinToToday') as HTMLInputElement);

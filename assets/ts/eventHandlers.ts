@@ -264,34 +264,6 @@ export const buttonBindings: ButtonBinding[] = [
         },
     },
     {
-        elementId: 'applyDatesButton',
-        event: 'click',
-        description: '타임라인 날짜 범위 적용',
-        handler: async () => {
-            const newStartStr = (document.getElementById('startDateInput') as HTMLInputElement)?.value;
-            const newEndStr = (document.getElementById('endDateInput') as HTMLInputElement)?.value;
-
-            if (!newStartStr || !newEndStr) {
-                alert("시작일과 종료일을 모두 입력해주세요.");
-                return;
-            }
-
-            const startDateObj = new Date(newStartStr);
-            const endDateObj = new Date(newEndStr);
-
-            if (isNaN(startDateObj.getTime()) || isNaN(endDateObj.getTime()) || startDateObj > endDateObj) {
-                alert("유효한 시작일과 종료일을 입력해주세요 (시작일 <= 종료일).");
-                return;
-            }
-
-            state.timelineStartDate = startDateObj;
-            state.timelineEndDate = endDateObj;
-            resetAllScrollPositions();
-            await saveBulk();
-            renderGantt();
-        },
-    },
-    {
         elementId: 'toggleTaskNameBtn',
         event: 'click',
         description: '작업명 표시 위치 토글',

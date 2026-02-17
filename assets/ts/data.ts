@@ -449,6 +449,9 @@ export async function loadTasksOrder(): Promise<void> {
             endDateInput.value = savedTimelineEnd;
         }
     }
+
+    // 날짜 범위 칩 텍스트 동기화
+    document.dispatchEvent(new CustomEvent('timeline-dates-restored'));
 }
 
 /**

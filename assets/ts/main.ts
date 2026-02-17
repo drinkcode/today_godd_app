@@ -8,6 +8,7 @@ import { showPasswordModal, lockEditing, initializeEditLockButton } from './auth
 import { LS_KEY_TASK_LIST_WIDTH } from './constants';
 import { initTagSidebar, loadTagSidebarState } from './tagSidebar';
 import { isMobile, initMobileEditor } from './mobileEditor';
+import { initDateRangePopover } from './dateRangePopover';
 
 // Side-effect imports: 이벤트 바인딩, G 네임스페이스, 프로젝트 매니저 초기화
 import './registry';
@@ -99,6 +100,9 @@ async function initializeApp(): Promise<void> {
     if (defaultValues.dayWidth) {
         setDayWidth(defaultValues.dayWidth);
     }
+
+    // 날짜 범위 칩/팝오버 초기화
+    initDateRangePopover();
 
     // 간트 차트 렌더링
     renderGantt();
