@@ -255,6 +255,7 @@
         <div class="modal-header">
             <h3 id="modalTitle">작업 편집</h3>
             <div class="modal-header-actions">
+                <a id="modalDetailPageLink" class="modal-detail-link" target="_blank" rel="noopener" style="display:none;"></a>
                 <button class="btn-icon" id="taskEditMoreBtn" title="추가 설정">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <circle cx="12" cy="12" r="1"></circle>
@@ -262,110 +263,118 @@
                         <circle cx="12" cy="19" r="1"></circle>
                     </svg>
                 </button>
+                <button class="btn btn-primary btn-sm" id="modalSaveBtnHeader" title="저장 (Ctrl+S)">저장</button>
                 <button class="modal-close" id="modalCloseBtn">&times;</button>
             </div>
         </div>
         <div class="modal-body">
             <input type="hidden" id="editTaskId">
-            <div class="form-group">
-                <label for="editTaskName">이름</label>
-                <input type="text" id="editTaskName">
-            </div>
-
-            <!-- 모바일에서 bottom sheet로 변환될 영역 -->
-            <div id="taskEditExtraSettingsBackdrop" class="bottom-sheet-backdrop"></div>
-            <div id="taskEditExtraSettings" class="extra-settings">
-                <div class="bottom-sheet-header">
-                    <div class="bottom-sheet-handle"></div>
-                    <h4>추가 설정</h4>
-                </div>
-                <div class="form-group" id="editTaskDatesGroup">
-                    <label for="editTaskStart">시작일</label>
-                    <input type="date" id="editTaskStart">
-                </div>
-                <div class="form-group" id="editTaskEndGroup">
-                    <label for="editTaskEnd">종료일</label>
-                    <input type="date" id="editTaskEnd">
-                </div>
-                <div class="form-group">
-                    <label class="checkbox-label">
-                        <input type="checkbox" id="editPinToToday">
-                        <span>항상 오늘 날짜로 고정</span>
-                    </label>
-                </div>
-                <div class="form-group">
-                    <label class="checkbox-label">
-                        <input type="checkbox" id="editPinToTop">
-                        <span>최상단 고정</span>
-                    </label>
-                </div>
-                <div class="form-group">
-                    <label for="editTaskColor">색상</label>
-                    <div class="color-picker-container">
-                        <input type="color" id="editTaskColor">
-                        <span class="color-preview" id="colorPreview"></span>
+            <div class="modal-edit-layout">
+                <!-- 왼쪽: 메타데이터 사이드바 -->
+                <div class="modal-edit-sidebar">
+                    <div class="form-group">
+                        <label for="editTaskName">이름</label>
+                        <input type="text" id="editTaskName">
                     </div>
-                    <div class="color-palette">
-                        <div class="palette-section">
-                            <div class="palette-label">최근 사용</div>
-                            <div class="recent-colors" id="recentColors"></div>
+
+                    <!-- 모바일에서 bottom sheet로 변환될 영역 -->
+                    <div id="taskEditExtraSettingsBackdrop" class="bottom-sheet-backdrop"></div>
+                    <div id="taskEditExtraSettings" class="extra-settings">
+                        <div class="bottom-sheet-header">
+                            <div class="bottom-sheet-handle"></div>
+                            <h4>추가 설정</h4>
                         </div>
-                        <div class="palette-section">
-                            <div class="palette-label">자주 사용</div>
-                            <div class="frequent-colors" id="frequentColors"></div>
+                        <div class="form-group" id="editTaskDatesGroup">
+                            <label for="editTaskStart">시작일</label>
+                            <input type="date" id="editTaskStart">
+                        </div>
+                        <div class="form-group" id="editTaskEndGroup">
+                            <label for="editTaskEnd">종료일</label>
+                            <input type="date" id="editTaskEnd">
+                        </div>
+                        <div class="form-group">
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="editPinToToday">
+                                <span>항상 오늘 날짜로 고정</span>
+                            </label>
+                        </div>
+                        <div class="form-group">
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="editPinToTop">
+                                <span>최상단 고정</span>
+                            </label>
+                        </div>
+                        <div class="form-group">
+                            <label for="editTaskColor">색상</label>
+                            <div class="color-picker-container">
+                                <input type="color" id="editTaskColor">
+                                <span class="color-preview" id="colorPreview"></span>
+                            </div>
+                            <div class="color-palette">
+                                <div class="palette-section">
+                                    <div class="palette-label">최근 사용</div>
+                                    <div class="recent-colors" id="recentColors"></div>
+                                </div>
+                                <div class="palette-section">
+                                    <div class="palette-label">자주 사용</div>
+                                    <div class="frequent-colors" id="frequentColors"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group" id="editTagsGroup">
+                        <label>태그</label>
+                        <div class="tags-input-container" id="tagsInputContainer">
+                            <div class="tags-chips" id="tagsChips"></div>
+                            <input type="text" id="editTagsInput" class="tags-input"
+                                   placeholder="태그 입력... (예: dev/frontend)" autocomplete="off">
+                            <div class="tags-autocomplete" id="tagsAutocomplete" style="display:none;"></div>
                         </div>
                     </div>
                 </div>
-            </div>
-
-            <div class="form-group" id="editTagsGroup">
-                <label>태그</label>
-                <div class="tags-input-container" id="tagsInputContainer">
-                    <div class="tags-chips" id="tagsChips"></div>
-                    <input type="text" id="editTagsInput" class="tags-input"
-                           placeholder="태그 입력... (예: dev/frontend)" autocomplete="off">
-                    <div class="tags-autocomplete" id="tagsAutocomplete" style="display:none;"></div>
-                </div>
-            </div>
-
-            <div class="form-group">
-                <label for="editTaskDescription">내용</label>
-                <div class="textarea-wrapper">
-                    <textarea id="editTaskDescription" rows="20"></textarea>
-                    <div id="editTaskDescriptionPreview" class="markdown-preview" style="display: none;"></div>
-                    <div class="textarea-buttons">
-                        <button type="button" class="btn-icon" id="imageUploadBtn" title="이미지 업로드">
-                            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-                                <path d="M6.002 5.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0z"/>
-                                <path d="M2.002 1a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2h-12zm12 1a1 1 0 0 1 1 1v6.5l-3.777-1.947a.5.5 0 0 0-.577.093l-3.71 3.71-2.66-1.772a.5.5 0 0 0-.63.062L1.002 12V3a1 1 0 0 1 1-1h12z"/>
-                            </svg>
-                        </button>
-                        <button type="button" class="btn-icon" id="tagWrapBtn" title="선택 텍스트에 태그 (==텍스트=={#태그})">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
-                                 stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/>
-                                <line x1="7" y1="7" x2="7.01" y2="7"/>
-                            </svg>
-                        </button>
-                        <button type="button" class="btn-icon markdown-help-btn" id="markdownHelpBtn" title="마크다운 문법 도움말">
-                            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-                                <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z"/>
-                                <path d="M5.255 5.786a.237.237 0 0 0 .241.247h.825c.138 0 .248-.113.266-.25.09-.656.54-1.134 1.342-1.134.686 0 1.314.343 1.314 1.168 0 .635-.374.927-.965 1.371-.673.489-1.206 1.06-1.168 1.987l.003.217a.25.25 0 0 0 .25.246h.811a.25.25 0 0 0 .25-.25v-.105c0-.718.273-.927 1.01-1.486.609-.463 1.244-.977 1.244-2.056 0-1.511-1.276-2.241-2.673-2.241-1.267 0-2.655.59-2.75 2.286zm1.557 5.763c0 .533.425.927 1.01.927.609 0 1.028-.394 1.028-.927 0-.552-.42-.94-1.029-.94-.584 0-1.009.388-1.009.94z"/>
-                            </svg>
-                        </button>
-                        <button type="button" class="btn-icon" id="markdownToggleBtn" title="마크다운 미리보기">
-                            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-                                <path d="M14 3a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h12zM2 2a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H2z"/>
-                                <path d="M6.854 4.646a.5.5 0 0 1 0 .708L4.207 8l2.647 2.646a.5.5 0 0 1-.708.708l-3-3a.5.5 0 0 1 0-.708l3-3a.5.5 0 0 1 .708 0zm2.292 0a.5.5 0 0 0 0 .708L11.793 8l-2.647 2.646a.5.5 0 0 0 .708.708l3-3a.5.5 0 0 0 0-.708l-3-3a.5.5 0 0 0-.708 0z"/>
-                            </svg>
-                        </button>
-                        <button type="button" class="btn-icon" id="fullscreenToggleBtn" title="전체화면">
-                            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-                                <path d="M5.828 10.172a.5.5 0 0 0-.707 0l-4.096 4.096V11.5a.5.5 0 0 0-1 0v3.975a.5.5 0 0 0 .5.5H4.5a.5.5 0 0 0 0-1H1.732l4.096-4.096a.5.5 0 0 0 0-.707zm4.344 0a.5.5 0 0 1 .707 0l4.096 4.096V11.5a.5.5 0 1 1 1 0v3.975a.5.5 0 0 1-.5.5H11.5a.5.5 0 0 1 0-1h2.768l-4.096-4.096a.5.5 0 0 1 0-.707zm0-4.344a.5.5 0 0 0 .707 0l4.096-4.096V4.5a.5.5 0 1 0 1 0V.525a.5.5 0 0 0-.5-.5H11.5a.5.5 0 0 0 0 1h2.768l-4.096 4.096a.5.5 0 0 0 0 .707zm-4.344 0a.5.5 0 0 1-.707 0L1.025 1.732V4.5a.5.5 0 0 1-1 0V.525a.5.5 0 0 1 .5-.5H4.5a.5.5 0 0 1 0 1H1.732l4.096 4.096a.5.5 0 0 1 0 .707z"/>
-                            </svg>
-                        </button>
+                <!-- 오른쪽: 설명 에디터 (전체 높이) -->
+                <div class="modal-edit-main">
+                    <div class="form-group modal-edit-main-inner">
+                        <label for="editTaskDescription">내용</label>
+                        <div class="textarea-wrapper">
+                            <textarea id="editTaskDescription" rows="20"></textarea>
+                            <div id="editTaskDescriptionPreview" class="markdown-preview" style="display: none;"></div>
+                            <div class="textarea-buttons">
+                                <button type="button" class="btn-icon" id="imageUploadBtn" title="이미지 업로드">
+                                    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                                        <path d="M6.002 5.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0z"/>
+                                        <path d="M2.002 1a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2h-12zm12 1a1 1 0 0 1 1 1v6.5l-3.777-1.947a.5.5 0 0 0-.577.093l-3.71 3.71-2.66-1.772a.5.5 0 0 0-.63.062L1.002 12V3a1 1 0 0 1 1-1h12z"/>
+                                    </svg>
+                                </button>
+                                <button type="button" class="btn-icon" id="tagWrapBtn" title="선택 텍스트에 태그 (==텍스트=={#태그})">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                                         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/>
+                                        <line x1="7" y1="7" x2="7.01" y2="7"/>
+                                    </svg>
+                                </button>
+                                <button type="button" class="btn-icon markdown-help-btn" id="markdownHelpBtn" title="마크다운 문법 도움말">
+                                    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                                        <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z"/>
+                                        <path d="M5.255 5.786a.237.237 0 0 0 .241.247h.825c.138 0 .248-.113.266-.25.09-.656.54-1.134 1.342-1.134.686 0 1.314.343 1.314 1.168 0 .635-.374.927-.965 1.371-.673.489-1.206 1.06-1.168 1.987l.003.217a.25.25 0 0 0 .25.246h.811a.25.25 0 0 0 .25-.25v-.105c0-.718.273-.927 1.01-1.486.609-.463 1.244-.977 1.244-2.056 0-1.511-1.276-2.241-2.673-2.241-1.267 0-2.655.59-2.75 2.286zm1.557 5.763c0 .533.425.927 1.01.927.609 0 1.028-.394 1.028-.927 0-.552-.42-.94-1.029-.94-.584 0-1.009.388-1.009.94z"/>
+                                    </svg>
+                                </button>
+                                <button type="button" class="btn-icon" id="markdownToggleBtn" title="마크다운 미리보기">
+                                    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                                        <path d="M14 3a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h12zM2 2a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H2z"/>
+                                        <path d="M6.854 4.646a.5.5 0 0 1 0 .708L4.207 8l2.647 2.646a.5.5 0 0 1-.708.708l-3-3a.5.5 0 0 1 0-.708l3-3a.5.5 0 0 1 .708 0zm2.292 0a.5.5 0 0 0 0 .708L11.793 8l-2.647 2.646a.5.5 0 0 0 .708.708l3-3a.5.5 0 0 0 0-.708l-3-3a.5.5 0 0 0-.708 0z"/>
+                                    </svg>
+                                </button>
+                                <button type="button" class="btn-icon" id="fullscreenToggleBtn" title="전체화면">
+                                    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                                        <path d="M5.828 10.172a.5.5 0 0 0-.707 0l-4.096 4.096V11.5a.5.5 0 0 0-1 0v3.975a.5.5 0 0 0 .5.5H4.5a.5.5 0 0 0 0-1H1.732l4.096-4.096a.5.5 0 0 0 0-.707zm4.344 0a.5.5 0 0 1 .707 0l4.096 4.096V11.5a.5.5 0 1 1 1 0v3.975a.5.5 0 0 1-.5.5H11.5a.5.5 0 0 1 0-1h2.768l-4.096-4.096a.5.5 0 0 1 0-.707zm0-4.344a.5.5 0 0 0 .707 0l4.096-4.096V4.5a.5.5 0 1 0 1 0V.525a.5.5 0 0 0-.5-.5H11.5a.5.5 0 0 0 0 1h2.768l-4.096 4.096a.5.5 0 0 0 0 .707zm-4.344 0a.5.5 0 0 1-.707 0L1.025 1.732V4.5a.5.5 0 0 1-1 0V.525a.5.5 0 0 1 .5-.5H4.5a.5.5 0 0 1 0 1H1.732l4.096 4.096a.5.5 0 0 1 0 .707z"/>
+                                    </svg>
+                                </button>
+                            </div>
+                            <input type="file" id="imageFileInput" accept="image/*" style="display: none;">
+                        </div>
                     </div>
-                    <input type="file" id="imageFileInput" accept="image/*" style="display: none;">
                 </div>
             </div>
         </div>
@@ -538,8 +547,8 @@
         <div class="markdown-help-colors">
             <span style="color:#C0392B">■</span> R(빨강)
             <span style="color:#26619C">■</span> B(파랑)
-            <span style="color:#E6A817">■</span> G(노랑)
-            <span style="color:#2A9D8F">■</span> O(민트)
+            <span style="color:#2A9D8F">■</span> G(초록)
+            <span style="color:#E6A817">■</span> O(주황)
             <span style="color:#6B5B95">■</span> P(보라)
         </div>
     </div>

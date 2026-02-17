@@ -1386,6 +1386,101 @@ body.gantt-layout {
     height: 16px;
 }
 
+/* ===== Desktop fullscreen 2-column edit modal ===== */
+@media (min-width: 769px) {
+    #taskEditModal .modal-content {
+        width: 95vw;
+        max-width: none;
+        height: 92vh;
+        max-height: none;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    #taskEditModal .modal-header {
+        padding: 16px 24px;
+        margin-bottom: 0;
+        border-bottom: 1px solid #e0e0e0;
+        flex-shrink: 0;
+    }
+
+    #taskEditModal .modal-body {
+        flex: 1;
+        margin-bottom: 0;
+        overflow: hidden;
+    }
+
+    .modal-edit-layout {
+        display: flex;
+        height: 100%;
+    }
+
+    .modal-edit-sidebar {
+        width: 300px;
+        min-width: 280px;
+        padding: 20px;
+        border-right: 1px solid #e0e0e0;
+        overflow-y: auto;
+        background: #fafafa;
+    }
+
+    .modal-edit-main {
+        flex: 1;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    /* inner form-group fills full height */
+    .modal-edit-main .modal-edit-main-inner {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-height: 0;
+        margin-bottom: 0;
+    }
+
+    /* textarea-wrapper fills remaining space */
+    .modal-edit-main .textarea-wrapper {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+    }
+
+    .modal-edit-main textarea,
+    .modal-edit-main .markdown-preview {
+        flex: 1;
+        min-height: 0;
+        resize: none;
+    }
+
+    /* Footer hidden on desktop — save button is in header */
+    #taskEditModal .modal-footer {
+        display: none;
+    }
+
+    /* Header save button visible */
+    #modalSaveBtnHeader {
+        display: inline-block;
+    }
+
+    /* Fullscreen toggle button hidden — modal is already fullscreen */
+    #fullscreenToggleBtn {
+        display: none;
+    }
+}
+
+/* Mobile: layout is single column (default block flow) */
+@media (max-width: 768px) {
+    #modalSaveBtnHeader {
+        display: none;
+    }
+}
+
 /* Fullscreen modal */
 .fullscreen-modal {
     display: flex;

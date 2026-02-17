@@ -16,16 +16,16 @@ declare const marked: {
 const COLOR_MAP: Record<string, string> = {
     R: '#C0392B',
     B: '#26619C',
-    G: '#E6A817',
-    O: '#2A9D8F',
+    G: '#2A9D8F',
+    O: '#E6A817',
     P: '#6B5B95',
 };
 
 const HIGHLIGHT_MAP: Record<string, string> = {
     R: '#F9D5D3',
     B: '#D0E1F9',
-    G: '#FDF2C5',
-    O: '#D0F0EB',
+    G: '#D0F0EB',
+    O: '#FDF2C5',
     P: '#E2DDF0',
 };
 

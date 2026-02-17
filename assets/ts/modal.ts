@@ -126,6 +126,7 @@ export function openEditTaskModal(taskId: string, readOnly: boolean = false): vo
     const pinToTodayCheckbox = document.getElementById('editPinToToday') as HTMLInputElement;
     const pinToTopCheckbox = document.getElementById('editPinToTop') as HTMLInputElement;
     const saveBtn = document.getElementById('modalSaveBtn') as HTMLButtonElement;
+    const saveBtnHeader = document.getElementById('modalSaveBtnHeader') as HTMLButtonElement;
     const cancelBtn = document.getElementById('modalCancelBtn') as HTMLButtonElement;
 
     // 읽기 전용 모드 설정
@@ -144,6 +145,7 @@ export function openEditTaskModal(taskId: string, readOnly: boolean = false): vo
 
         // 저장 버튼 숨기기
         if (saveBtn) saveBtn.style.display = 'none';
+        if (saveBtnHeader) saveBtnHeader.style.display = 'none';
 
         // 취소 버튼 텍스트 변경
         if (cancelBtn) cancelBtn.textContent = '닫기';
@@ -165,6 +167,7 @@ export function openEditTaskModal(taskId: string, readOnly: boolean = false): vo
 
         // 저장 버튼 표시
         if (saveBtn) saveBtn.style.display = '';
+        if (saveBtnHeader) saveBtnHeader.style.display = '';
 
         // 취소 버튼 텍스트 복원
         if (cancelBtn) cancelBtn.textContent = '취소';
@@ -210,26 +213,16 @@ export function openEditTaskModal(taskId: string, readOnly: boolean = false): vo
     };
 
     // 상세 페이지 링크 업데이트
-    let detailLink = document.getElementById('modalDetailPageLink') as HTMLAnchorElement;
-    if (!detailLink) {
-        detailLink = document.createElement('a');
-        detailLink.id = 'modalDetailPageLink';
-        detailLink.className = 'modal-detail-link';
-        detailLink.target = '_blank';
-        detailLink.rel = 'noopener';
-        // modal-header-actions 안의 첫 번째 자식 앞에 삽입 (닫기 버튼 왼쪽)
-        const headerActions = modalTitle.parentElement?.querySelector('.modal-header-actions');
-        if (headerActions) {
-            headerActions.insertBefore(detailLink, headerActions.firstChild);
+    const detailLink = document.getElementById('modalDetailPageLink') as HTMLAnchorElement;
+    if (detailLink) {
+        const projectMatch = window.location.pathname.match(/\/project\/([^/]+)/);
+        if (projectMatch) {
+            detailLink.href = getTaskDetailUrl(projectMatch[1], task.id, task.name);
+            detailLink.textContent = '상세 페이지 열기 ↗';
+            detailLink.style.display = '';
+        } else {
+            detailLink.style.display = 'none';
         }
-    }
-    const projectMatch = window.location.pathname.match(/\/project\/([^/]+)/);
-    if (projectMatch) {
-        detailLink.href = getTaskDetailUrl(projectMatch[1], task.id, task.name);
-        detailLink.textContent = '상세 페이지 열기 ↗';
-        detailLink.style.display = '';
-    } else {
-        detailLink.style.display = 'none';
     }
 
     // 모달 표시
@@ -814,6 +807,7 @@ function initFullscreenToggle(textarea: HTMLTextAreaElement, toggleBtn: HTMLButt
  */
 function initModalEventListeners(): void {
     const modalSaveBtn = document.getElementById('modalSaveBtn') as HTMLButtonElement;
+    const modalSaveBtnHeader = document.getElementById('modalSaveBtnHeader') as HTMLButtonElement;
     const modalCancelBtn = document.getElementById('modalCancelBtn') as HTMLButtonElement;
     const modalCloseBtn = document.getElementById('modalCloseBtn') as HTMLButtonElement;
     const moreBtn = document.getElementById('taskEditMoreBtn') as HTMLButtonElement;
@@ -821,6 +815,7 @@ function initModalEventListeners(): void {
     const extraSettingsBackdrop = document.getElementById('taskEditExtraSettingsBackdrop') as HTMLElement;
 
     if (modalSaveBtn) modalSaveBtn.onclick = saveTaskChanges;
+    if (modalSaveBtnHeader) modalSaveBtnHeader.onclick = saveTaskChanges;
     if (modalCancelBtn) modalCancelBtn.onclick = closeEditTaskModal;
     if (modalCloseBtn) modalCloseBtn.onclick = closeEditTaskModal;
 
@@ -869,7 +864,9 @@ function toggleMarkdownHelp(btn: HTMLElement): void {
     }
 
     const rect = btn.getBoundingClientRect();
-    popover.style.top = (rect.bottom + 6) + 'px';
+    // Show popover above the button
+    popover.style.top = 'auto';
+    popover.style.bottom = (window.innerHeight - rect.top + 6) + 'px';
     popover.style.left = Math.max(8, rect.left - 160) + 'px';
     popover.classList.add('active');
 }
