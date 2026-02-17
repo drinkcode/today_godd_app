@@ -1455,6 +1455,7 @@ body.gantt-layout {
     .modal-edit-main .markdown-preview {
         flex: 1;
         min-height: 0;
+        max-height: none;
         resize: none;
     }
 
@@ -1473,17 +1474,20 @@ body.gantt-layout {
         display: none;
     }
 
-    /* Split mode: textarea와 preview 나란히 */
+    /* Split mode: editor와 preview 나란히 (Grid — 확실한 동일 높이) */
     .textarea-wrapper.split-mode {
-        flex-direction: row;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: 1fr;
         gap: 1px;
     }
 
     .textarea-wrapper.split-mode textarea,
+    .textarea-wrapper.split-mode .monaco-editor-container,
     .textarea-wrapper.split-mode .markdown-preview {
-        flex: 1;
         min-width: 0;
-        height: 100%;
+        min-height: 0;
+        max-height: none;
         overflow-y: auto;
     }
 

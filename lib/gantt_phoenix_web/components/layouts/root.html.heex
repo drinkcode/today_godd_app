@@ -72,6 +72,18 @@
     <!-- Highlight.js for Code Syntax Highlighting -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <!-- Monaco Editor CDN (lazy loaded) -->
+    <script>
+      window.MonacoEnvironment = {
+        getWorkerUrl: function(moduleId, label) {
+          var base = 'https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs';
+          return 'data:text/javascript;charset=utf-8,' + encodeURIComponent(
+            'self.MonacoEnvironment={baseUrl:"' + base + '/"};importScripts("' + base + '/base/worker/workerMain.js");'
+          );
+        }
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs/loader.js"></script>
     <!-- Phoenix.js for WebSocket -->
     <script src="https://cdn.jsdelivr.net/npm/phoenix@1.7.10/priv/static/phoenix.min.js"></script>
   </head>

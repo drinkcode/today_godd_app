@@ -6,6 +6,7 @@
  */
 
 import { MAX_FILE_SIZE } from './constants';
+import type { EditorLike } from './monacoAdapter';
 
 /**
  * 업로드 응답 인터페이스
@@ -90,22 +91,22 @@ export const imageUploader = createImageUploader();
 /* ===== 유틸리티 함수 ===== */
 
 /**
- * 텍스트 에리어의 커서 위치에 텍스트 삽입
- * @param {HTMLTextAreaElement} textarea - 대상 텍스트 에리어
+ * 에디터의 커서 위치에 텍스트 삽입
+ * @param {EditorLike} editor - 대상 에디터 (HTMLTextAreaElement 또는 MonacoEditorAdapter)
  * @param {string} text - 삽입할 텍스트
  */
-function insertTextAtCursor(textarea: HTMLTextAreaElement, text: string): void {
-    const startPos = textarea.selectionStart;
-    const endPos = textarea.selectionEnd;
-    const beforeText = textarea.value.substring(0, startPos);
-    const afterText = textarea.value.substring(endPos);
-    
+function insertTextAtCursor(editor: EditorLike, text: string): void {
+    const startPos = editor.selectionStart;
+    const endPos = editor.selectionEnd;
+    const beforeText = editor.value.substring(0, startPos);
+    const afterText = editor.value.substring(endPos);
+
     // 커서 위치에 텍스트 삽입
-    textarea.value = beforeText + text + afterText;
-    
+    editor.value = beforeText + text + afterText;
+
     // 커서를 삽입된 텍스트 뒤로 이동
-    textarea.setSelectionRange(startPos + text.length, startPos + text.length);
-    textarea.focus();
+    editor.setSelectionRange(startPos + text.length, startPos + text.length);
+    editor.focus();
 }
 
 /**
@@ -147,10 +148,10 @@ function showUploadProgress(container: HTMLElement, message: string, type: 'load
 /**
  * 이미지 파일 업로드 처리
  * @param {File} file - 업로드할 파일
- * @param {HTMLTextAreaElement} textarea - 마크다운을 삽입할 텍스트 에리어
+ * @param {EditorLike} editor - 마크다운을 삽입할 에디터
  * @param {HTMLElement} container - UI 컨테이너
  */
-async function handleImageUpload(file: File, textarea: HTMLTextAreaElement, container: HTMLElement): Promise<void> {
+export async function handleImageUpload(file: File, editor: EditorLike, container: HTMLElement): Promise<void> {
     // 이미지 파일 유효성 검사
     if (!file.type.startsWith('image/')) {
         showUploadProgress(container, '이미지 파일만 업로드 가능합니다.', 'error');
@@ -173,15 +174,15 @@ async function handleImageUpload(file: File, textarea: HTMLTextAreaElement, cont
             const markdown = imageUploader.createMarkdownImage(response.filename, imageUrl);
             
             // 커서 위치에 마크다운 삽입
-            insertTextAtCursor(textarea, markdown);
-            
+            insertTextAtCursor(editor, markdown);
+
             progress.remove();
             showUploadProgress(container, '이미지 업로드 완료!', 'success');
-            
+
             // 마크다운 모드인 경우 미리보기 업데이트
             const preview = container.querySelector('.markdown-preview:not([style*="display: none"])') as HTMLElement;
             if (preview) {
-                preview.innerHTML = (window as any).marked.parse(textarea.value || '');
+                preview.innerHTML = (window as any).marked.parse(editor.value || '');
             }
         } else {
             throw new Error('업로드 실패');
@@ -196,39 +197,26 @@ async function handleImageUpload(file: File, textarea: HTMLTextAreaElement, cont
 
 /**
  * 이미지 업로드 기능 초기화
- * @param {HTMLTextAreaElement} textarea - 대상 텍스트 에리어
+ * @param {EditorLike} editor - 대상 에디터 (HTMLTextAreaElement 또는 MonacoEditorAdapter)
  * @param {HTMLButtonElement} uploadBtn - 업로드 버튼
  * @param {HTMLInputElement} fileInput - 파일 입력 요소
  * @param {HTMLElement} container - UI 컨테이너
+ * @param {HTMLElement} [pasteTarget] - 붙여넣기 이벤트를 수신할 추가 DOM 노드 (Monaco DOM)
  * @description 파일 선택, 클립보드 붙여넣기, 드래그 앤 드롭 이벤트 핸들러 설정
  */
-export function initImageUpload(textarea: HTMLTextAreaElement, uploadBtn: HTMLButtonElement, fileInput: HTMLInputElement, container: HTMLElement): void {
-    // 파일 업로드 버튼 클릭 핸들러
-    uploadBtn.addEventListener('click', () => {
-        fileInput.click();
-    });
-    
-    // 파일 선택 시 핸들러
-    fileInput.addEventListener('change', async (e) => {
-        const files = (e.target as HTMLInputElement).files;
-        if (files && files.length > 0) {
-            await handleImageUpload(files[0], textarea, container);
-            fileInput.value = ''; // 입력 초기화
-        }
-    });
-    
-    // 클립보드 붙여넣기 핸들러
-    textarea.addEventListener('paste', async (e: ClipboardEvent) => {
+export function initImageUpload(editor: EditorLike, uploadBtn: HTMLButtonElement, fileInput: HTMLInputElement, container: HTMLElement, pasteTarget?: HTMLElement): void {
+    // 클립보드 이미지 붙여넣기 처리 함수
+    const handlePaste = async (e: ClipboardEvent) => {
         const items = e.clipboardData?.items;
         if (!items) return;
-        
+
         for (let i = 0; i < items.length; i++) {
             const item = items[i];
-            
+
             // 클립보드 항목이 이미지인지 확인
             if (item.type.startsWith('image/')) {
                 e.preventDefault(); // 기본 붙여넣기 동작 방지
-                
+
                 const blob = item.getAsFile();
                 if (blob) {
                     // Blob에서 File 객체 생성
@@ -236,23 +224,47 @@ export function initImageUpload(textarea: HTMLTextAreaElement, uploadBtn: HTMLBu
                         type: blob.type,
                         lastModified: Date.now()
                     });
-                    
-                    await handleImageUpload(file, textarea, container);
+
+                    await handleImageUpload(file, editor, container);
                 }
                 break; // 첫 번째 이미지만 처리
             }
         }
+    };
+
+    // 파일 업로드 버튼 클릭 핸들러
+    uploadBtn.addEventListener('click', () => {
+        fileInput.click();
     });
-    
+
+    // 파일 선택 시 핸들러
+    fileInput.addEventListener('change', async (e) => {
+        const files = (e.target as HTMLInputElement).files;
+        if (files && files.length > 0) {
+            await handleImageUpload(files[0], editor, container);
+            fileInput.value = ''; // 입력 초기화
+        }
+    });
+
+    // textarea에 붙여넣기 핸들러 (textarea가 EditorLike이면서 DOM 요소인 경우)
+    if (editor instanceof HTMLTextAreaElement) {
+        editor.addEventListener('paste', handlePaste);
+    }
+
+    // Monaco DOM 노드에도 붙여넣기 핸들러 등록
+    if (pasteTarget) {
+        pasteTarget.addEventListener('paste', handlePaste as EventListener);
+    }
+
     // 드래그 앤 드롭 핸들러
     let dragCounter = 0; // 드래그 상태 추적용 카운터
-    
+
     container.addEventListener('dragenter', (e) => {
         e.preventDefault();
         dragCounter++;
         container.classList.add('drag-over');
     });
-    
+
     container.addEventListener('dragleave', (e) => {
         e.preventDefault();
         dragCounter--;
@@ -261,22 +273,22 @@ export function initImageUpload(textarea: HTMLTextAreaElement, uploadBtn: HTMLBu
             container.classList.remove('drag-over');
         }
     });
-    
+
     container.addEventListener('dragover', (e) => {
         e.preventDefault();
     });
-    
+
     container.addEventListener('drop', async (e) => {
         e.preventDefault();
         dragCounter = 0;
         container.classList.remove('drag-over');
-        
+
         const files = e.dataTransfer?.files;
         if (files && files.length > 0) {
             // 여러 파일 처리
             for (let i = 0; i < files.length; i++) {
                 if (files[i].type.startsWith('image/')) {
-                    await handleImageUpload(files[i], textarea, container);
+                    await handleImageUpload(files[i], editor, container);
                 }
             }
         }

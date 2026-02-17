@@ -339,6 +339,7 @@
                         <label for="editTaskDescription">내용</label>
                         <div class="textarea-wrapper">
                             <textarea id="editTaskDescription" rows="20"></textarea>
+                            <div id="editTaskDescriptionMonaco" class="monaco-editor-container" style="display:none;"></div>
                             <div id="editTaskDescriptionPreview" class="markdown-preview" style="display: none;"></div>
                             <button type="button" class="btn-icon split-scroll-sync-btn" id="splitScrollSyncBtn"
                                     title="스크롤 동기화" style="display: none;">
@@ -512,6 +513,7 @@
         </div>
         <div class="fullscreen-modal-body">
             <textarea id="fullscreenDescription" class="fullscreen-textarea"></textarea>
+            <div id="fullscreenDescriptionMonaco" class="monaco-editor-container" style="display:none;"></div>
             <div id="fullscreenDescriptionPreview" class="markdown-preview fullscreen-preview" style="display: none;"></div>
             <input type="file" id="fullscreenImageFileInput" accept="image/*" style="display: none;">
         </div>

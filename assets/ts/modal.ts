@@ -4,13 +4,14 @@ import { formatDate, convertYouTubeLinks, getTaskDetailUrl } from './utils';
 import { markDirtyTask, generateUniqueId, getDefaultValues } from './data';
 import { renderGantt } from './render';
 import { colorManager } from './colorManager';
-import { initImageUpload } from './imageUpload';
+import { initImageUpload, handleImageUpload } from './imageUpload';
 import { MOBILE_BREAKPOINT } from './constants';
 import { openDefaultValueModal, initDefaultValueModalEventListeners, closeDefaultValueModal } from './defaultValueModal';
 import { isMobile, loadTaskInEditor } from './mobileEditor';
 import { initTagInput, renderTagChips } from './tagInput';
 import { registerInlineTagExtension, extractInlineTags, wrapSelectionWithTagSyntax } from './inlineTagSyntax';
 import { registerColorExtensions } from './colorMarkdown';
+import { MonacoEditorAdapter, loadMonaco, shouldUseMonaco } from './monacoAdapter';
 
 /* ==========================================================================
    CDN 라이브러리 타입 선언
@@ -267,6 +268,65 @@ export function openEditTaskModal(taskId: string, readOnly: boolean = false): vo
         }
     }
 
+    // Monaco 에디터 초기화 (데스크톱 전용)
+    if (shouldUseMonaco()) {
+        const monacoContainer = document.getElementById('editTaskDescriptionMonaco') as HTMLElement;
+        if (monacoContainer) {
+            // 이전 인스턴스 정리
+            if (currentDesktopAdapter) {
+                currentDesktopAdapter.dispose();
+                currentDesktopAdapter = null;
+            }
+
+            const wrapper = taskDescriptionTextarea.closest('.textarea-wrapper') as HTMLElement;
+            currentDesktopAdapter = new MonacoEditorAdapter(monacoContainer, taskDescriptionTextarea);
+
+            loadMonaco().then(async (monacoLib) => {
+                if (!currentDesktopAdapter) return; // 모달이 이미 닫힌 경우
+                await currentDesktopAdapter.init(monacoLib, task.description || '');
+                currentDesktopAdapter.setReadOnly(readOnly);
+                // textarea 숨기고 Monaco 표시
+                if (wrapper) wrapper.classList.add('monaco-active');
+                // 현재 미리보기 모드(기본값)이면 Monaco를 숨긴 채 유지
+                if (isMarkdownMode) {
+                    monacoContainer.style.display = 'none';
+                } else {
+                    monacoContainer.style.display = 'block';
+                }
+
+                // Monaco DOM에 이미지 붙여넣기 핸들러 등록
+                const monacoDom = currentDesktopAdapter.getMonacoEditor()?.getDomNode();
+                if (monacoDom) {
+                    monacoDom.addEventListener('paste', async (e: Event) => {
+                        const clipEvent = e as ClipboardEvent;
+                        const items = clipEvent.clipboardData?.items;
+                        if (!items) return;
+                        for (let i = 0; i < items.length; i++) {
+                            if (items[i].type.startsWith('image/')) {
+                                clipEvent.preventDefault();
+                                const blob = items[i].getAsFile();
+                                if (blob && currentDesktopAdapter) {
+                                    const file = new File([blob], `clipboard-image-${Date.now()}.png`, {
+                                        type: blob.type, lastModified: Date.now()
+                                    });
+                                    const uploadContainer = document.querySelector('.textarea-wrapper') as HTMLElement;
+                                    if (uploadContainer) {
+                                        handleImageUpload(file, currentDesktopAdapter, uploadContainer);
+                                    }
+                                }
+                                break;
+                            }
+                        }
+                    });
+                }
+            }).catch((err) => {
+                console.warn('Monaco 로드 실패, textarea fallback:', err);
+                // fallback: textarea 그대로 사용
+                currentDesktopAdapter = null;
+            });
+        }
+    }
+
     // 마크다운 및 전체 화면 토글 버튼 초기화
     const markdownToggleBtn = document.getElementById('markdownToggleBtn') as HTMLButtonElement;
     const fullscreenToggleBtn = document.getElementById('fullscreenToggleBtn') as HTMLButtonElement;
@@ -337,9 +397,17 @@ export function openEditTaskModal(taskId: string, readOnly: boolean = false): vo
     // 태그 래핑 툴바 버튼 이벤트
     const tagWrapBtn = document.getElementById('tagWrapBtn') as HTMLButtonElement;
     if (tagWrapBtn) {
+        // mousedown에서 preventDefault → Monaco focus 유지
+        tagWrapBtn.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+        });
         tagWrapBtn.onclick = () => {
-            if (taskDescriptionTextarea.style.display === 'none') return; // 미리보기 모드에서는 비활성
-            wrapSelectionWithTagSyntax(taskDescriptionTextarea);
+            if (isMarkdownMode) return; // 미리보기 모드에서는 비활성
+            if (currentDesktopAdapter) {
+                wrapSelectionWithTagSyntax(currentDesktopAdapter as any);
+            } else {
+                wrapSelectionWithTagSyntax(taskDescriptionTextarea);
+            }
         };
         if (readOnly) {
             tagWrapBtn.style.display = 'none';
@@ -392,7 +460,10 @@ async function closeEditTaskModal(): Promise<void> {
     // Split 모드 초기화
     isSplitMode = false;
     const wrapper = document.querySelector('#taskEditModal .textarea-wrapper') as HTMLElement;
-    if (wrapper) wrapper.classList.remove('split-mode');
+    if (wrapper) {
+        wrapper.classList.remove('split-mode');
+        wrapper.classList.remove('monaco-active');
+    }
 
     // 스크롤 동기화 초기화
     isScrollSynced = false;
@@ -401,6 +472,14 @@ async function closeEditTaskModal(): Promise<void> {
         syncBtn.style.display = 'none';
         syncBtn.classList.remove('active');
     }
+
+    // Monaco 어댑터 정리
+    if (currentDesktopAdapter) {
+        currentDesktopAdapter.dispose();
+        currentDesktopAdapter = null;
+    }
+    const monacoContainer = document.getElementById('editTaskDescriptionMonaco');
+    if (monacoContainer) monacoContainer.style.display = 'none';
 
     // 텍스트 영역과 미리보기 초기화
     const textarea = document.getElementById('editTaskDescription') as HTMLTextAreaElement;
@@ -435,11 +514,14 @@ async function saveTaskChanges(): Promise<void> {
     const pinToTopCheckbox = (document.getElementById('editPinToTop') as HTMLInputElement);
     const pinToTop = pinToTopCheckbox ? pinToTopCheckbox.checked : false;
 
-    // 전체 화면 모드인 경우 전체 화면 텍스트 영역에서 값 가져오기
+    // 전체 화면 모드인 경우 전체 화면에서 값 가져와 원본에 복사
     if (isFullscreenMode) {
-        const fullscreenDescription = document.getElementById('fullscreenDescription') as HTMLTextAreaElement;
-        if (fullscreenDescription) {
-            (document.getElementById('editTaskDescription') as HTMLTextAreaElement).value = fullscreenDescription.value;
+        const fullscreenValue = currentFullscreenAdapter
+            ? currentFullscreenAdapter.value
+            : (document.getElementById('fullscreenDescription') as HTMLTextAreaElement)?.value || '';
+        (document.getElementById('editTaskDescription') as HTMLTextAreaElement).value = fullscreenValue;
+        if (currentDesktopAdapter) {
+            currentDesktopAdapter.value = fullscreenValue;
         }
     }
 
@@ -549,6 +631,12 @@ let currentMarkdownToggle: (() => void) | null = null;
 
 /** Split 모드 미리보기 디바운스 타이머 */
 let splitPreviewTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** 데스크톱 모달 Monaco 어댑터 */
+let currentDesktopAdapter: MonacoEditorAdapter | null = null;
+
+/** 풀스크린 모달 Monaco 어댑터 */
+let currentFullscreenAdapter: MonacoEditorAdapter | null = null;
 
 /* ==========================================================================
    알림 시스템
@@ -665,12 +753,21 @@ function toggleSplitMode(
     isSplitMode = !isSplitMode;
 
     const syncBtn = document.getElementById('splitScrollSyncBtn');
+    const adapter = currentDesktopAdapter;
 
     if (isSplitMode) {
         // Split 모드 진입: 둘 다 표시
         wrapper.classList.add('split-mode');
-        textarea.style.display = 'block';
+        if (adapter) {
+            adapter.setVisible(true);
+        } else {
+            textarea.style.display = 'block';
+        }
         preview.style.display = 'block';
+        // toggleMarkdown()이 설정한 inline height 제거 — CSS flex가 높이 관리
+        preview.style.height = '';
+        preview.style.minHeight = '';
+        preview.style.maxHeight = '';
         // 미리보기 모드였으면 해제
         isMarkdownMode = false;
         // 즉시 미리보기 렌더링
@@ -680,7 +777,11 @@ function toggleSplitMode(
     } else {
         // Split 모드 해제: 편집 모드로 복귀
         wrapper.classList.remove('split-mode');
-        textarea.style.display = 'block';
+        if (adapter) {
+            adapter.setVisible(true);
+        } else {
+            textarea.style.display = 'block';
+        }
         preview.style.display = 'none';
         // 스크롤 동기화 버튼 숨김
         if (syncBtn) syncBtn.style.display = 'none';
@@ -716,9 +817,21 @@ function initMarkdownToggle(textarea: HTMLTextAreaElement, preview: HTMLElement,
         });
     }
 
+    // 이 textarea에 대응하는 Monaco 어댑터 결정
+    const getActiveAdapter = (): MonacoEditorAdapter | null => {
+        // 풀스크린 textarea인지 데스크톱 textarea인지에 따라 반환
+        if (textarea.id === 'fullscreenDescription') return currentFullscreenAdapter;
+        return currentDesktopAdapter;
+    };
+
     // 상태 초기화
     isMarkdownMode = false;
-    textarea.style.display = 'block';
+    const adapter = getActiveAdapter();
+    if (adapter) {
+        adapter.setVisible(true);
+    } else {
+        textarea.style.display = 'block';
+    }
     preview.style.display = 'none';
 
     // 마크다운 토글 함수 정의
@@ -731,6 +844,7 @@ function initMarkdownToggle(textarea: HTMLTextAreaElement, preview: HTMLElement,
         }
 
         isMarkdownMode = !isMarkdownMode;
+        const activeAdapter = getActiveAdapter();
 
         if (isMarkdownMode) {
             // 마크다운 미리보기 모드로 전환
@@ -760,21 +874,38 @@ function initMarkdownToggle(textarea: HTMLTextAreaElement, preview: HTMLElement,
                 });
             }
 
-            textarea.style.display = 'none';
+            // 에디터 숨기고 미리보기 표시
+            if (activeAdapter) {
+                activeAdapter.setVisible(false);
+            } else {
+                textarea.style.display = 'none';
+            }
             preview.style.display = 'block';
             toggleBtn.title = '편집 모드 (Ctrl+E)';
 
             // 텍스트 영역의 크기를 미리보기에 복사
-            const computedStyle = window.getComputedStyle(textarea);
-            preview.style.height = computedStyle.height;
-            preview.style.minHeight = computedStyle.minHeight;
-            preview.style.maxHeight = computedStyle.maxHeight;
+            // Monaco 활성 시 textarea는 hidden(1px)이므로 inline height를 설정하지 않음
+            // — 데스크톱 flex 레이아웃이 높이를 자동 관리
+            if (!activeAdapter) {
+                const computedStyle = window.getComputedStyle(textarea);
+                preview.style.height = computedStyle.height;
+                preview.style.minHeight = computedStyle.minHeight;
+                preview.style.maxHeight = computedStyle.maxHeight;
+            } else {
+                preview.style.height = '';
+                preview.style.minHeight = '';
+                preview.style.maxHeight = '';
+            }
 
             // 미리보기 모드 상태 저장
             localStorage.setItem('noteEditMode', 'preview');
         } else {
             // 편집 모드로 전환
-            textarea.style.display = 'block';
+            if (activeAdapter) {
+                activeAdapter.setVisible(true);
+            } else {
+                textarea.style.display = 'block';
+            }
             preview.style.display = 'none';
             toggleBtn.title = '마크다운 미리보기 (Ctrl+E)';
 
@@ -831,19 +962,39 @@ function initMarkdownToggle(textarea: HTMLTextAreaElement, preview: HTMLElement,
         splitPreviewTimer = setTimeout(() => updateSplitPreview(textarea, preview), 200);
     });
 
-    // 스크롤 동기화 리스너 (textarea → preview)
+    // 스크롤 동기화 리스너 (textarea/Monaco → preview)
     textarea.addEventListener('scroll', () => {
         if (isSyncingScroll) return;
         isSyncingScroll = true;
-        onSplitScrollSync(textarea, preview);
+        const activeAdapter = getActiveAdapter();
+        if (activeAdapter) {
+            if (isScrollSynced && isSplitMode) {
+                const maxScroll = activeAdapter.scrollHeight - activeAdapter.clientHeight;
+                const ratio = maxScroll > 0 ? activeAdapter.scrollTop / maxScroll : 0;
+                const targetMax = preview.scrollHeight - preview.clientHeight;
+                preview.scrollTop = ratio * targetMax;
+            }
+        } else {
+            onSplitScrollSync(textarea, preview);
+        }
         isSyncingScroll = false;
     });
 
-    // 스크롤 동기화 리스너 (preview → textarea)
+    // 스크롤 동기화 리스너 (preview → textarea/Monaco)
     preview.addEventListener('scroll', () => {
         if (isSyncingScroll) return;
         isSyncingScroll = true;
-        onSplitScrollSync(preview, textarea);
+        const activeAdapter = getActiveAdapter();
+        if (activeAdapter) {
+            if (isScrollSynced && isSplitMode) {
+                const maxScroll = preview.scrollHeight - preview.clientHeight;
+                const ratio = maxScroll > 0 ? preview.scrollTop / maxScroll : 0;
+                const targetMax = activeAdapter.scrollHeight - activeAdapter.clientHeight;
+                activeAdapter.scrollTop = ratio * targetMax;
+            }
+        } else {
+            onSplitScrollSync(preview, textarea);
+        }
         isSyncingScroll = false;
     });
 }
@@ -872,10 +1023,61 @@ function initFullscreenToggle(textarea: HTMLTextAreaElement, toggleBtn: HTMLButt
             return;
         }
 
+        // 원본 내용 가져오기 (데스크톱 adapter 또는 textarea에서)
+        const sourceValue = currentDesktopAdapter ? currentDesktopAdapter.value : textarea.value;
+
         // 원본 텍스트를 전체 화면 텍스트 영역에 복사
-        fullscreenTextarea.value = textarea.value;
+        fullscreenTextarea.value = sourceValue;
         fullscreenModal.style.display = 'flex';
         isFullscreenMode = true;
+
+        // 풀스크린 Monaco 초기화
+        const fullscreenMonacoContainer = document.getElementById('fullscreenDescriptionMonaco') as HTMLElement;
+        if (shouldUseMonaco() && fullscreenMonacoContainer) {
+            // 이전 인스턴스 정리
+            if (currentFullscreenAdapter) {
+                currentFullscreenAdapter.dispose();
+                currentFullscreenAdapter = null;
+            }
+
+            currentFullscreenAdapter = new MonacoEditorAdapter(fullscreenMonacoContainer, fullscreenTextarea);
+
+            loadMonaco().then(async (monacoLib) => {
+                if (!currentFullscreenAdapter) return;
+                await currentFullscreenAdapter.init(monacoLib, sourceValue);
+                fullscreenMonacoContainer.style.display = 'block';
+                fullscreenTextarea.style.display = 'none';
+
+                // Monaco DOM에 이미지 붙여넣기 핸들러 등록
+                const monacoDom = currentFullscreenAdapter.getMonacoEditor()?.getDomNode();
+                if (monacoDom) {
+                    monacoDom.addEventListener('paste', async (e: Event) => {
+                        const clipEvent = e as ClipboardEvent;
+                        const items = clipEvent.clipboardData?.items;
+                        if (!items) return;
+                        for (let i = 0; i < items.length; i++) {
+                            if (items[i].type.startsWith('image/')) {
+                                clipEvent.preventDefault();
+                                const blob = items[i].getAsFile();
+                                if (blob && currentFullscreenAdapter) {
+                                    const file = new File([blob], `clipboard-image-${Date.now()}.png`, {
+                                        type: blob.type, lastModified: Date.now()
+                                    });
+                                    const uploadContainer = document.querySelector('.fullscreen-modal-body') as HTMLElement;
+                                    if (uploadContainer) {
+                                        handleImageUpload(file, currentFullscreenAdapter, uploadContainer);
+                                    }
+                                }
+                                break;
+                            }
+                        }
+                    });
+                }
+            }).catch((err) => {
+                console.warn('풀스크린 Monaco 로드 실패, textarea fallback:', err);
+                currentFullscreenAdapter = null;
+            });
+        }
 
         // 전체 화면 모드용 마크다운 도움말 버튼
         const fullscreenHelpBtn = document.getElementById('fullscreenMarkdownHelpBtn') as HTMLButtonElement;
@@ -902,8 +1104,25 @@ function initFullscreenToggle(textarea: HTMLTextAreaElement, toggleBtn: HTMLButt
 
         // 닫기 버튼 핸들러
         fullscreenCloseBtn.onclick = function() {
-            // 전체 화면의 내용을 원본 텍스트 영역에 복사
-            textarea.value = fullscreenTextarea.value;
+            // 전체 화면의 내용을 원본에 복사
+            const fullscreenValue = currentFullscreenAdapter ? currentFullscreenAdapter.value : fullscreenTextarea.value;
+
+            // 데스크톱 adapter 또는 textarea에 값 복원
+            if (currentDesktopAdapter) {
+                currentDesktopAdapter.value = fullscreenValue;
+            }
+            textarea.value = fullscreenValue;
+
+            // 풀스크린 Monaco 정리
+            if (currentFullscreenAdapter) {
+                currentFullscreenAdapter.dispose();
+                currentFullscreenAdapter = null;
+            }
+            if (fullscreenMonacoContainer) {
+                fullscreenMonacoContainer.style.display = 'none';
+            }
+            fullscreenTextarea.style.display = '';
+
             fullscreenModal.style.display = 'none';
             isFullscreenMode = false;
 
@@ -934,11 +1153,17 @@ function initFullscreenToggle(textarea: HTMLTextAreaElement, toggleBtn: HTMLButt
                     });
                 }
 
-                // 텍스트 영역의 크기를 미리보기에 복사
-                const computedStyle = window.getComputedStyle(textarea);
-                originalPreview.style.height = computedStyle.height;
-                originalPreview.style.minHeight = computedStyle.minHeight;
-                originalPreview.style.maxHeight = computedStyle.maxHeight;
+                // 텍스트 영역의 크기를 미리보기에 복사 (Monaco 시 flex가 관리)
+                if (!currentDesktopAdapter) {
+                    const computedStyle = window.getComputedStyle(textarea);
+                    originalPreview.style.height = computedStyle.height;
+                    originalPreview.style.minHeight = computedStyle.minHeight;
+                    originalPreview.style.maxHeight = computedStyle.maxHeight;
+                } else {
+                    originalPreview.style.height = '';
+                    originalPreview.style.minHeight = '';
+                    originalPreview.style.maxHeight = '';
+                }
             }
 
             // 이전 토글 함수 복원

@@ -8,6 +8,7 @@
 
 /* Components */
 @import "./markdown.css";
+@import "./monaco.css";
 
 /* Pages / Layouts */
 @import "./gantt.css";

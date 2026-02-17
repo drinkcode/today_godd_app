@@ -102,20 +102,21 @@ export function extractInlineTags(markdown: string): string[] {
 }
 
 /**
- * textarea에서 선택된 텍스트를 ==선택=={#} 구문으로 감싸고,
+ * 에디터에서 선택된 텍스트를 ==선택=={#} 구문으로 감싸고,
  * 태그 입력 위치에 커서를 배치합니다.
+ * HTMLTextAreaElement와 MonacoEditorAdapter 모두 지원합니다.
  */
-export function wrapSelectionWithTagSyntax(textarea: HTMLTextAreaElement): void {
-    const start = textarea.selectionStart;
-    const end = textarea.selectionEnd;
-    const selectedText = textarea.value.substring(start, end);
+export function wrapSelectionWithTagSyntax(editor: { value: string; selectionStart: number; selectionEnd: number; setRangeText(text: string, start: number, end: number, selectMode?: string): void; focus(): void; setSelectionRange(start: number, end: number): void }): void {
+    const start = editor.selectionStart;
+    const end = editor.selectionEnd;
+    const selectedText = editor.value.substring(start, end);
 
     if (!selectedText.trim()) return; // 선택 없으면 무시
 
     const wrapped = `==${selectedText}=={#}`;
     const cursorPos = start + wrapped.length - 1; // } 앞, # 뒤에 커서
 
-    textarea.setRangeText(wrapped, start, end, 'end');
-    textarea.focus();
-    textarea.setSelectionRange(cursorPos, cursorPos); // {#|} 위치
+    editor.setRangeText(wrapped, start, end, 'end');
+    editor.focus();
+    editor.setSelectionRange(cursorPos, cursorPos); // {#|} 위치
 }

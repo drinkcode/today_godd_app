@@ -1,0 +1,48 @@
+/* ==========================================================================
+   Monaco Editor 컨테이너 스타일
+   ========================================================================== */
+
+.monaco-editor-container {
+    width: 100%;
+    min-height: 200px;
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+    overflow: hidden;
+}
+
+/* 데스크톱 모달: flex 공간 채우기 */
+.modal-edit-main .monaco-editor-container {
+    flex: 1;
+    min-height: 0;
+}
+
+/* Split 모드: Grid 셀 내 Monaco 컨테이너 */
+.textarea-wrapper.split-mode .monaco-editor-container {
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+}
+
+/* 풀스크린: 전체 영역 채우기 */
+.fullscreen-modal-body .monaco-editor-container {
+    width: 100%;
+    height: 100%;
+    border-radius: 6px;
+}
+
+/* Monaco 활성 시 textarea 숨기기 — 정밀 ID 타겟팅 */
+.textarea-wrapper.monaco-active #editTaskDescription,
+.fullscreen-modal-body .monaco-active #fullscreenDescription {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+    overflow: hidden !important;
+}
+
+/* 드래그 오버 시 Monaco 컨테이너에도 스타일 적용 */
+.textarea-wrapper.drag-over .monaco-editor-container {
+    outline: 2px dashed var(--primary-color, #4361ee);
+    outline-offset: -2px;
+}
