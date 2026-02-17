@@ -14,7 +14,7 @@ import type { Task } from './types';
 import { state } from './config';
 import { MOBILE_BREAKPOINT } from './constants';
 import { markDirtyTask } from './data';
-import { addTask, deleteSelectedTasks } from './tasks';
+import { addTask, deleteSelectedTasks, getTaskIdsByTag } from './tasks';
 import { reorderTasksForHierarchy, isTaskEffectivelyVisible, getTaskDepth, convertYouTubeLinks } from './utils';
 import { initImageUpload } from './imageUpload';
 import { initTagInput, getTagLeafName } from './tagInput';
@@ -22,6 +22,7 @@ import { colorManager } from './colorManager';
 import { buildTagTree, TagTreeNode } from './tagSidebar';
 import { registerInlineTagExtension, extractInlineTags, wrapSelectionWithTagSyntax } from './inlineTagSyntax';
 import { registerColorExtensions } from './colorMarkdown';
+import { updateBatchToolbarVisibility, closeAllPopovers } from './batchActions';
 
 /* ==========================================================================
    CDN 라이브러리 타입 선언
@@ -52,6 +53,11 @@ let mobileCurrentEnd: string = '';
 let mobileCurrentPinToday: boolean = false;
 let mobileCurrentPinTop: boolean = false;
 let mobileDateMode: 'single' | 'range' = 'single';
+
+// 모바일 멀티 셀렉션 모드 상태
+let isMobileSelectMode = false;
+let longPressTimer: ReturnType<typeof setTimeout> | null = null;
+let longPressFired = false; // long-press 발동 후 click 방지용
 
 /* ==========================================================================
    모바일 감지
@@ -138,6 +144,10 @@ export function renderSidebarList(): void {
     if (!listContainer) return;
 
     listContainer.innerHTML = '';
+
+    // 선택 모드 헤더 업데이트
+    updateMobileSelectHeader();
+
     const orderedTasks = reorderTasksForHierarchy(state.tasks);
     const tasksMap = new Map(state.tasks.map(t => [t.id, t]));
 
@@ -162,10 +172,24 @@ export function renderSidebarList(): void {
         }
 
         const depth = getTaskDepth(task.id, tasksMap);
+        const isSelected = isMobileSelectMode
+            ? state.selectedTaskIds.has(task.id)
+            : task.id === currentEditingTaskId;
+
         const item = document.createElement('div');
-        item.className = `mobile-sidebar-item${task.isGroup ? ' is-group' : ''}${task.id === currentEditingTaskId ? ' selected' : ''}`;
+        item.className = `mobile-sidebar-item${task.isGroup ? ' is-group' : ''}${isSelected ? ' selected' : ''}`;
         item.dataset.taskId = task.id;
         item.style.paddingLeft = (12 + depth * 16) + 'px';
+
+        // 선택 모드: 체크박스 추가
+        if (isMobileSelectMode) {
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.className = 'mobile-select-checkbox';
+            checkbox.checked = state.selectedTaskIds.has(task.id);
+            checkbox.addEventListener('click', (e) => e.stopPropagation());
+            item.appendChild(checkbox);
+        }
 
         if (task.isGroup) {
             const toggle = document.createElement('span');
@@ -202,10 +226,33 @@ export function renderSidebarList(): void {
                 chip.className = 'mobile-sidebar-tag-chip';
                 chip.textContent = getTagLeafName(tag);
                 chip.title = tag;
-                chip.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    setMobileTagFilter(tag);
-                });
+                if (!isMobileSelectMode) {
+                    // Long-press → 해당 태그 작업 일괄 선택
+                    let chipLPFired = false;
+                    let chipLPTimer: ReturnType<typeof setTimeout> | null = null;
+
+                    chip.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        if (chipLPFired) { chipLPFired = false; return; }
+                        setMobileTagFilter(tag);
+                    });
+                    chip.addEventListener('touchstart', (e) => {
+                        e.stopPropagation();
+                        chipLPFired = false;
+                        chipLPTimer = setTimeout(() => {
+                            chipLPTimer = null;
+                            chipLPFired = true;
+                            selectTasksByTagMobile(tag);
+                        }, 500);
+                    }, { passive: true });
+                    chip.addEventListener('touchend', (e) => {
+                        e.stopPropagation();
+                        if (chipLPTimer) { clearTimeout(chipLPTimer); chipLPTimer = null; }
+                    });
+                    chip.addEventListener('touchmove', () => {
+                        if (chipLPTimer) { clearTimeout(chipLPTimer); chipLPTimer = null; }
+                    });
+                }
                 tagsRow.appendChild(chip);
             });
             if (task.tags.length > maxShow) {
@@ -219,9 +266,45 @@ export function renderSidebarList(): void {
 
         item.appendChild(content);
 
-        item.addEventListener('click', () => {
-            handleSidebarItemClick(task.id);
-        });
+        // 클릭 핸들러: 선택 모드 vs 일반 모드
+        if (isMobileSelectMode) {
+            item.addEventListener('click', () => {
+                toggleMobileSelection(task.id);
+            });
+        } else {
+            item.addEventListener('click', () => {
+                // long-press 발동 후 click은 무시
+                if (longPressFired) {
+                    longPressFired = false;
+                    return;
+                }
+                handleSidebarItemClick(task.id);
+            });
+
+            // Long-press 핸들러
+            item.addEventListener('touchstart', () => {
+                longPressFired = false;
+                longPressTimer = setTimeout(() => {
+                    longPressTimer = null;
+                    longPressFired = true;
+                    enterMobileSelectMode(task.id);
+                }, 500);
+            }, { passive: true });
+
+            item.addEventListener('touchend', () => {
+                if (longPressTimer) {
+                    clearTimeout(longPressTimer);
+                    longPressTimer = null;
+                }
+            });
+
+            item.addEventListener('touchmove', () => {
+                if (longPressTimer) {
+                    clearTimeout(longPressTimer);
+                    longPressTimer = null;
+                }
+            });
+        }
 
         listContainer.appendChild(item);
     });
@@ -231,6 +314,154 @@ function handleSidebarItemClick(taskId: string): void {
     autoSaveCurrentTask();
     loadTaskInEditor(taskId);
     closeSidebar();
+}
+
+/* ==========================================================================
+   모바일 멀티 셀렉션 모드
+   ========================================================================== */
+
+/**
+ * 모바일 선택 모드 진입
+ */
+function enterMobileSelectMode(firstTaskId: string): void {
+    if (isMobileSelectMode) return;
+
+    isMobileSelectMode = true;
+    state.selectedTaskIds.clear();
+    state.selectedTaskIds.add(firstTaskId);
+
+    // 햅틱 피드백
+    if (navigator.vibrate) {
+        navigator.vibrate(50);
+    }
+
+    renderSidebarList();
+    updateBatchToolbarVisibility();
+}
+
+/**
+ * 모바일 선택 모드 종료
+ */
+export function exitMobileSelectMode(): void {
+    if (!isMobileSelectMode) return;
+
+    isMobileSelectMode = false;
+    closeAllPopovers();
+    state.selectedTaskIds.clear();
+    state.lastSelectedTaskId = null;
+
+    updateBatchToolbarVisibility();
+    renderSidebarList();
+}
+
+/**
+ * 모바일 선택 모드 여부 반환
+ */
+export function getIsMobileSelectMode(): boolean {
+    return isMobileSelectMode;
+}
+
+/**
+ * 모바일에서 태그 Long-press 시 해당 태그 작업 일괄 선택 (3-way toggle)
+ */
+function selectTasksByTagMobile(tag: string): void {
+    const tagTaskIds = getTaskIdsByTag(tag);
+    if (tagTaskIds.length === 0) return;
+
+    if (!isMobileSelectMode) {
+        isMobileSelectMode = true;
+        state.selectedTaskIds.clear();
+    }
+
+    // 항상 추가만 (해제는 취소 버튼 / 선택 모드 종료로)
+    tagTaskIds.forEach(id => state.selectedTaskIds.add(id));
+
+    if (navigator.vibrate) navigator.vibrate(50);
+    updateBatchToolbarVisibility();
+    renderSidebarList();
+}
+
+/**
+ * 모바일 선택 토글
+ */
+function toggleMobileSelection(taskId: string): void {
+    if (state.selectedTaskIds.has(taskId)) {
+        state.selectedTaskIds.delete(taskId);
+    } else {
+        state.selectedTaskIds.add(taskId);
+    }
+
+    // 선택 수 0이면 선택 모드 자동 종료
+    if (state.selectedTaskIds.size === 0) {
+        exitMobileSelectMode();
+        return;
+    }
+
+    updateBatchToolbarVisibility();
+
+    // 체크박스와 selected 클래스만 업데이트 (전체 재렌더링 없이)
+    document.querySelectorAll('.mobile-sidebar-item').forEach(el => {
+        const itemId = (el as HTMLElement).dataset.taskId;
+        if (!itemId) return;
+        const isSelected = state.selectedTaskIds.has(itemId);
+        el.classList.toggle('selected', isSelected);
+        const checkbox = el.querySelector('.mobile-select-checkbox') as HTMLInputElement | null;
+        if (checkbox) checkbox.checked = isSelected;
+    });
+
+    updateMobileSelectHeader();
+}
+
+/**
+ * 선택 모드 헤더 업데이트
+ */
+function updateMobileSelectHeader(): void {
+    const header = document.querySelector('.mobile-sidebar-header') as HTMLElement | null;
+    if (!header) return;
+
+    if (isMobileSelectMode) {
+        header.classList.add('select-mode');
+
+        let selectInfo = header.querySelector('.mobile-select-header-info') as HTMLElement | null;
+        if (!selectInfo) {
+            // 기존 헤더 내용 숨기기
+            const projectName = header.querySelector('#mobileSidebarProjectName') as HTMLElement | null;
+            const switchBtn = header.querySelector('#mobileSidebarProjectSwitchBtn') as HTMLElement | null;
+            if (projectName) projectName.style.display = 'none';
+            if (switchBtn) switchBtn.style.display = 'none';
+
+            selectInfo = document.createElement('div');
+            selectInfo.className = 'mobile-select-header-info';
+
+            const countSpan = document.createElement('span');
+            countSpan.className = 'mobile-select-count';
+            selectInfo.appendChild(countSpan);
+
+            const cancelBtn = document.createElement('button');
+            cancelBtn.className = 'btn btn-secondary btn-sm mobile-select-cancel-btn';
+            cancelBtn.textContent = '취소';
+            cancelBtn.addEventListener('click', () => exitMobileSelectMode());
+            selectInfo.appendChild(cancelBtn);
+
+            header.appendChild(selectInfo);
+        }
+
+        const countEl = selectInfo.querySelector('.mobile-select-count');
+        if (countEl) {
+            countEl.textContent = `${state.selectedTaskIds.size}개 선택됨`;
+        }
+    } else {
+        header.classList.remove('select-mode');
+
+        // 선택 모드 UI 제거, 기존 헤더 복원
+        const selectInfo = header.querySelector('.mobile-select-header-info');
+        if (selectInfo) selectInfo.remove();
+
+        const projectName = header.querySelector('#mobileSidebarProjectName') as HTMLElement | null;
+        const switchBtn = header.querySelector('#mobileSidebarProjectSwitchBtn') as HTMLElement | null;
+        if (projectName) projectName.style.display = '';
+        if (switchBtn) switchBtn.style.display = '';
+    }
 }
 
 /* ==========================================================================
@@ -1200,9 +1431,29 @@ function renderMobileTagTreeNodes(container: HTMLElement, nodes: TagTreeNode[], 
         countEl.textContent = String(node.taskCount);
         contentEl.appendChild(countEl);
 
+        // Long-press → 해당 태그 작업 일괄 선택
+        let treeLPFired = false;
+        let treeLPTimer: ReturnType<typeof setTimeout> | null = null;
+
         contentEl.addEventListener('click', () => {
+            if (treeLPFired) { treeLPFired = false; return; }
             setMobileTagFilter(node.fullPath);
             closeMobileTagSheet();
+        });
+        contentEl.addEventListener('touchstart', () => {
+            treeLPFired = false;
+            treeLPTimer = setTimeout(() => {
+                treeLPTimer = null;
+                treeLPFired = true;
+                closeMobileTagSheet();
+                selectTasksByTagMobile(node.fullPath);
+            }, 500);
+        }, { passive: true });
+        contentEl.addEventListener('touchend', () => {
+            if (treeLPTimer) { clearTimeout(treeLPTimer); treeLPTimer = null; }
+        });
+        contentEl.addEventListener('touchmove', () => {
+            if (treeLPTimer) { clearTimeout(treeLPTimer); treeLPTimer = null; }
         });
 
         nodeEl.appendChild(contentEl);

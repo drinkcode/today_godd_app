@@ -6,6 +6,7 @@ import { renderGantt, renderVisibleTasks, taskListPanel, timelineGrid, timelineS
 import { openEditTaskModal } from './modal';
 import { broadcastTaskChange } from './syncManager';
 import { DOUBLE_TAP_DELAY_MS, HEADER_HEIGHT_BASELINE } from './constants';
+import { updateBatchToolbarVisibility, closeAllPopovers } from './batchActions';
 
 /* ========================================================================
  * 작업 선택 관련 함수들 (Task Selection Functions)
@@ -105,6 +106,7 @@ export function getVisibleTasksInOrder(): Task[] {
  * 모든 선택을 해제합니다
  */
 export function clearSelection(): void {
+    closeAllPopovers();
     state.selectedTaskIds.clear();
     state.lastSelectedTaskId = null;
     updateSelectionUI();
@@ -128,6 +130,46 @@ export function getSelectedTaskIds(): string[] {
 }
 
 /**
+ * 특정 태그를 가진 모든 작업 ID를 반환합니다 (하위 태그 포함)
+ * @param tag - 태그 전체 경로 (예: 'dev/frontend')
+ * @returns 해당 태그를 가진 작업 ID 배열
+ */
+export function getTaskIdsByTag(tag: string): string[] {
+    return state.tasks
+        .filter(t => !t.id.startsWith('__tag_group_') &&
+                     t.tags?.some(tt => tt === tag || tt.startsWith(tag + '/')))
+        .map(t => t.id);
+}
+
+/**
+ * 특정 태그를 가진 모든 작업을 3-way 토글로 선택/해제합니다
+ * - 하나도 선택 안 됨 → 모두 추가
+ * - 일부만 선택됨 → 나머지도 추가 (완성)
+ * - 전부 선택됨 → 모두 제거
+ * @param tag - 태그 전체 경로
+ */
+export function selectTasksByTag(tag: string): void {
+    const tagTaskIds = getTaskIdsByTag(tag);
+    if (tagTaskIds.length === 0) return;
+
+    // 항상 추가만 (해제는 Escape / 빈 곳 클릭으로)
+    tagTaskIds.forEach(id => state.selectedTaskIds.add(id));
+
+    state.lastSelectedTaskId = tagTaskIds[tagTaskIds.length - 1];
+
+    updateSelectionUI();
+
+    // 선택된 작업들에 플래시 애니메이션
+    tagTaskIds.forEach(id => {
+        const el = document.querySelector(`.task-item[data-task-id="${id}"]`);
+        if (el) {
+            el.classList.add('batch-flash');
+            el.addEventListener('animationend', () => el.classList.remove('batch-flash'), { once: true });
+        }
+    });
+}
+
+/**
  * UI에 선택 상태를 반영합니다
  */
 export function updateSelectionUI(): void {
@@ -144,6 +186,9 @@ export function updateSelectionUI(): void {
         if (taskItem) taskItem.classList.add('selected');
         if (taskBar) taskBar.classList.add('selected');
     });
+
+    // 일괄 작업 Toolbar 표시/숨김
+    updateBatchToolbarVisibility();
 }
 
 /* ========================================================================
@@ -405,6 +450,17 @@ export function enableTaskSelection(): void {
     taskListPanel.addEventListener('click', (e: MouseEvent) => {
         const target = e.target as HTMLElement;
         if (isActionButton(target)) return;
+
+        // 미니 태그 칩 Ctrl+Click → 해당 태그 작업 일괄 선택
+        const tagChip = target.closest('.task-item-tag-mini') as HTMLElement;
+        if (tagChip && (e.ctrlKey || e.metaKey)) {
+            const tag = tagChip.title;
+            if (tag) {
+                e.stopPropagation();
+                selectTasksByTag(tag);
+                return;
+            }
+        }
 
         const taskItem = target.closest('.task-item') as HTMLElement;
         if (!taskItem) return;

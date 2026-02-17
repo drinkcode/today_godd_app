@@ -914,7 +914,12 @@
       countEl.className = "tag-tree-count";
       countEl.textContent = String(node.taskCount);
       contentEl.appendChild(countEl);
-      contentEl.addEventListener("click", () => {
+      contentEl.addEventListener("click", (e) => {
+        if (e.ctrlKey || e.metaKey) {
+          e.preventDefault();
+          selectTasksByTag(node.fullPath);
+          return;
+        }
         selectTag(node.fullPath);
       });
       nodeEl.appendChild(contentEl);
@@ -998,6 +1003,7 @@
       init_config();
       init_tagInput();
       init_render();
+      init_tasks();
       init_constants();
       TAG_GROUP_PREFIX = "__tag_group_";
       UNTAGGED_GROUP_ID = "__tag_group___untagged";
@@ -1229,6 +1235,820 @@
     }
   });
 
+  // ts/phoenix_socket.ts
+  var createPhoenixSocketManager, phoenixSocketInstance, phoenixSocket;
+  var init_phoenix_socket = __esm({
+    "ts/phoenix_socket.ts"() {
+      createPhoenixSocketManager = () => {
+        let socket = null;
+        let channel = null;
+        let projectId = null;
+        let callbacks = {};
+        let isConnecting = false;
+        const setupChannelListeners = () => {
+          if (!channel) return;
+          channel.on("task:created", (payload) => {
+            console.log("[PhoenixSocket] Received task:created", payload);
+            if (callbacks.onTaskCreated) {
+              callbacks.onTaskCreated(payload);
+            }
+          });
+          channel.on("task:updated", (payload) => {
+            console.log("[PhoenixSocket] Received task:updated", payload);
+            if (callbacks.onTaskUpdated) {
+              callbacks.onTaskUpdated(payload);
+            }
+          });
+          channel.on("task:deleted", (payload) => {
+            console.log("[PhoenixSocket] Received task:deleted", payload);
+            if (callbacks.onTaskDeleted) {
+              callbacks.onTaskDeleted(payload);
+            }
+          });
+          channel.on("tasks:reordered", (payload) => {
+            console.log("[PhoenixSocket] Received tasks:reordered", payload);
+            if (callbacks.onTasksReordered) {
+              callbacks.onTasksReordered(payload);
+            }
+          });
+        };
+        console.log("[PhoenixSocket] Manager initialized");
+        return {
+          /**
+           * Initialize socket connection
+           */
+          connect: () => {
+            if (socket && socket.isConnected()) {
+              console.log("[PhoenixSocket] Already connected");
+              return;
+            }
+            if (isConnecting) {
+              console.log("[PhoenixSocket] Connection already in progress");
+              return;
+            }
+            isConnecting = true;
+            const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+            const host = window.location.host || "localhost:4000";
+            const socketUrl = `${protocol}//${host}/socket`;
+            console.log("[PhoenixSocket] Connecting to:", socketUrl);
+            socket = new window.Phoenix.Socket(socketUrl, {
+              params: {
+                token: window.localStorage.getItem("userToken") || null
+              },
+              reconnectAfterMs: (tries) => {
+                return Math.min(1e3 * Math.pow(2, tries - 1), 1e4);
+              },
+              heartbeatIntervalMs: 3e4,
+              logger: (kind, msg, data) => {
+                console.log(`[Phoenix ${kind}]`, msg, data);
+              }
+            });
+            socket.connect();
+            socket.onOpen(() => {
+              console.log("[PhoenixSocket] Connection established");
+              isConnecting = false;
+            });
+            socket.onClose(() => {
+              console.log("[PhoenixSocket] Connection closed");
+              isConnecting = false;
+            });
+            socket.onError((error) => {
+              console.error("[PhoenixSocket] Connection error:", error);
+              isConnecting = false;
+            });
+          },
+          /**
+           * Join a project channel
+           */
+          joinProject: (pId, cb, password) => {
+            return new Promise((resolve, reject) => {
+              if (!socket) {
+                reject(new Error("Socket not connected"));
+                return;
+              }
+              if (channel) {
+                phoenixSocketInstance.leaveChannel();
+              }
+              projectId = pId;
+              callbacks = cb || {};
+              console.log(`[PhoenixSocket] Joining project channel: project:${pId}`);
+              console.log(`[PhoenixSocket] Password for join:`, password ? "***" : "(empty)");
+              const payload = password ? { password } : {};
+              console.log(`[PhoenixSocket] Join payload:`, payload);
+              channel = socket.channel(`project:${pId}`, payload);
+              setupChannelListeners();
+              channel.join().receive("ok", (resp) => {
+                console.log("[PhoenixSocket] Joined project channel successfully", resp);
+                resolve();
+              }).receive("error", (resp) => {
+                console.log("Unable to join", resp);
+                if (resp && (resp.reason === "unauthorized" || resp.reason === "not_found")) {
+                  console.log("[PhoenixSocket] Unauthorized or Not Found. Leaving channel to stop retries.");
+                  channel.leave();
+                  channel = null;
+                }
+                reject(new Error(resp.reason || "Join failed"));
+              }).receive("timeout", () => {
+                console.error("[PhoenixSocket] Timeout joining project channel");
+                reject(new Error("Timeout joining channel"));
+              });
+            });
+          },
+          /**
+           * Send an event to the channel
+           */
+          push: (event, payload) => {
+            return new Promise((resolve, reject) => {
+              if (!channel) {
+                reject(new Error("Not connected to any channel"));
+                return;
+              }
+              console.log(`[PhoenixSocket] Pushing event: ${event}`, payload);
+              channel.push(event, payload).receive("ok", (resp) => {
+                console.log(`[PhoenixSocket] Event ${event} acknowledged`, resp);
+                resolve(resp);
+              }).receive("error", (resp) => {
+                console.error(`[PhoenixSocket] Event ${event} failed`, resp);
+                reject(new Error(resp.reason || "Failed to send event"));
+              }).receive("timeout", () => {
+                console.error(`[PhoenixSocket] Event ${event} timeout`);
+                reject(new Error("Event timeout"));
+              });
+            });
+          },
+          /**
+           * Broadcast task created event
+           */
+          broadcastTaskCreated: (task) => {
+            return phoenixSocketInstance.push("task:create", { task });
+          },
+          /**
+           * Broadcast task updated event
+           */
+          broadcastTaskUpdated: (task) => {
+            return phoenixSocketInstance.push("task:update", { task });
+          },
+          /**
+           * Broadcast task deleted event
+           */
+          broadcastTaskDeleted: (taskId) => {
+            return phoenixSocketInstance.push("task:delete", { taskId });
+          },
+          /**
+           * Broadcast tasks reordered event
+           */
+          broadcastTasksReordered: (tasks) => {
+            return phoenixSocketInstance.push("tasks:reorder", { tasks });
+          },
+          /**
+           * Leave the current channel
+           */
+          leaveChannel: () => {
+            if (channel) {
+              console.log("[PhoenixSocket] Leaving channel");
+              channel.leave();
+              channel = null;
+              projectId = null;
+            }
+          },
+          /**
+           * Disconnect the socket
+           */
+          disconnect: () => {
+            phoenixSocketInstance.leaveChannel();
+            if (socket) {
+              console.log("[PhoenixSocket] Disconnecting socket");
+              socket.disconnect();
+              socket = null;
+            }
+            isConnecting = false;
+          },
+          /**
+           * Check if connected to socket
+           */
+          isConnected: () => {
+            return socket !== null && socket.isConnected();
+          },
+          /**
+           * Check if joined to a project channel
+           */
+          isInChannel: () => {
+            return channel !== null && channel.state === "joined";
+          },
+          /**
+           * Get current project ID
+           */
+          getCurrentProjectId: () => {
+            return projectId;
+          },
+          /**
+           * Update callbacks
+           */
+          updateCallbacks: (cb) => {
+            callbacks = { ...callbacks, ...cb };
+          }
+        };
+      };
+      phoenixSocketInstance = createPhoenixSocketManager();
+      phoenixSocket = phoenixSocketInstance;
+    }
+  });
+
+  // ts/syncManager.ts
+  async function initRealtimeSync(projectId, password) {
+    try {
+      console.log("[SyncManager] \uC2E4\uC2DC\uAC04 \uB3D9\uAE30\uD654 \uCD08\uAE30\uD654 \uC911...", projectId);
+      console.log("[SyncManager] Password provided:", password ? "***" : "(empty)");
+      if (!phoenixSocket) {
+        throw new Error("PhoenixSocket not initialized");
+      }
+      phoenixSocket.connect();
+      await phoenixSocket.joinProject(projectId, {
+        // 작업 생성 이벤트 수신
+        onTaskCreated: async (payload) => {
+          console.log("[SyncManager] \uC791\uC5C5 \uC0DD\uC131 \uC774\uBCA4\uD2B8 \uC218\uC2E0:", payload);
+          await reloadTasksFromServer();
+        },
+        // 작업 수정 이벤트 수신
+        onTaskUpdated: async (payload) => {
+          console.log("[SyncManager] \uC791\uC5C5 \uC218\uC815 \uC774\uBCA4\uD2B8 \uC218\uC2E0:", payload);
+          await reloadTasksFromServer();
+        },
+        // 작업 삭제 이벤트 수신
+        onTaskDeleted: async (payload) => {
+          console.log("[SyncManager] \uC791\uC5C5 \uC0AD\uC81C \uC774\uBCA4\uD2B8 \uC218\uC2E0:", payload);
+          await reloadTasksFromServer();
+        },
+        // 작업 순서 변경 이벤트 수신
+        onTasksReordered: async (payload) => {
+          console.log("[SyncManager] \uC791\uC5C5 \uC21C\uC11C \uBCC0\uACBD \uC774\uBCA4\uD2B8 \uC218\uC2E0:", payload);
+          await reloadTasksFromServer();
+        }
+      }, password);
+      realtimeSyncEnabled = true;
+      console.log("[SyncManager] \uC2E4\uC2DC\uAC04 \uB3D9\uAE30\uD654 \uD65C\uC131\uD654\uB428");
+    } catch (error) {
+      if (error.message.includes("unauthorized")) {
+        console.warn("[SyncManager] \uC2E4\uC2DC\uAC04 \uB3D9\uAE30\uD654 \uC778\uC99D \uD544\uC694 (\uBE44\uBC00\uBC88\uD638 \uC785\uB825 \uB300\uAE30 \uC911)");
+      } else {
+        console.error("[SyncManager] \uC2E4\uC2DC\uAC04 \uB3D9\uAE30\uD654 \uCD08\uAE30\uD654 \uC2E4\uD328:", error);
+      }
+      realtimeSyncEnabled = false;
+      throw error;
+    }
+  }
+  async function reloadTasksFromServer() {
+    try {
+      console.log("[SyncManager] \uC11C\uBC84\uC5D0\uC11C \uCD5C\uC2E0 \uB370\uC774\uD130 \uB85C\uB4DC \uC911...");
+      await loadTasksOrder();
+      console.log("[SyncManager] \uB370\uC774\uD130 \uB85C\uB4DC \uC644\uB8CC, tasks \uAC1C\uC218:", state.tasks?.length);
+      renderGantt();
+    } catch (error) {
+      console.error("[SyncManager] \uC11C\uBC84 \uB370\uC774\uD130 \uB85C\uB4DC \uC2E4\uD328:", error);
+    }
+  }
+  function broadcastTaskChange(eventType, data) {
+    if (!realtimeSyncEnabled || !phoenixSocket || !phoenixSocket.isInChannel()) {
+      console.log("[SyncManager] \uC2E4\uC2DC\uAC04 \uB3D9\uAE30\uD654 \uBE44\uD65C\uC131\uD654 \uB610\uB294 \uCC44\uB110 \uBBF8\uC5F0\uACB0 \uC0C1\uD0DC");
+      return;
+    }
+    try {
+      switch (eventType) {
+        case "created":
+          phoenixSocket.broadcastTaskCreated(data);
+          break;
+        case "updated":
+          phoenixSocket.broadcastTaskUpdated(data);
+          break;
+        case "deleted":
+          phoenixSocket.broadcastTaskDeleted(data);
+          break;
+        case "reordered":
+          phoenixSocket.broadcastTasksReordered(data);
+          break;
+      }
+    } catch (error) {
+      console.error(`[SyncManager] ${eventType} \uC774\uBCA4\uD2B8 \uBE0C\uB85C\uB4DC\uCE90\uC2A4\uD2B8 \uC2E4\uD328:`, error);
+    }
+  }
+  function initCrossTabSync() {
+    window.addEventListener("storage", (e) => {
+      if (e.key === "ganttTasks" && e.newValue) {
+        console.log("[SyncManager] \uB2E4\uB978 \uD0ED\uC5D0\uC11C Gantt \uB370\uC774\uD130 \uBCC0\uACBD \uAC10\uC9C0");
+        try {
+          const savedData = localStorage.getItem("ganttTasks");
+          if (savedData) {
+            const tasksArray = state.tasks;
+            if (tasksArray) {
+              tasksArray.length = 0;
+              tasksArray.push(...JSON.parse(savedData));
+            }
+          }
+        } catch (error) {
+          console.error("[SyncManager] \uC791\uC5C5 \uB370\uC774\uD130 \uB85C\uB4DC \uC2E4\uD328:", error);
+        }
+        renderGantt();
+      }
+    });
+  }
+  var realtimeSyncEnabled;
+  var init_syncManager = __esm({
+    "ts/syncManager.ts"() {
+      init_phoenix_socket();
+      init_data();
+      init_render();
+      init_config();
+      realtimeSyncEnabled = false;
+      if (typeof document !== "undefined") {
+        document.addEventListener("DOMContentLoaded", () => {
+          initCrossTabSync();
+        });
+      }
+    }
+  });
+
+  // ts/batchActions.ts
+  function initBatchActionToolbar() {
+    if (toolbarEl) return;
+    toolbarEl = document.createElement("div");
+    toolbarEl.id = "batchActionToolbar";
+    toolbarEl.className = "batch-action-toolbar";
+    toolbarEl.setAttribute("role", "toolbar");
+    toolbarEl.setAttribute("aria-label", "\uC77C\uAD04 \uC791\uC5C5 \uB3C4\uAD6C\uBAA8\uC74C");
+    toolbarEl.innerHTML = `
+        <span class="batch-action-count" aria-live="polite">
+            <strong id="batchSelectedCount">0</strong>\uAC1C \uC120\uD0DD\uB428
+        </span>
+        <div class="batch-action-divider"></div>
+        <button id="batchTagAddBtn" class="batch-action-btn" title="\uD0DC\uADF8 \uCD94\uAC00 (T)">
+            <span class="batch-action-icon">\u{1F3F7}\uFE0F</span>
+            <span class="batch-action-label">\uD0DC\uADF8 \uCD94\uAC00</span>
+        </button>
+        <button id="batchTagRemoveBtn" class="batch-action-btn batch-action-btn--danger" title="\uD0DC\uADF8 \uC81C\uAC70">
+            <span class="batch-action-icon">\u2715</span>
+            <span class="batch-action-label">\uD0DC\uADF8 \uC81C\uAC70</span>
+        </button>
+        <div class="batch-action-divider"></div>
+        <button id="batchColorBtn" class="batch-action-btn" title="\uC0C9\uC0C1 \uBCC0\uACBD">
+            <span class="batch-action-icon">\u{1F3A8}</span>
+            <span class="batch-action-label">\uC0C9\uC0C1</span>
+        </button>
+        <button id="batchDeleteBtn" class="batch-action-btn batch-action-btn--danger" title="\uC0AD\uC81C (Delete)">
+            <span class="batch-action-icon">\u{1F5D1}\uFE0F</span>
+            <span class="batch-action-label">\uC0AD\uC81C</span>
+        </button>
+        <div class="batch-action-divider"></div>
+        <button id="batchClearSelectionBtn" class="batch-action-btn batch-action-btn--ghost" title="\uC120\uD0DD \uD574\uC81C (Esc)">
+            \u2715
+        </button>
+    `;
+    document.body.appendChild(toolbarEl);
+    toolbarEl.querySelector("#batchTagAddBtn").addEventListener("click", () => {
+      if (state.isEditLocked) {
+        alert("\u{1F512} \uD3B8\uC9D1\uD558\uB824\uBA74 \uC7A0\uAE08\uC744 \uD574\uC81C\uD558\uC138\uC694");
+        return;
+      }
+      openBatchTagPopover("add");
+    });
+    toolbarEl.querySelector("#batchTagRemoveBtn").addEventListener("click", () => {
+      if (state.isEditLocked) {
+        alert("\u{1F512} \uD3B8\uC9D1\uD558\uB824\uBA74 \uC7A0\uAE08\uC744 \uD574\uC81C\uD558\uC138\uC694");
+        return;
+      }
+      openBatchTagPopover("remove");
+    });
+    toolbarEl.querySelector("#batchColorBtn").addEventListener("click", () => {
+      if (state.isEditLocked) {
+        alert("\u{1F512} \uD3B8\uC9D1\uD558\uB824\uBA74 \uC7A0\uAE08\uC744 \uD574\uC81C\uD558\uC138\uC694");
+        return;
+      }
+      openBatchColorPopover();
+    });
+    toolbarEl.querySelector("#batchDeleteBtn").addEventListener("click", async () => {
+      if (state.isEditLocked) {
+        alert("\u{1F512} \uD3B8\uC9D1\uD558\uB824\uBA74 \uC7A0\uAE08\uC744 \uD574\uC81C\uD558\uC138\uC694");
+        return;
+      }
+      const count = getRealSelectedIds().length;
+      if (count === 0) return;
+      await deleteSelectedTasks();
+      if (isMobile()) exitMobileSelectMode();
+    });
+    toolbarEl.querySelector("#batchClearSelectionBtn").addEventListener("click", () => {
+      if (isMobile()) {
+        exitMobileSelectMode();
+      } else {
+        clearSelection();
+      }
+    });
+  }
+  function updateBatchToolbarVisibility() {
+    if (!toolbarEl) return;
+    const count = state.selectedTaskIds.size;
+    const countEl = toolbarEl.querySelector("#batchSelectedCount");
+    if (countEl) countEl.textContent = String(count);
+    const actionBtns = toolbarEl.querySelectorAll("#batchTagAddBtn, #batchTagRemoveBtn, #batchColorBtn, #batchDeleteBtn");
+    actionBtns.forEach((btn) => {
+      btn.disabled = state.isEditLocked;
+    });
+    if (count >= 2) {
+      toolbarEl.classList.add("visible");
+    } else {
+      toolbarEl.classList.remove("visible");
+      closeAllPopovers();
+    }
+  }
+  function openBatchTagPopover(mode) {
+    closeAllPopovers();
+    popoverMode = mode;
+    checkedTags.clear();
+    if (!popoverEl) {
+      popoverEl = document.createElement("div");
+      popoverEl.className = "batch-tag-popover";
+      document.body.appendChild(popoverEl);
+    }
+    const selectedIds = getRealSelectedIds();
+    const selectedCount = selectedIds.length;
+    const tagCounts = computeTagCounts(selectedIds);
+    const isAdd = mode === "add";
+    const title = isAdd ? `\u{1F3F7}\uFE0F \uD0DC\uADF8 \uCD94\uAC00 (${selectedCount}\uAC1C \uC791\uC5C5)` : `\u2715 \uD0DC\uADF8 \uC81C\uAC70 (${selectedCount}\uAC1C \uC791\uC5C5)`;
+    let displayTags;
+    if (isAdd) {
+      displayTags = getAllProjectTags();
+    } else {
+      displayTags = Array.from(tagCounts.keys()).sort();
+    }
+    popoverEl.innerHTML = `
+        <div class="batch-popover-header">
+            <span class="batch-popover-title">${title}</span>
+            <button class="batch-popover-close" title="\uB2EB\uAE30">\u2715</button>
+        </div>
+        <div class="batch-popover-search">
+            <input type="text" placeholder="\uD0DC\uADF8 \uAC80\uC0C9..." id="batchTagSearchInput" />
+        </div>
+        <div class="batch-tag-list" id="batchTagList"></div>
+        <div class="batch-popover-footer">
+            <button class="batch-popover-apply ${isAdd ? "" : "batch-popover-apply--danger"}" id="batchTagApplyBtn" disabled>
+                ${isAdd ? "\uC801\uC6A9" : "\uC81C\uAC70"}
+            </button>
+        </div>
+    `;
+    renderTagList(displayTags, tagCounts, selectedCount);
+    positionPopover(popoverEl, isAdd ? "#batchTagAddBtn" : "#batchTagRemoveBtn");
+    showBackdrop(() => closeAllPopovers());
+    popoverEl.classList.add("active");
+    isPopoverOpen = true;
+    const triggerBtn = toolbarEl?.querySelector(isAdd ? "#batchTagAddBtn" : "#batchTagRemoveBtn");
+    triggerBtn?.classList.add("active");
+    const searchInput = popoverEl.querySelector("#batchTagSearchInput");
+    const applyBtn = popoverEl.querySelector("#batchTagApplyBtn");
+    const closeBtn = popoverEl.querySelector(".batch-popover-close");
+    searchInput.focus();
+    searchInput.addEventListener("input", () => {
+      const filter = searchInput.value.trim().toLowerCase();
+      const filtered = filter ? displayTags.filter((tag) => tag.toLowerCase().includes(filter)) : displayTags;
+      renderTagList(filtered, tagCounts, selectedCount);
+      const listEl = popoverEl.querySelector("#batchTagList");
+      const existingCreate = listEl.querySelector(".batch-tag-create");
+      if (existingCreate) existingCreate.remove();
+      if (isAdd && filter && !displayTags.some((t) => t.toLowerCase() === filter)) {
+        const createEl = document.createElement("div");
+        createEl.className = "batch-tag-create";
+        createEl.innerHTML = `+ \uC0C8 \uD0DC\uADF8: "<strong>${escapeHtml(searchInput.value.trim())}</strong>" \uB9CC\uB4E4\uAE30`;
+        createEl.addEventListener("click", () => {
+          const newTag = searchInput.value.trim();
+          if (newTag) {
+            checkedTags.add(newTag);
+            searchInput.value = "";
+            if (!displayTags.includes(newTag)) {
+              displayTags.push(newTag);
+              displayTags.sort();
+            }
+            renderTagList(displayTags, tagCounts, selectedCount);
+            updateApplyButton();
+          }
+        });
+        listEl.appendChild(createEl);
+      }
+    });
+    applyBtn.addEventListener("click", () => {
+      if (isAdd) {
+        applyBatchTagAdd(selectedIds);
+      } else {
+        applyBatchTagRemove(selectedIds);
+      }
+    });
+    closeBtn.addEventListener("click", () => closeAllPopovers());
+  }
+  function renderTagList(tags, tagCounts, totalSelected) {
+    const listEl = popoverEl?.querySelector("#batchTagList");
+    if (!listEl) return;
+    if (tags.length === 0) {
+      listEl.innerHTML = `<div class="batch-tag-empty">
+            ${popoverMode === "add" ? "\uC544\uC9C1 \uD0DC\uADF8\uAC00 \uC5C6\uC2B5\uB2C8\uB2E4. \uC0C8 \uD0DC\uADF8\uB97C \uC785\uB825\uD558\uC138\uC694." : "\uC120\uD0DD\uB41C \uC791\uC5C5\uC5D0 \uD0DC\uADF8\uAC00 \uC5C6\uC2B5\uB2C8\uB2E4."}
+        </div>`;
+      return;
+    }
+    listEl.innerHTML = "";
+    tags.forEach((tag) => {
+      const count = tagCounts.get(tag) || 0;
+      const item = document.createElement("label");
+      item.className = "batch-tag-item";
+      item.dataset.tag = tag;
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = checkedTags.has(tag);
+      if (popoverMode === "add" && count > 0 && count < totalSelected) {
+        checkbox.indeterminate = true;
+      }
+      const labelSpan = document.createElement("span");
+      labelSpan.className = "batch-tag-item-label";
+      labelSpan.textContent = tag;
+      const countSpan = document.createElement("span");
+      countSpan.className = "batch-tag-item-count";
+      countSpan.textContent = `(${count}/${totalSelected})`;
+      checkbox.addEventListener("change", () => {
+        if (checkbox.checked) {
+          checkedTags.add(tag);
+        } else {
+          checkedTags.delete(tag);
+        }
+        checkbox.indeterminate = false;
+        updateApplyButton();
+      });
+      item.appendChild(checkbox);
+      item.appendChild(labelSpan);
+      item.appendChild(countSpan);
+      listEl.appendChild(item);
+    });
+  }
+  function updateApplyButton() {
+    const applyBtn = popoverEl?.querySelector("#batchTagApplyBtn");
+    if (!applyBtn) return;
+    const count = checkedTags.size;
+    applyBtn.disabled = count === 0;
+    if (popoverMode === "add") {
+      applyBtn.textContent = count > 0 ? `\uC801\uC6A9 (${count}\uAC1C \uD0DC\uADF8)` : "\uC801\uC6A9";
+    } else {
+      applyBtn.textContent = count > 0 ? `\uC81C\uAC70 (${count}\uAC1C \uD0DC\uADF8)` : "\uC81C\uAC70";
+    }
+  }
+  function applyBatchTagAdd(selectedIds) {
+    if (checkedTags.size === 0) return;
+    const tagsToAdd = Array.from(checkedTags);
+    let modifiedCount = 0;
+    for (const id of selectedIds) {
+      const task = state.tasks.find((t) => t.id === id);
+      if (!task) continue;
+      const existing = new Set(task.tags || []);
+      let changed = false;
+      for (const tag of tagsToAdd) {
+        if (!existing.has(tag)) {
+          existing.add(tag);
+          changed = true;
+        }
+      }
+      if (changed) {
+        task.tags = Array.from(existing);
+        modifiedCount++;
+      }
+    }
+    if (modifiedCount > 0) {
+      persistBatchChanges(selectedIds);
+      showBatchToast(`${modifiedCount}\uAC1C \uC791\uC5C5\uC5D0 \uD0DC\uADF8 ${tagsToAdd.length}\uAC1C \uCD94\uAC00\uB428`, "success");
+    }
+    closeAllPopovers();
+  }
+  function applyBatchTagRemove(selectedIds) {
+    if (checkedTags.size === 0) return;
+    const tagsToRemove = Array.from(checkedTags);
+    let modifiedCount = 0;
+    for (const id of selectedIds) {
+      const task = state.tasks.find((t) => t.id === id);
+      if (!task || !task.tags) continue;
+      const before = task.tags.length;
+      task.tags = task.tags.filter((t) => !tagsToRemove.includes(t));
+      if (task.tags.length !== before) {
+        modifiedCount++;
+      }
+    }
+    if (modifiedCount > 0) {
+      persistBatchChanges(selectedIds);
+      showBatchToast(`${modifiedCount}\uAC1C \uC791\uC5C5\uC5D0\uC11C \uD0DC\uADF8 ${tagsToRemove.length}\uAC1C \uC81C\uAC70\uB428`, "success");
+    }
+    closeAllPopovers();
+  }
+  function openBatchColorPopover() {
+    closeAllPopovers();
+    if (!colorPopoverEl) {
+      colorPopoverEl = document.createElement("div");
+      colorPopoverEl.className = "batch-color-popover";
+      document.body.appendChild(colorPopoverEl);
+    }
+    const recentColors = colorManager.getRecentColors();
+    let recentHtml = "";
+    if (recentColors.length > 0) {
+      recentHtml = `
+            <div class="batch-popover-header">
+                <span class="batch-popover-title">\uCD5C\uADFC \uC0AC\uC6A9</span>
+            </div>
+            <div class="batch-color-grid">
+                ${recentColors.slice(0, 12).map(
+        (c) => `<button class="batch-color-swatch" data-color="${c}" style="background-color: ${c}" title="${c}"></button>`
+      ).join("")}
+            </div>
+        `;
+    }
+    colorPopoverEl.innerHTML = `
+        <div class="batch-popover-header">
+            <span class="batch-popover-title">\u{1F3A8} \uC0C9\uC0C1 \uBCC0\uACBD</span>
+            <button class="batch-popover-close" title="\uB2EB\uAE30">\u2715</button>
+        </div>
+        <div class="batch-color-grid">
+            ${PRESET_COLORS.map(
+      (c) => `<button class="batch-color-swatch" data-color="${c}" style="background-color: ${c}" title="${c}"></button>`
+    ).join("")}
+        </div>
+        ${recentHtml}
+        <div class="batch-color-custom">
+            <label>\uCEE4\uC2A4\uD140:</label>
+            <input type="color" id="batchCustomColor" value="#5cb85c" />
+        </div>
+    `;
+    positionPopover(colorPopoverEl, "#batchColorBtn");
+    showBackdrop(() => closeAllPopovers());
+    colorPopoverEl.classList.add("active");
+    isColorPopoverOpen = true;
+    toolbarEl?.querySelector("#batchColorBtn")?.classList.add("active");
+    colorPopoverEl.querySelectorAll(".batch-color-swatch").forEach((swatch) => {
+      swatch.addEventListener("click", () => {
+        const color = swatch.dataset.color;
+        applyBatchColorChange(color);
+      });
+    });
+    const customInput = colorPopoverEl.querySelector("#batchCustomColor");
+    customInput.addEventListener("change", () => {
+      applyBatchColorChange(customInput.value);
+    });
+    colorPopoverEl.querySelector(".batch-popover-close").addEventListener("click", () => closeAllPopovers());
+  }
+  function applyBatchColorChange(color) {
+    const selectedIds = getRealSelectedIds();
+    let modifiedCount = 0;
+    for (const id of selectedIds) {
+      const task = state.tasks.find((t) => t.id === id);
+      if (!task) continue;
+      if (task.color !== color) {
+        task.color = color;
+        modifiedCount++;
+      }
+    }
+    if (modifiedCount > 0) {
+      colorManager.addColor(color);
+      persistBatchChanges(selectedIds);
+      showBatchToast(`${modifiedCount}\uAC1C \uC791\uC5C5 \uC0C9\uC0C1 \uBCC0\uACBD\uB428`, "success");
+    }
+    closeAllPopovers();
+  }
+  function getRealSelectedIds() {
+    return getSelectedTaskIds().filter((id) => !isVirtualTagGroup(id));
+  }
+  function computeTagCounts(selectedIds) {
+    const counts = /* @__PURE__ */ new Map();
+    for (const id of selectedIds) {
+      const task = state.tasks.find((t) => t.id === id);
+      if (!task?.tags) continue;
+      for (const tag of task.tags) {
+        counts.set(tag, (counts.get(tag) || 0) + 1);
+      }
+    }
+    return counts;
+  }
+  function persistBatchChanges(taskIds) {
+    if (taskIds.length <= 10) {
+      taskIds.forEach((id) => markDirtyTask(id));
+    } else {
+      saveBulk();
+    }
+    renderGantt();
+    broadcastTaskChange("updated");
+    if (isMobile()) {
+      exitMobileSelectMode();
+      renderSidebarList();
+    }
+  }
+  function positionPopover(el, triggerSelector) {
+    const trigger = toolbarEl?.querySelector(triggerSelector);
+    if (!trigger) return;
+    const triggerRect = trigger.getBoundingClientRect();
+    const isMobile2 = window.innerWidth <= 768;
+    if (isMobile2) {
+      el.style.removeProperty("left");
+      el.style.removeProperty("bottom");
+    } else {
+      const elWidth = el === colorPopoverEl ? 280 : 320;
+      let left = triggerRect.left + triggerRect.width / 2 - elWidth / 2;
+      if (left < 8) left = 8;
+      if (left + elWidth > window.innerWidth - 8) left = window.innerWidth - elWidth - 8;
+      const bottom = window.innerHeight - triggerRect.top + 8;
+      el.style.left = `${left}px`;
+      el.style.bottom = `${bottom}px`;
+    }
+  }
+  function showBackdrop(onClose) {
+    if (backdropEl) backdropEl.remove();
+    backdropEl = document.createElement("div");
+    backdropEl.className = "batch-popover-backdrop";
+    backdropEl.addEventListener("click", onClose);
+    document.body.appendChild(backdropEl);
+  }
+  function closeAllPopovers() {
+    if (popoverEl) {
+      popoverEl.classList.remove("active");
+      isPopoverOpen = false;
+    }
+    if (colorPopoverEl) {
+      colorPopoverEl.classList.remove("active");
+      isColorPopoverOpen = false;
+    }
+    if (backdropEl) {
+      backdropEl.remove();
+      backdropEl = null;
+    }
+    checkedTags.clear();
+    toolbarEl?.querySelectorAll(".batch-action-btn.active").forEach((btn) => {
+      btn.classList.remove("active");
+    });
+  }
+  function isBatchPopoverOpen() {
+    return isPopoverOpen || isColorPopoverOpen;
+  }
+  function showBatchToast(message, type) {
+    const existing = document.querySelector(".batch-toast");
+    if (existing) existing.remove();
+    if (toastTimer) clearTimeout(toastTimer);
+    const toast = document.createElement("div");
+    toast.className = `batch-toast batch-toast--${type}`;
+    toast.textContent = message;
+    toast.setAttribute("role", "alert");
+    document.body.appendChild(toast);
+    requestAnimationFrame(() => {
+      toast.classList.add("visible");
+    });
+    toastTimer = setTimeout(() => {
+      toast.classList.remove("visible");
+      setTimeout(() => toast.remove(), 300);
+    }, 3e3);
+  }
+  function escapeHtml(str) {
+    const div = document.createElement("div");
+    div.textContent = str;
+    return div.innerHTML;
+  }
+  var toolbarEl, popoverEl, colorPopoverEl, backdropEl, popoverMode, isPopoverOpen, isColorPopoverOpen, checkedTags, toastTimer, PRESET_COLORS;
+  var init_batchActions = __esm({
+    "ts/batchActions.ts"() {
+      init_config();
+      init_data();
+      init_render();
+      init_tasks();
+      init_tagInput();
+      init_tagSidebar();
+      init_syncManager();
+      init_colorManager();
+      init_mobileEditor();
+      toolbarEl = null;
+      popoverEl = null;
+      colorPopoverEl = null;
+      backdropEl = null;
+      popoverMode = "add";
+      isPopoverOpen = false;
+      isColorPopoverOpen = false;
+      checkedTags = /* @__PURE__ */ new Set();
+      toastTimer = null;
+      PRESET_COLORS = [
+        "#5cb85c",
+        "#4a90d9",
+        "#f0ad4e",
+        "#d9534f",
+        "#5bc0de",
+        "#9b59b6",
+        "#e74c3c",
+        "#3498db",
+        "#2ecc71",
+        "#f39c12",
+        "#1abc9c",
+        "#e67e22",
+        "#8e44ad",
+        "#2c3e50",
+        "#16a085",
+        "#c0392b",
+        "#7f8c8d",
+        "#34495e"
+      ];
+    }
+  });
+
   // ts/mobileEditor.ts
   function isMobile() {
     return window.innerWidth <= MOBILE_BREAKPOINT;
@@ -1287,6 +2107,7 @@
     const listContainer = document.getElementById("mobileSidebarList");
     if (!listContainer) return;
     listContainer.innerHTML = "";
+    updateMobileSelectHeader();
     const orderedTasks = reorderTasksForHierarchy(state.tasks);
     const tasksMap = new Map(state.tasks.map((t) => [t.id, t]));
     orderedTasks.forEach((task) => {
@@ -1306,10 +2127,19 @@
         }
       }
       const depth = getTaskDepth(task.id, tasksMap);
+      const isSelected = isMobileSelectMode ? state.selectedTaskIds.has(task.id) : task.id === currentEditingTaskId;
       const item = document.createElement("div");
-      item.className = `mobile-sidebar-item${task.isGroup ? " is-group" : ""}${task.id === currentEditingTaskId ? " selected" : ""}`;
+      item.className = `mobile-sidebar-item${task.isGroup ? " is-group" : ""}${isSelected ? " selected" : ""}`;
       item.dataset.taskId = task.id;
       item.style.paddingLeft = 12 + depth * 16 + "px";
+      if (isMobileSelectMode) {
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.className = "mobile-select-checkbox";
+        checkbox.checked = state.selectedTaskIds.has(task.id);
+        checkbox.addEventListener("click", (e) => e.stopPropagation());
+        item.appendChild(checkbox);
+      }
       if (task.isGroup) {
         const toggle = document.createElement("span");
         toggle.className = "group-toggle";
@@ -1341,10 +2171,40 @@
           chip2.className = "mobile-sidebar-tag-chip";
           chip2.textContent = getTagLeafName(tag);
           chip2.title = tag;
-          chip2.addEventListener("click", (e) => {
-            e.stopPropagation();
-            setMobileTagFilter(tag);
-          });
+          if (!isMobileSelectMode) {
+            let chipLPFired = false;
+            let chipLPTimer = null;
+            chip2.addEventListener("click", (e) => {
+              e.stopPropagation();
+              if (chipLPFired) {
+                chipLPFired = false;
+                return;
+              }
+              setMobileTagFilter(tag);
+            });
+            chip2.addEventListener("touchstart", (e) => {
+              e.stopPropagation();
+              chipLPFired = false;
+              chipLPTimer = setTimeout(() => {
+                chipLPTimer = null;
+                chipLPFired = true;
+                selectTasksByTagMobile(tag);
+              }, 500);
+            }, { passive: true });
+            chip2.addEventListener("touchend", (e) => {
+              e.stopPropagation();
+              if (chipLPTimer) {
+                clearTimeout(chipLPTimer);
+                chipLPTimer = null;
+              }
+            });
+            chip2.addEventListener("touchmove", () => {
+              if (chipLPTimer) {
+                clearTimeout(chipLPTimer);
+                chipLPTimer = null;
+              }
+            });
+          }
           tagsRow.appendChild(chip2);
         });
         if (task.tags.length > maxShow) {
@@ -1356,9 +2216,39 @@
         content.appendChild(tagsRow);
       }
       item.appendChild(content);
-      item.addEventListener("click", () => {
-        handleSidebarItemClick(task.id);
-      });
+      if (isMobileSelectMode) {
+        item.addEventListener("click", () => {
+          toggleMobileSelection(task.id);
+        });
+      } else {
+        item.addEventListener("click", () => {
+          if (longPressFired) {
+            longPressFired = false;
+            return;
+          }
+          handleSidebarItemClick(task.id);
+        });
+        item.addEventListener("touchstart", () => {
+          longPressFired = false;
+          longPressTimer = setTimeout(() => {
+            longPressTimer = null;
+            longPressFired = true;
+            enterMobileSelectMode(task.id);
+          }, 500);
+        }, { passive: true });
+        item.addEventListener("touchend", () => {
+          if (longPressTimer) {
+            clearTimeout(longPressTimer);
+            longPressTimer = null;
+          }
+        });
+        item.addEventListener("touchmove", () => {
+          if (longPressTimer) {
+            clearTimeout(longPressTimer);
+            longPressTimer = null;
+          }
+        });
+      }
       listContainer.appendChild(item);
     });
   }
@@ -1366,6 +2256,96 @@
     autoSaveCurrentTask();
     loadTaskInEditor(taskId);
     closeSidebar();
+  }
+  function enterMobileSelectMode(firstTaskId) {
+    if (isMobileSelectMode) return;
+    isMobileSelectMode = true;
+    state.selectedTaskIds.clear();
+    state.selectedTaskIds.add(firstTaskId);
+    if (navigator.vibrate) {
+      navigator.vibrate(50);
+    }
+    renderSidebarList();
+    updateBatchToolbarVisibility();
+  }
+  function exitMobileSelectMode() {
+    if (!isMobileSelectMode) return;
+    isMobileSelectMode = false;
+    closeAllPopovers();
+    state.selectedTaskIds.clear();
+    state.lastSelectedTaskId = null;
+    updateBatchToolbarVisibility();
+    renderSidebarList();
+  }
+  function selectTasksByTagMobile(tag) {
+    const tagTaskIds = getTaskIdsByTag(tag);
+    if (tagTaskIds.length === 0) return;
+    if (!isMobileSelectMode) {
+      isMobileSelectMode = true;
+      state.selectedTaskIds.clear();
+    }
+    tagTaskIds.forEach((id) => state.selectedTaskIds.add(id));
+    if (navigator.vibrate) navigator.vibrate(50);
+    updateBatchToolbarVisibility();
+    renderSidebarList();
+  }
+  function toggleMobileSelection(taskId) {
+    if (state.selectedTaskIds.has(taskId)) {
+      state.selectedTaskIds.delete(taskId);
+    } else {
+      state.selectedTaskIds.add(taskId);
+    }
+    if (state.selectedTaskIds.size === 0) {
+      exitMobileSelectMode();
+      return;
+    }
+    updateBatchToolbarVisibility();
+    document.querySelectorAll(".mobile-sidebar-item").forEach((el) => {
+      const itemId = el.dataset.taskId;
+      if (!itemId) return;
+      const isSelected = state.selectedTaskIds.has(itemId);
+      el.classList.toggle("selected", isSelected);
+      const checkbox = el.querySelector(".mobile-select-checkbox");
+      if (checkbox) checkbox.checked = isSelected;
+    });
+    updateMobileSelectHeader();
+  }
+  function updateMobileSelectHeader() {
+    const header = document.querySelector(".mobile-sidebar-header");
+    if (!header) return;
+    if (isMobileSelectMode) {
+      header.classList.add("select-mode");
+      let selectInfo = header.querySelector(".mobile-select-header-info");
+      if (!selectInfo) {
+        const projectName = header.querySelector("#mobileSidebarProjectName");
+        const switchBtn = header.querySelector("#mobileSidebarProjectSwitchBtn");
+        if (projectName) projectName.style.display = "none";
+        if (switchBtn) switchBtn.style.display = "none";
+        selectInfo = document.createElement("div");
+        selectInfo.className = "mobile-select-header-info";
+        const countSpan = document.createElement("span");
+        countSpan.className = "mobile-select-count";
+        selectInfo.appendChild(countSpan);
+        const cancelBtn = document.createElement("button");
+        cancelBtn.className = "btn btn-secondary btn-sm mobile-select-cancel-btn";
+        cancelBtn.textContent = "\uCDE8\uC18C";
+        cancelBtn.addEventListener("click", () => exitMobileSelectMode());
+        selectInfo.appendChild(cancelBtn);
+        header.appendChild(selectInfo);
+      }
+      const countEl = selectInfo.querySelector(".mobile-select-count");
+      if (countEl) {
+        countEl.textContent = `${state.selectedTaskIds.size}\uAC1C \uC120\uD0DD\uB428`;
+      }
+    } else {
+      header.classList.remove("select-mode");
+      const selectInfo = header.querySelector(".mobile-select-header-info");
+      if (selectInfo) selectInfo.remove();
+      const projectName = header.querySelector("#mobileSidebarProjectName");
+      const switchBtn = header.querySelector("#mobileSidebarProjectSwitchBtn");
+      if (projectName) projectName.style.display = "";
+      if (switchBtn) switchBtn.style.display = "";
+    }
   }
   function mobileDateISO(date) {
     const y = date.getFullYear();
@@ -2103,9 +3083,36 @@
       countEl.className = "mobile-tag-tree-count";
       countEl.textContent = String(node.taskCount);
       contentEl.appendChild(countEl);
+      let treeLPFired = false;
+      let treeLPTimer = null;
       contentEl.addEventListener("click", () => {
+        if (treeLPFired) {
+          treeLPFired = false;
+          return;
+        }
         setMobileTagFilter(node.fullPath);
         closeMobileTagSheet();
+      });
+      contentEl.addEventListener("touchstart", () => {
+        treeLPFired = false;
+        treeLPTimer = setTimeout(() => {
+          treeLPTimer = null;
+          treeLPFired = true;
+          closeMobileTagSheet();
+          selectTasksByTagMobile(node.fullPath);
+        }, 500);
+      }, { passive: true });
+      contentEl.addEventListener("touchend", () => {
+        if (treeLPTimer) {
+          clearTimeout(treeLPTimer);
+          treeLPTimer = null;
+        }
+      });
+      contentEl.addEventListener("touchmove", () => {
+        if (treeLPTimer) {
+          clearTimeout(treeLPTimer);
+          treeLPTimer = null;
+        }
       });
       nodeEl.appendChild(contentEl);
       if (node.children.length > 0 && !isCollapsed) {
@@ -2149,7 +3156,7 @@
       }
     }
   }
-  var currentEditingTaskId, isSidebarOpen, isMobileMode, autoSaveTimer, isImageUploadInit, isMarkdownPreviewActive, mobileCurrentTags, mobileTagFilter, mobileTagTreeCollapsed, mobileCurrentColor, mobileCurrentStart, mobileCurrentEnd, mobileCurrentPinToday, mobileCurrentPinTop, mobileDateMode;
+  var currentEditingTaskId, isSidebarOpen, isMobileMode, autoSaveTimer, isImageUploadInit, isMarkdownPreviewActive, mobileCurrentTags, mobileTagFilter, mobileTagTreeCollapsed, mobileCurrentColor, mobileCurrentStart, mobileCurrentEnd, mobileCurrentPinToday, mobileCurrentPinTop, mobileDateMode, isMobileSelectMode, longPressTimer, longPressFired;
   var init_mobileEditor = __esm({
     "ts/mobileEditor.ts"() {
       init_config();
@@ -2163,6 +3170,7 @@
       init_tagSidebar();
       init_inlineTagSyntax();
       init_colorMarkdown();
+      init_batchActions();
       currentEditingTaskId = null;
       isSidebarOpen = false;
       isMobileMode = false;
@@ -2178,6 +3186,9 @@
       mobileCurrentPinToday = false;
       mobileCurrentPinTop = false;
       mobileDateMode = "single";
+      isMobileSelectMode = false;
+      longPressTimer = null;
+      longPressFired = false;
     }
   });
 
@@ -3382,338 +4393,6 @@
     }
   });
 
-  // ts/phoenix_socket.ts
-  var createPhoenixSocketManager, phoenixSocketInstance, phoenixSocket;
-  var init_phoenix_socket = __esm({
-    "ts/phoenix_socket.ts"() {
-      createPhoenixSocketManager = () => {
-        let socket = null;
-        let channel = null;
-        let projectId = null;
-        let callbacks = {};
-        let isConnecting = false;
-        const setupChannelListeners = () => {
-          if (!channel) return;
-          channel.on("task:created", (payload) => {
-            console.log("[PhoenixSocket] Received task:created", payload);
-            if (callbacks.onTaskCreated) {
-              callbacks.onTaskCreated(payload);
-            }
-          });
-          channel.on("task:updated", (payload) => {
-            console.log("[PhoenixSocket] Received task:updated", payload);
-            if (callbacks.onTaskUpdated) {
-              callbacks.onTaskUpdated(payload);
-            }
-          });
-          channel.on("task:deleted", (payload) => {
-            console.log("[PhoenixSocket] Received task:deleted", payload);
-            if (callbacks.onTaskDeleted) {
-              callbacks.onTaskDeleted(payload);
-            }
-          });
-          channel.on("tasks:reordered", (payload) => {
-            console.log("[PhoenixSocket] Received tasks:reordered", payload);
-            if (callbacks.onTasksReordered) {
-              callbacks.onTasksReordered(payload);
-            }
-          });
-        };
-        console.log("[PhoenixSocket] Manager initialized");
-        return {
-          /**
-           * Initialize socket connection
-           */
-          connect: () => {
-            if (socket && socket.isConnected()) {
-              console.log("[PhoenixSocket] Already connected");
-              return;
-            }
-            if (isConnecting) {
-              console.log("[PhoenixSocket] Connection already in progress");
-              return;
-            }
-            isConnecting = true;
-            const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-            const host = window.location.host || "localhost:4000";
-            const socketUrl = `${protocol}//${host}/socket`;
-            console.log("[PhoenixSocket] Connecting to:", socketUrl);
-            socket = new window.Phoenix.Socket(socketUrl, {
-              params: {
-                token: window.localStorage.getItem("userToken") || null
-              },
-              reconnectAfterMs: (tries) => {
-                return Math.min(1e3 * Math.pow(2, tries - 1), 1e4);
-              },
-              heartbeatIntervalMs: 3e4,
-              logger: (kind, msg, data) => {
-                console.log(`[Phoenix ${kind}]`, msg, data);
-              }
-            });
-            socket.connect();
-            socket.onOpen(() => {
-              console.log("[PhoenixSocket] Connection established");
-              isConnecting = false;
-            });
-            socket.onClose(() => {
-              console.log("[PhoenixSocket] Connection closed");
-              isConnecting = false;
-            });
-            socket.onError((error) => {
-              console.error("[PhoenixSocket] Connection error:", error);
-              isConnecting = false;
-            });
-          },
-          /**
-           * Join a project channel
-           */
-          joinProject: (pId, cb, password) => {
-            return new Promise((resolve, reject) => {
-              if (!socket) {
-                reject(new Error("Socket not connected"));
-                return;
-              }
-              if (channel) {
-                phoenixSocketInstance.leaveChannel();
-              }
-              projectId = pId;
-              callbacks = cb || {};
-              console.log(`[PhoenixSocket] Joining project channel: project:${pId}`);
-              console.log(`[PhoenixSocket] Password for join:`, password ? "***" : "(empty)");
-              const payload = password ? { password } : {};
-              console.log(`[PhoenixSocket] Join payload:`, payload);
-              channel = socket.channel(`project:${pId}`, payload);
-              setupChannelListeners();
-              channel.join().receive("ok", (resp) => {
-                console.log("[PhoenixSocket] Joined project channel successfully", resp);
-                resolve();
-              }).receive("error", (resp) => {
-                console.log("Unable to join", resp);
-                if (resp && (resp.reason === "unauthorized" || resp.reason === "not_found")) {
-                  console.log("[PhoenixSocket] Unauthorized or Not Found. Leaving channel to stop retries.");
-                  channel.leave();
-                  channel = null;
-                }
-                reject(new Error(resp.reason || "Join failed"));
-              }).receive("timeout", () => {
-                console.error("[PhoenixSocket] Timeout joining project channel");
-                reject(new Error("Timeout joining channel"));
-              });
-            });
-          },
-          /**
-           * Send an event to the channel
-           */
-          push: (event, payload) => {
-            return new Promise((resolve, reject) => {
-              if (!channel) {
-                reject(new Error("Not connected to any channel"));
-                return;
-              }
-              console.log(`[PhoenixSocket] Pushing event: ${event}`, payload);
-              channel.push(event, payload).receive("ok", (resp) => {
-                console.log(`[PhoenixSocket] Event ${event} acknowledged`, resp);
-                resolve(resp);
-              }).receive("error", (resp) => {
-                console.error(`[PhoenixSocket] Event ${event} failed`, resp);
-                reject(new Error(resp.reason || "Failed to send event"));
-              }).receive("timeout", () => {
-                console.error(`[PhoenixSocket] Event ${event} timeout`);
-                reject(new Error("Event timeout"));
-              });
-            });
-          },
-          /**
-           * Broadcast task created event
-           */
-          broadcastTaskCreated: (task) => {
-            return phoenixSocketInstance.push("task:create", { task });
-          },
-          /**
-           * Broadcast task updated event
-           */
-          broadcastTaskUpdated: (task) => {
-            return phoenixSocketInstance.push("task:update", { task });
-          },
-          /**
-           * Broadcast task deleted event
-           */
-          broadcastTaskDeleted: (taskId) => {
-            return phoenixSocketInstance.push("task:delete", { taskId });
-          },
-          /**
-           * Broadcast tasks reordered event
-           */
-          broadcastTasksReordered: (tasks) => {
-            return phoenixSocketInstance.push("tasks:reorder", { tasks });
-          },
-          /**
-           * Leave the current channel
-           */
-          leaveChannel: () => {
-            if (channel) {
-              console.log("[PhoenixSocket] Leaving channel");
-              channel.leave();
-              channel = null;
-              projectId = null;
-            }
-          },
-          /**
-           * Disconnect the socket
-           */
-          disconnect: () => {
-            phoenixSocketInstance.leaveChannel();
-            if (socket) {
-              console.log("[PhoenixSocket] Disconnecting socket");
-              socket.disconnect();
-              socket = null;
-            }
-            isConnecting = false;
-          },
-          /**
-           * Check if connected to socket
-           */
-          isConnected: () => {
-            return socket !== null && socket.isConnected();
-          },
-          /**
-           * Check if joined to a project channel
-           */
-          isInChannel: () => {
-            return channel !== null && channel.state === "joined";
-          },
-          /**
-           * Get current project ID
-           */
-          getCurrentProjectId: () => {
-            return projectId;
-          },
-          /**
-           * Update callbacks
-           */
-          updateCallbacks: (cb) => {
-            callbacks = { ...callbacks, ...cb };
-          }
-        };
-      };
-      phoenixSocketInstance = createPhoenixSocketManager();
-      phoenixSocket = phoenixSocketInstance;
-    }
-  });
-
-  // ts/syncManager.ts
-  async function initRealtimeSync(projectId, password) {
-    try {
-      console.log("[SyncManager] \uC2E4\uC2DC\uAC04 \uB3D9\uAE30\uD654 \uCD08\uAE30\uD654 \uC911...", projectId);
-      console.log("[SyncManager] Password provided:", password ? "***" : "(empty)");
-      if (!phoenixSocket) {
-        throw new Error("PhoenixSocket not initialized");
-      }
-      phoenixSocket.connect();
-      await phoenixSocket.joinProject(projectId, {
-        // 작업 생성 이벤트 수신
-        onTaskCreated: async (payload) => {
-          console.log("[SyncManager] \uC791\uC5C5 \uC0DD\uC131 \uC774\uBCA4\uD2B8 \uC218\uC2E0:", payload);
-          await reloadTasksFromServer();
-        },
-        // 작업 수정 이벤트 수신
-        onTaskUpdated: async (payload) => {
-          console.log("[SyncManager] \uC791\uC5C5 \uC218\uC815 \uC774\uBCA4\uD2B8 \uC218\uC2E0:", payload);
-          await reloadTasksFromServer();
-        },
-        // 작업 삭제 이벤트 수신
-        onTaskDeleted: async (payload) => {
-          console.log("[SyncManager] \uC791\uC5C5 \uC0AD\uC81C \uC774\uBCA4\uD2B8 \uC218\uC2E0:", payload);
-          await reloadTasksFromServer();
-        },
-        // 작업 순서 변경 이벤트 수신
-        onTasksReordered: async (payload) => {
-          console.log("[SyncManager] \uC791\uC5C5 \uC21C\uC11C \uBCC0\uACBD \uC774\uBCA4\uD2B8 \uC218\uC2E0:", payload);
-          await reloadTasksFromServer();
-        }
-      }, password);
-      realtimeSyncEnabled = true;
-      console.log("[SyncManager] \uC2E4\uC2DC\uAC04 \uB3D9\uAE30\uD654 \uD65C\uC131\uD654\uB428");
-    } catch (error) {
-      if (error.message.includes("unauthorized")) {
-        console.warn("[SyncManager] \uC2E4\uC2DC\uAC04 \uB3D9\uAE30\uD654 \uC778\uC99D \uD544\uC694 (\uBE44\uBC00\uBC88\uD638 \uC785\uB825 \uB300\uAE30 \uC911)");
-      } else {
-        console.error("[SyncManager] \uC2E4\uC2DC\uAC04 \uB3D9\uAE30\uD654 \uCD08\uAE30\uD654 \uC2E4\uD328:", error);
-      }
-      realtimeSyncEnabled = false;
-      throw error;
-    }
-  }
-  async function reloadTasksFromServer() {
-    try {
-      console.log("[SyncManager] \uC11C\uBC84\uC5D0\uC11C \uCD5C\uC2E0 \uB370\uC774\uD130 \uB85C\uB4DC \uC911...");
-      await loadTasksOrder();
-      console.log("[SyncManager] \uB370\uC774\uD130 \uB85C\uB4DC \uC644\uB8CC, tasks \uAC1C\uC218:", state.tasks?.length);
-      renderGantt();
-    } catch (error) {
-      console.error("[SyncManager] \uC11C\uBC84 \uB370\uC774\uD130 \uB85C\uB4DC \uC2E4\uD328:", error);
-    }
-  }
-  function broadcastTaskChange(eventType, data) {
-    if (!realtimeSyncEnabled || !phoenixSocket || !phoenixSocket.isInChannel()) {
-      console.log("[SyncManager] \uC2E4\uC2DC\uAC04 \uB3D9\uAE30\uD654 \uBE44\uD65C\uC131\uD654 \uB610\uB294 \uCC44\uB110 \uBBF8\uC5F0\uACB0 \uC0C1\uD0DC");
-      return;
-    }
-    try {
-      switch (eventType) {
-        case "created":
-          phoenixSocket.broadcastTaskCreated(data);
-          break;
-        case "updated":
-          phoenixSocket.broadcastTaskUpdated(data);
-          break;
-        case "deleted":
-          phoenixSocket.broadcastTaskDeleted(data);
-          break;
-        case "reordered":
-          phoenixSocket.broadcastTasksReordered(data);
-          break;
-      }
-    } catch (error) {
-      console.error(`[SyncManager] ${eventType} \uC774\uBCA4\uD2B8 \uBE0C\uB85C\uB4DC\uCE90\uC2A4\uD2B8 \uC2E4\uD328:`, error);
-    }
-  }
-  function initCrossTabSync() {
-    window.addEventListener("storage", (e) => {
-      if (e.key === "ganttTasks" && e.newValue) {
-        console.log("[SyncManager] \uB2E4\uB978 \uD0ED\uC5D0\uC11C Gantt \uB370\uC774\uD130 \uBCC0\uACBD \uAC10\uC9C0");
-        try {
-          const savedData = localStorage.getItem("ganttTasks");
-          if (savedData) {
-            const tasksArray = state.tasks;
-            if (tasksArray) {
-              tasksArray.length = 0;
-              tasksArray.push(...JSON.parse(savedData));
-            }
-          }
-        } catch (error) {
-          console.error("[SyncManager] \uC791\uC5C5 \uB370\uC774\uD130 \uB85C\uB4DC \uC2E4\uD328:", error);
-        }
-        renderGantt();
-      }
-    });
-  }
-  var realtimeSyncEnabled;
-  var init_syncManager = __esm({
-    "ts/syncManager.ts"() {
-      init_phoenix_socket();
-      init_data();
-      init_render();
-      init_config();
-      realtimeSyncEnabled = false;
-      if (typeof document !== "undefined") {
-        document.addEventListener("DOMContentLoaded", () => {
-          initCrossTabSync();
-        });
-      }
-    }
-  });
-
   // ts/tasks.ts
   function selectTask(taskId, event) {
     if (!taskId) {
@@ -3769,6 +4448,7 @@
     return visible;
   }
   function clearSelection() {
+    closeAllPopovers();
     state.selectedTaskIds.clear();
     state.lastSelectedTaskId = null;
     updateSelectionUI();
@@ -3778,6 +4458,23 @@
   }
   function getSelectedTaskIds() {
     return Array.from(state.selectedTaskIds);
+  }
+  function getTaskIdsByTag(tag) {
+    return state.tasks.filter((t) => !t.id.startsWith("__tag_group_") && t.tags?.some((tt) => tt === tag || tt.startsWith(tag + "/"))).map((t) => t.id);
+  }
+  function selectTasksByTag(tag) {
+    const tagTaskIds = getTaskIdsByTag(tag);
+    if (tagTaskIds.length === 0) return;
+    tagTaskIds.forEach((id) => state.selectedTaskIds.add(id));
+    state.lastSelectedTaskId = tagTaskIds[tagTaskIds.length - 1];
+    updateSelectionUI();
+    tagTaskIds.forEach((id) => {
+      const el = document.querySelector(`.task-item[data-task-id="${id}"]`);
+      if (el) {
+        el.classList.add("batch-flash");
+        el.addEventListener("animationend", () => el.classList.remove("batch-flash"), { once: true });
+      }
+    });
   }
   function updateSelectionUI() {
     document.querySelectorAll(".task-item.selected, .task-bar.selected").forEach((el) => {
@@ -3789,6 +4486,7 @@
       if (taskItem) taskItem.classList.add("selected");
       if (taskBar) taskBar.classList.add("selected");
     });
+    updateBatchToolbarVisibility();
   }
   function setAllGroupsCollapsed(collapsed) {
     const hasChanges = state.tasks.some((task) => task.isGroup && task.isCollapsed !== collapsed);
@@ -3912,6 +4610,15 @@
     taskListPanel.addEventListener("click", (e) => {
       const target = e.target;
       if (isActionButton(target)) return;
+      const tagChip = target.closest(".task-item-tag-mini");
+      if (tagChip && (e.ctrlKey || e.metaKey)) {
+        const tag = tagChip.title;
+        if (tag) {
+          e.stopPropagation();
+          selectTasksByTag(tag);
+          return;
+        }
+      }
       const taskItem = target.closest(".task-item");
       if (!taskItem) return;
       const taskId = taskItem.dataset.taskId || "";
@@ -4228,6 +4935,7 @@
       init_modal();
       init_syncManager();
       init_constants();
+      init_batchActions();
       collapseAllGroups = () => setAllGroupsCollapsed(true);
       expandAllGroups = () => setAllGroupsCollapsed(false);
       lastTapTime = 0;
@@ -14711,6 +15419,7 @@
   init_modal();
   init_postgresApi();
   init_tagSidebar();
+  init_batchActions();
   document.addEventListener("DOMContentLoaded", function() {
     setupHorizontalScrollSync();
     initButtonBindings(buttonBindings);
@@ -14771,6 +15480,24 @@
       handler: (e) => {
         e.preventDefault();
         toggleGroupColorMode();
+      }
+    },
+    {
+      key: "t",
+      description: "\uC120\uD0DD\uB41C \uC791\uC5C5\uC5D0 \uD0DC\uADF8 \uC77C\uAD04 \uCD94\uAC00",
+      when: () => state.selectedTaskIds.size >= 1 && !state.isEditLocked,
+      handler: (e) => {
+        e.preventDefault();
+        openBatchTagPopover("add");
+      }
+    },
+    {
+      key: "Escape",
+      description: "Popover \uB2EB\uAE30 / \uC120\uD0DD \uD574\uC81C",
+      when: () => isBatchPopoverOpen(),
+      handler: (e) => {
+        e.preventDefault();
+        closeAllPopovers();
       }
     }
   ];
@@ -15135,6 +15862,9 @@
     const d = String(date.getDate()).padStart(2, "0");
     return `${y}-${m}-${d}`;
   }
+
+  // ts/main.ts
+  init_batchActions();
 
   // ts/registry.ts
   init_config();
@@ -16561,6 +17291,7 @@ URL\uC744 \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBCF5\uC0AC\uD558\uC2DC\uACA0\uC2B5\uB
     renderGantt();
     loadTagSidebarState();
     initTagSidebar();
+    initBatchActionToolbar();
     if (isMobile()) {
       initMobileEditor();
     }

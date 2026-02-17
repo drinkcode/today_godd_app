@@ -10,6 +10,7 @@ import { state } from './config';
 import { ROW_HEIGHT } from './config';
 import { getAllProjectTags } from './tagInput';
 import { renderGantt } from './render';
+import { selectTasksByTag } from './tasks';
 import {
     LS_KEY_TAG_SIDEBAR_OPEN,
     LS_KEY_TAG_GROUPING_ACTIVE,
@@ -367,8 +368,13 @@ function renderTreeNodes(container: HTMLElement, nodes: TagTreeNode[], depth: nu
         countEl.textContent = String(node.taskCount);
         contentEl.appendChild(countEl);
 
-        // 노드 클릭 → 태그 선택
-        contentEl.addEventListener('click', () => {
+        // 노드 클릭 → Ctrl+Click이면 해당 태그 작업 일괄 선택, 일반 클릭이면 태그 그룹핑
+        contentEl.addEventListener('click', (e: MouseEvent) => {
+            if (e.ctrlKey || e.metaKey) {
+                e.preventDefault();
+                selectTasksByTag(node.fullPath);
+                return;
+            }
             selectTag(node.fullPath);
         });
 

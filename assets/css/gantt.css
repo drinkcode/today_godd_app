@@ -4971,3 +4971,554 @@ body.gantt-layout {
         display: none !important;
     }
 }
+
+/* ========================================================================
+ * 일괄 작업 Floating Toolbar (Batch Action Toolbar)
+ * ======================================================================== */
+
+.batch-action-toolbar {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 8px 12px;
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border-medium, #ddd);
+    border-radius: 12px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.06);
+    z-index: 9000;
+    pointer-events: none;
+    opacity: 0;
+    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1),
+                opacity 0.2s ease;
+    font-family: 'Noto Sans KR', sans-serif;
+    white-space: nowrap;
+}
+
+[data-theme="dark"] .batch-action-toolbar {
+    background: rgba(40, 40, 40, 0.95);
+    border-color: var(--border-medium, #555);
+}
+
+.batch-action-toolbar.visible {
+    transform: translateX(-50%) translateY(0);
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.batch-action-count {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-primary, #333);
+    padding: 0 8px;
+    user-select: none;
+}
+
+.batch-action-count strong {
+    font-weight: 700;
+    color: var(--theme-primary, #2196F3);
+}
+
+.batch-action-divider {
+    width: 1px;
+    height: 24px;
+    background: var(--border-light, #e0e0e0);
+    margin: 0 4px;
+    flex-shrink: 0;
+}
+
+.batch-action-btn {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 12px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-primary, #333);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.1s ease;
+    white-space: nowrap;
+    font-family: inherit;
+}
+
+.batch-action-btn:hover {
+    background: var(--bg-hover, rgba(0, 0, 0, 0.06));
+}
+
+.batch-action-btn:active {
+    transform: scale(0.96);
+}
+
+.batch-action-btn.active {
+    background: var(--theme-primary-alpha-15, rgba(33, 150, 243, 0.15));
+    color: var(--theme-primary, #2196F3);
+}
+
+.batch-action-btn--danger:hover {
+    background: rgba(229, 57, 53, 0.1);
+    color: #e53935;
+}
+
+.batch-action-btn--ghost {
+    padding: 6px 8px;
+    color: var(--text-muted, #999);
+}
+
+.batch-action-btn--ghost:hover {
+    color: var(--text-primary, #333);
+}
+
+.batch-action-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.batch-action-btn:disabled:hover {
+    background: transparent;
+    transform: none;
+}
+
+.batch-action-icon {
+    font-size: 14px;
+    line-height: 1;
+}
+
+/* ========================================================================
+ * 일괄 태그 Popover (Batch Tag Popover)
+ * ======================================================================== */
+
+.batch-tag-popover {
+    display: none;
+    position: fixed;
+    z-index: 10002;
+    width: 320px;
+    max-height: 420px;
+    background: var(--bg-primary, #fff);
+    border-radius: 12px;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.15), 0 4px 12px rgba(0, 0, 0, 0.08);
+    border: 1px solid var(--border-light, #e0e0e0);
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.batch-tag-popover.active {
+    display: flex;
+    animation: batchPopoverIn 0.2s ease forwards;
+}
+
+@keyframes batchPopoverIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+.batch-popover-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px 10px;
+    border-bottom: 1px solid var(--border-light, #e0e0e0);
+}
+
+.batch-popover-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary, #333);
+}
+
+.batch-popover-close {
+    width: 24px;
+    height: 24px;
+    border: none;
+    background: transparent;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+    color: var(--text-muted, #999);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s;
+}
+
+.batch-popover-close:hover {
+    background: var(--bg-hover, rgba(0, 0, 0, 0.06));
+    color: var(--text-primary, #333);
+}
+
+.batch-popover-search {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border-light, #e0e0e0);
+}
+
+.batch-popover-search input {
+    width: 100%;
+    padding: 8px 12px;
+    border: 1px solid var(--border-medium, #ddd);
+    border-radius: 8px;
+    font-size: 13px;
+    font-family: inherit;
+    color: var(--text-primary, #333);
+    background: var(--bg-secondary, #f8f9fa);
+    transition: border-color 0.2s, box-shadow 0.2s;
+    box-sizing: border-box;
+}
+
+.batch-popover-search input:focus {
+    outline: none;
+    border-color: var(--theme-primary, #2196F3);
+    box-shadow: 0 0 0 3px var(--theme-primary-alpha-15, rgba(33, 150, 243, 0.15));
+    background: var(--bg-primary, #fff);
+}
+
+.batch-popover-search input::placeholder {
+    color: var(--text-muted, #999);
+}
+
+.batch-tag-list {
+    flex: 1;
+    overflow-y: auto;
+    max-height: 240px;
+    padding: 4px 0;
+}
+
+.batch-tag-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    cursor: pointer;
+    transition: background 0.1s;
+    user-select: none;
+}
+
+.batch-tag-item:hover {
+    background: var(--bg-hover, rgba(0, 0, 0, 0.04));
+}
+
+.batch-tag-item input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    cursor: pointer;
+    accent-color: var(--theme-primary, #2196F3);
+    flex-shrink: 0;
+}
+
+.batch-tag-item-label {
+    flex: 1;
+    font-size: 13px;
+    color: var(--text-primary, #333);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.batch-tag-item-count {
+    font-size: 11px;
+    color: var(--text-muted, #999);
+    flex-shrink: 0;
+}
+
+.batch-tag-empty {
+    padding: 20px 16px;
+    text-align: center;
+    font-size: 13px;
+    color: var(--text-muted, #999);
+}
+
+.batch-tag-create {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 16px;
+    border-top: 1px solid var(--border-light, #e0e0e0);
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--theme-primary, #2196F3);
+    transition: background 0.1s;
+}
+
+.batch-tag-create:hover {
+    background: var(--theme-primary-alpha-15, rgba(33, 150, 243, 0.08));
+}
+
+.batch-popover-footer {
+    padding: 10px 16px;
+    border-top: 1px solid var(--border-light, #e0e0e0);
+}
+
+.batch-popover-apply {
+    width: 100%;
+    padding: 8px 16px;
+    border: none;
+    border-radius: 8px;
+    background: var(--theme-primary, #2196F3);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s, opacity 0.15s;
+    font-family: inherit;
+}
+
+.batch-popover-apply:hover {
+    background: #1976D2;
+}
+
+.batch-popover-apply:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.batch-popover-apply--danger {
+    background: #e53935;
+}
+
+.batch-popover-apply--danger:hover {
+    background: #c62828;
+}
+
+/* ========================================================================
+ * 일괄 색상 Popover (Batch Color Popover)
+ * ======================================================================== */
+
+.batch-color-popover {
+    display: none;
+    position: fixed;
+    z-index: 10002;
+    width: 280px;
+    background: var(--bg-primary, #fff);
+    border-radius: 12px;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.15), 0 4px 12px rgba(0, 0, 0, 0.08);
+    border: 1px solid var(--border-light, #e0e0e0);
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.batch-color-popover.active {
+    display: flex;
+    animation: batchPopoverIn 0.2s ease forwards;
+}
+
+.batch-color-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 8px;
+    padding: 16px;
+}
+
+.batch-color-swatch {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: transform 0.15s, border-color 0.15s;
+    padding: 0;
+    justify-self: center;
+}
+
+.batch-color-swatch:hover {
+    transform: scale(1.15);
+    border-color: var(--text-primary, #333);
+}
+
+.batch-color-swatch:active {
+    transform: scale(0.95);
+}
+
+.batch-color-custom {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    border-top: 1px solid var(--border-light, #e0e0e0);
+}
+
+.batch-color-custom label {
+    font-size: 12px;
+    color: var(--text-muted, #999);
+}
+
+.batch-color-custom input[type="color"] {
+    width: 32px;
+    height: 32px;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    border-radius: 6px;
+}
+
+/* ========================================================================
+ * Toast 알림 (Batch Toast Notification)
+ * ======================================================================== */
+
+.batch-toast {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    padding: 10px 20px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #fff;
+    z-index: 11000;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateX(40px);
+    transition: opacity 0.3s ease, transform 0.3s ease;
+    font-family: 'Noto Sans KR', sans-serif;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+}
+
+.batch-toast.visible {
+    opacity: 1;
+    transform: translateX(0);
+    pointer-events: auto;
+}
+
+.batch-toast--success {
+    background: #28a745;
+}
+
+.batch-toast--error {
+    background: #e53935;
+}
+
+/* ========================================================================
+ * 태그 일괄 선택 플래시 애니메이션 (Batch Select Flash)
+ * ======================================================================== */
+
+@keyframes batch-select-flash {
+    0% { background-color: rgba(33, 150, 243, 0.3); }
+    100% { background-color: transparent; }
+}
+
+.task-item.batch-flash {
+    animation: batch-select-flash 0.4s ease-out;
+}
+
+/* ========================================================================
+ * Popover 백드롭 (Batch Popover Backdrop)
+ * ======================================================================== */
+
+.batch-popover-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 10001;
+    background: transparent;
+}
+
+/* ========================================================================
+ * 모바일 적응 (Mobile Adaptation)
+ * ======================================================================== */
+
+@media (max-width: 768px) {
+    .batch-action-toolbar {
+        bottom: 0;
+        left: 0;
+        right: 0;
+        transform: translateX(0) translateY(100%);
+        border-radius: 16px 16px 0 0;
+        padding: 12px 12px;
+        padding-bottom: calc(12px + env(safe-area-inset-bottom));
+        gap: 2px;
+        justify-content: center;
+    }
+
+    .batch-action-toolbar.visible {
+        transform: translateX(0) translateY(0);
+    }
+
+    .batch-action-btn .batch-action-label {
+        display: none;
+    }
+
+    .batch-action-btn {
+        padding: 8px 12px;
+    }
+
+    .batch-action-icon {
+        font-size: 18px;
+    }
+
+    .batch-action-divider {
+        margin: 0 2px;
+    }
+
+    .batch-tag-popover,
+    .batch-color-popover {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        top: auto;
+        width: 100%;
+        max-height: 70vh;
+        border-radius: 16px 16px 0 0;
+        animation-name: batchBottomSheetIn;
+    }
+
+    @keyframes batchBottomSheetIn {
+        from { opacity: 0; transform: translateY(100%); }
+        to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .batch-popover-backdrop {
+        background: rgba(0, 0, 0, 0.3);
+    }
+
+    /* 모바일 선택 모드 체크박스 */
+    .mobile-select-checkbox {
+        width: 20px;
+        height: 20px;
+        margin: 0 8px 0 0;
+        cursor: pointer;
+        accent-color: var(--theme-primary, #2196F3);
+        flex-shrink: 0;
+    }
+
+    /* 선택 모드 헤더 */
+    .mobile-sidebar-header.select-mode {
+        background: var(--theme-primary, #2196F3);
+        color: #fff;
+    }
+
+    .mobile-select-header-info {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+    }
+
+    .mobile-select-count {
+        font-size: 14px;
+        font-weight: 600;
+        color: #fff;
+    }
+
+    .mobile-select-cancel-btn {
+        background: rgba(255, 255, 255, 0.2) !important;
+        color: #fff !important;
+        border: none !important;
+        font-size: 13px;
+        padding: 4px 12px;
+        border-radius: 6px;
+    }
+
+    .mobile-select-cancel-btn:active {
+        background: rgba(255, 255, 255, 0.3) !important;
+    }
+
+    /* 선택 모드에서 선택된 항목 스타일 강화 */
+    .mobile-sidebar-item.selected .mobile-select-checkbox {
+        transform: scale(1.05);
+    }
+}

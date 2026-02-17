@@ -9,6 +9,7 @@ import { LS_KEY_TASK_LIST_WIDTH } from './constants';
 import { initTagSidebar, loadTagSidebarState } from './tagSidebar';
 import { isMobile, initMobileEditor } from './mobileEditor';
 import { initDateRangePopover } from './dateRangePopover';
+import { initBatchActionToolbar } from './batchActions';
 
 // Side-effect imports: 이벤트 바인딩, G 네임스페이스, 프로젝트 매니저 초기화
 import './registry';
@@ -110,6 +111,9 @@ async function initializeApp(): Promise<void> {
     // 태그 사이드바 초기화
     loadTagSidebarState();
     initTagSidebar();
+
+    // 일괄 작업 Toolbar 초기화
+    initBatchActionToolbar();
 
     // 모바일 Obsidian 스타일 에디터 초기화
     if (isMobile()) {

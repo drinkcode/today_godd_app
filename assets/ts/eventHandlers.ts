@@ -7,6 +7,7 @@ import { addTask, deleteSelectedTasks, collapseAllGroups, expandAllGroups, toggl
 import { openDefaultValueModal } from './modal';
 import { postgresApi } from './postgresApi';
 import { toggleTagSidebar } from './tagSidebar';
+import { openBatchTagPopover, isBatchPopoverOpen, closeAllPopovers } from './batchActions';
 
 /**
  * 이벤트 핸들러 모듈
@@ -100,6 +101,24 @@ export const keyboardShortcuts: KeyboardShortcut[] = [
         shift: true,
         description: '그룹 색상 표시 모드 토글',
         handler: (e) => { e.preventDefault(); toggleGroupColorMode(); },
+    },
+    {
+        key: 't',
+        description: '선택된 작업에 태그 일괄 추가',
+        when: () => state.selectedTaskIds.size >= 1 && !state.isEditLocked,
+        handler: (e) => {
+            e.preventDefault();
+            openBatchTagPopover('add');
+        },
+    },
+    {
+        key: 'Escape',
+        description: 'Popover 닫기 / 선택 해제',
+        when: () => isBatchPopoverOpen(),
+        handler: (e) => {
+            e.preventDefault();
+            closeAllPopovers();
+        },
     },
 ];
 
