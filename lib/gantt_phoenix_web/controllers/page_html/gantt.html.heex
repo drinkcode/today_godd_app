@@ -60,52 +60,30 @@
             <input type="text" class="mobile-edit-title" id="mobileEditTaskName"
                    placeholder="작업 이름...">
 
-            <!-- Metadata section -->
-            <div class="mobile-edit-metadata" id="mobileEditMetadata">
-                <div class="mobile-edit-meta-row task-date-range-mobile" id="mobileEditDatesRow">
-                    <div class="task-date-range-inputs">
-                        <input type="date" id="mobileEditTaskStart">
-                        <button type="button" class="task-date-range-toggle" id="mobileEditDateRangeToggle" title="기간 설정">~</button>
-                        <input type="date" id="mobileEditTaskEnd" class="task-date-end-collapsed">
-                    </div>
-                    <span class="task-date-duration" id="mobileEditTaskDuration"></span>
-                    <div class="task-date-presets">
-                        <button type="button" class="task-date-preset task-date-preset-today" data-preset="today">오늘</button>
-                        <button type="button" class="task-date-preset" data-days="7">1주</button>
-                        <button type="button" class="task-date-preset" data-days="14">2주</button>
-                        <button type="button" class="task-date-preset" data-days="30">1개월</button>
-                    </div>
-                </div>
-                <div class="mobile-edit-meta-row">
-                    <label>색상</label>
-                    <input type="color" id="mobileEditTaskColor">
-                    <span class="color-preview" id="mobileEditColorPreview"></span>
-                </div>
-                <div class="mobile-edit-meta-row">
-                    <label class="checkbox-label">
-                        <input type="checkbox" id="mobileEditPinToToday">
-                        <span>오늘 고정</span>
-                    </label>
-                    <label class="checkbox-label">
-                        <input type="checkbox" id="mobileEditPinToTop">
-                        <span>최상단 고정</span>
-                    </label>
-                </div>
-            </div>
-
-            <!-- Tags -->
-            <div class="mobile-edit-tags-area">
-                <label class="mobile-edit-label">태그</label>
-                <div class="tags-input-container" id="mobileTagsInputContainer">
-                    <div class="tags-chips" id="mobileTagsChips"></div>
-                    <input type="text" id="mobileEditTagsInput" class="tags-input"
-                           placeholder="태그 입력..." autocomplete="off">
-                    <div class="tags-autocomplete" id="mobileTagsAutocomplete" style="display:none;"></div>
-                </div>
+            <!-- Property Chip Row (replaces metadata + tags) -->
+            <div class="mobile-prop-chips" id="mobilePropChips">
+                <button type="button" class="mobile-prop-chip mobile-prop-chip--date" id="mobilePropDateChip">
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+                        <path d="M3.5 0a.5.5 0 0 1 .5.5V1h8V.5a.5.5 0 0 1 1 0V1h1a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2h1V.5a.5.5 0 0 1 .5-.5zM1 4v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V4H1z"/>
+                    </svg>
+                    <span id="mobilePropDateText">날짜 설정</span>
+                </button>
+                <button type="button" class="mobile-prop-chip mobile-prop-chip--color" id="mobilePropColorChip">
+                    <span class="mobile-prop-color-dot" id="mobilePropColorDot"></span>
+                </button>
+                <button type="button" class="mobile-prop-chip mobile-prop-chip--pin" id="mobilePropPinTodayChip" style="display:none">📌</button>
+                <button type="button" class="mobile-prop-chip mobile-prop-chip--pin" id="mobilePropPinTopChip" style="display:none">📍</button>
+                <div class="mobile-prop-tags" id="mobilePropTags"></div>
+                <button type="button" class="mobile-prop-chip mobile-prop-chip--add-tag" id="mobilePropAddTagBtn">+</button>
             </div>
 
             <!-- Description area -->
             <div class="mobile-edit-description-area">
+                <textarea class="mobile-edit-description" id="mobileEditTaskDescription"
+                          placeholder="내용을 입력하세요..."></textarea>
+                <div class="markdown-preview mobile-edit-description-preview"
+                     id="mobileEditDescriptionPreview" style="display: none;"></div>
+                <input type="file" id="mobileImageFileInput" accept="image/*" style="display: none;">
                 <div class="mobile-edit-description-toolbar">
                     <button type="button" class="btn-icon" id="mobileImageUploadBtn" title="이미지 업로드">
                         <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
@@ -133,11 +111,6 @@
                         </svg>
                     </button>
                 </div>
-                <textarea class="mobile-edit-description" id="mobileEditTaskDescription"
-                          placeholder="내용을 입력하세요..."></textarea>
-                <div class="markdown-preview mobile-edit-description-preview"
-                     id="mobileEditDescriptionPreview" style="display: none;"></div>
-                <input type="file" id="mobileImageFileInput" accept="image/*" style="display: none;">
             </div>
         </div>
         <div class="mobile-fab-container" id="mobileFabContainer">
@@ -151,6 +124,15 @@
 <div class="mobile-action-sheet-backdrop" id="mobileActionSheetBackdrop"></div>
 <div class="mobile-action-sheet" id="mobileActionSheet">
     <div class="mobile-action-sheet-handle"></div>
+    <label class="mobile-action-sheet-toggle">
+        <span>📌 오늘 고정</span>
+        <input type="checkbox" id="mobilePropPinToday">
+    </label>
+    <label class="mobile-action-sheet-toggle">
+        <span>📍 최상단 고정</span>
+        <input type="checkbox" id="mobilePropPinTop">
+    </label>
+    <div class="mobile-action-sheet-divider"></div>
     <button class="mobile-action-sheet-item" id="mobileActionSetDefaults">초기값 설정</button>
     <button class="mobile-action-sheet-item" id="mobileActionProjectSwitch">🗂️ 프로젝트 전환</button>
     <button class="mobile-action-sheet-item danger" id="mobileActionDelete">삭제</button>
@@ -164,6 +146,88 @@
     <div class="mobile-tag-sheet-header">🏷️ 태그 필터</div>
     <div class="mobile-tag-sheet-list" id="mobileTagSheetList">
         <!-- 태그 목록 JS로 렌더링 -->
+    </div>
+</div>
+
+<!-- Mobile Date Bottom Sheet -->
+<div class="mobile-action-sheet-backdrop" id="mobileDateSheetBackdrop"></div>
+<div class="mobile-action-sheet mobile-prop-sheet" id="mobileDateSheet">
+    <div class="mobile-action-sheet-handle"></div>
+    <div class="mobile-prop-sheet-header">날짜 설정</div>
+    <div class="mobile-prop-sheet-body">
+        <div class="mobile-prop-date-mode">
+            <button type="button" class="mobile-prop-date-mode-btn active" data-mode="single">단일 날짜</button>
+            <button type="button" class="mobile-prop-date-mode-btn" data-mode="range">기간</button>
+        </div>
+        <div class="mobile-prop-date-inputs">
+            <label>시작일</label>
+            <input type="date" id="mobilePropDateStart">
+        </div>
+        <div class="mobile-prop-date-inputs mobile-prop-date-end-row" id="mobilePropDateEndRow" style="display:none">
+            <label>종료일</label>
+            <input type="date" id="mobilePropDateEnd">
+        </div>
+        <div class="mobile-prop-date-duration" id="mobilePropDateDuration"></div>
+        <div class="mobile-prop-date-presets">
+            <button type="button" class="task-date-preset task-date-preset-today" data-preset="today">오늘</button>
+            <button type="button" class="task-date-preset" data-days="7">1주</button>
+            <button type="button" class="task-date-preset" data-days="14">2주</button>
+            <button type="button" class="task-date-preset" data-days="30">1개월</button>
+        </div>
+        <button type="button" class="mobile-prop-date-clear" id="mobilePropDateClear">날짜 초기화</button>
+    </div>
+</div>
+
+<!-- Mobile Color Bottom Sheet -->
+<div class="mobile-action-sheet-backdrop" id="mobileColorSheetBackdrop"></div>
+<div class="mobile-action-sheet mobile-prop-sheet" id="mobileColorSheet">
+    <div class="mobile-action-sheet-handle"></div>
+    <div class="mobile-prop-sheet-header">색상 선택</div>
+    <div class="mobile-prop-sheet-body">
+        <div class="mobile-prop-color-history" id="mobilePropColorHistory">
+            <div class="mobile-prop-color-section">
+                <div class="mobile-prop-color-section-label">최근 사용</div>
+                <div class="mobile-prop-color-recent" id="mobilePropColorRecent"></div>
+            </div>
+            <div class="mobile-prop-color-section">
+                <div class="mobile-prop-color-section-label">자주 사용</div>
+                <div class="mobile-prop-color-frequent" id="mobilePropColorFrequent"></div>
+            </div>
+        </div>
+        <div class="mobile-prop-color-section-label">기본 색상</div>
+        <div class="mobile-prop-color-grid" id="mobilePropColorGrid">
+            <button type="button" class="mobile-prop-color-swatch" style="background:#4CAF50" data-color="#4CAF50"></button>
+            <button type="button" class="mobile-prop-color-swatch" style="background:#2196F3" data-color="#2196F3"></button>
+            <button type="button" class="mobile-prop-color-swatch" style="background:#FF4081" data-color="#FF4081"></button>
+            <button type="button" class="mobile-prop-color-swatch" style="background:#FF9800" data-color="#FF9800"></button>
+            <button type="button" class="mobile-prop-color-swatch" style="background:#9C27B0" data-color="#9C27B0"></button>
+            <button type="button" class="mobile-prop-color-swatch" style="background:#00BCD4" data-color="#00BCD4"></button>
+            <button type="button" class="mobile-prop-color-swatch" style="background:#795548" data-color="#795548"></button>
+            <button type="button" class="mobile-prop-color-swatch" style="background:#607D8B" data-color="#607D8B"></button>
+            <button type="button" class="mobile-prop-color-swatch" style="background:#E91E63" data-color="#E91E63"></button>
+            <button type="button" class="mobile-prop-color-swatch" style="background:#FFEB3B" data-color="#FFEB3B"></button>
+            <button type="button" class="mobile-prop-color-swatch" style="background:#8BC34A" data-color="#8BC34A"></button>
+            <button type="button" class="mobile-prop-color-swatch" style="background:#FF5722" data-color="#FF5722"></button>
+        </div>
+        <div class="mobile-prop-color-custom">
+            <label>커스텀</label>
+            <input type="color" id="mobilePropColorCustom">
+        </div>
+    </div>
+</div>
+
+<!-- Mobile Tag Add Bottom Sheet -->
+<div class="mobile-action-sheet-backdrop" id="mobileTagAddSheetBackdrop"></div>
+<div class="mobile-action-sheet mobile-prop-sheet" id="mobileTagAddSheet">
+    <div class="mobile-action-sheet-handle"></div>
+    <div class="mobile-prop-sheet-header">태그 추가</div>
+    <div class="mobile-prop-sheet-body">
+        <div class="mobile-prop-tag-current" id="mobilePropTagCurrentChips"></div>
+        <div class="tags-input-container" id="mobileTagsInputContainer">
+            <input type="text" id="mobileEditTagsInput" class="tags-input"
+                   placeholder="태그 입력..." autocomplete="off">
+            <div class="tags-autocomplete" id="mobileTagsAutocomplete" style="display:none;"></div>
+        </div>
     </div>
 </div>
 

@@ -3213,10 +3213,10 @@ body.gantt-layout {
         align-items: center;
         gap: 8px;
         flex-shrink: 0;
-        padding: 8px 12px;
+        padding: 6px 12px;
         border-bottom: 1px solid var(--border-light);
         background: var(--bg-primary);
-        height: 48px;
+        height: 44px;
         box-sizing: border-box;
         z-index: 30;
     }
@@ -3416,10 +3416,19 @@ body.gantt-layout {
     .mobile-edit-view {
         flex: 1;
         position: relative;
-        overflow-y: auto;
-        -webkit-overflow-scrolling: touch;
-        padding: 16px;
+        overflow: hidden;
+        padding: 12px 16px 0;
         background: var(--bg-primary);
+        display: flex;
+        flex-direction: column;
+    }
+
+    .mobile-edit-form {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
     }
 
     .mobile-edit-empty {
@@ -3437,14 +3446,15 @@ body.gantt-layout {
         width: 100%;
         border: none;
         border-bottom: 2px solid var(--border-light);
-        padding: 12px 0;
-        font-size: 22px;
+        padding: 10px 0;
+        font-size: 20px;
         font-weight: 700;
         color: var(--text-primary);
         background: transparent;
         outline: none;
-        margin-bottom: 16px;
+        margin-bottom: 8px;
         box-sizing: border-box;
+        flex-shrink: 0;
     }
 
     .mobile-edit-title:focus {
@@ -3456,82 +3466,177 @@ body.gantt-layout {
         color: var(--text-secondary);
     }
 
-    /* 메타데이터 섹션 */
-    .mobile-edit-metadata {
-        margin-bottom: 16px;
-        border: 1px solid var(--border-light);
-        border-radius: 10px;
-        padding: 12px;
-        background: var(--bg-secondary, #f8f9fa);
-    }
-
-    .mobile-edit-meta-row {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        margin-bottom: 10px;
-        flex-wrap: wrap;
-    }
-
-    .mobile-edit-meta-row:last-child {
-        margin-bottom: 0;
-    }
-
-    .mobile-edit-meta-row label {
-        font-size: 13px;
-        color: var(--text-tertiary, #888);
-        flex-shrink: 0;
-    }
-
-    .mobile-edit-meta-row input[type="date"] {
-        flex: 1;
-        min-height: 36px;
-        font-size: 14px;
-        padding: 4px 8px;
-        border: 1px solid var(--border-light);
-        border-radius: 6px;
-        background: var(--bg-primary);
-        color: var(--text-primary);
-    }
-
-    .mobile-edit-meta-row input[type="color"] {
-        width: 36px;
-        height: 36px;
-        border: none;
-        padding: 0;
-        cursor: pointer;
-        border-radius: 6px;
-    }
-
-    .mobile-edit-meta-row .color-preview {
-        width: 24px;
-        height: 24px;
-        border-radius: 50%;
-        border: 1px solid var(--border-light);
-    }
-
-    .mobile-edit-meta-row .checkbox-label {
+    /* --- Property Chip Row --- */
+    .mobile-prop-chips {
         display: flex;
         align-items: center;
         gap: 6px;
-        font-size: 13px;
-        cursor: pointer;
+        padding: 0 0 8px 0;
+        margin-bottom: 4px;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        flex-shrink: 0;
+        min-height: 32px;
     }
 
-    .mobile-edit-meta-row .checkbox-label span {
+    .mobile-prop-chips::-webkit-scrollbar {
+        display: none;
+    }
+
+    .mobile-prop-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 4px 10px;
+        height: 28px;
+        border: 1px solid var(--border-light);
+        border-radius: 14px;
+        background: var(--bg-secondary, #f8f9fa);
         color: var(--text-secondary);
+        font-size: 12px;
+        white-space: nowrap;
+        flex-shrink: 0;
+        cursor: pointer;
+        transition: all 0.15s ease;
+        box-sizing: border-box;
+    }
+
+    .mobile-prop-chip:active {
+        background: var(--bg-tertiary);
+        transform: scale(0.96);
+    }
+
+    .mobile-prop-chips.locked .mobile-prop-chip {
+        opacity: 0.5;
+        pointer-events: none;
+    }
+
+    .mobile-prop-chip--date {
+        color: var(--theme-primary, #FF4081);
+        border-color: rgba(255, 64, 129, 0.3);
+    }
+
+    .mobile-prop-chip--date.empty {
+        border-style: dashed;
+        color: var(--text-muted, #999);
+    }
+
+    .mobile-prop-chip--color {
+        padding: 4px 8px;
+        min-width: 28px;
+        justify-content: center;
+    }
+
+    .mobile-prop-color-dot {
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        border: 2px solid rgba(255, 255, 255, 0.8);
+        box-shadow: 0 0 0 1px var(--border-light);
+    }
+
+    .mobile-prop-chip--pin {
+        padding: 4px 6px;
+        font-size: 14px;
+        background: rgba(255, 64, 129, 0.1);
+        border-color: rgba(255, 64, 129, 0.2);
+    }
+
+    .mobile-prop-chip--add-tag {
+        border-style: dashed;
+        color: var(--text-muted, #999);
+        padding: 4px 10px;
+        font-size: 14px;
+    }
+
+    .mobile-prop-tags {
+        display: contents;
+    }
+
+    .mobile-prop-tag-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        padding: 4px 8px;
+        height: 28px;
+        border-radius: 14px;
+        background: #e8f5e9;
+        border: 1px solid #c8e6c9;
+        color: #2e7d32;
+        font-size: 11px;
+        white-space: nowrap;
+        flex-shrink: 0;
+        max-width: 100px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        cursor: pointer;
+        box-sizing: border-box;
+    }
+
+    .mobile-prop-tag-chip:active {
+        background: #c8e6c9;
     }
 
     /* 설명 영역 */
     .mobile-edit-description-area {
         display: flex;
         flex-direction: column;
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    .mobile-edit-description {
+        flex: 1;
+        width: 100%;
+        min-height: 120px;
+        border: none;
+        border-top: 1px solid var(--border-light);
+        border-radius: 0;
+        padding: 12px 0;
+        font-size: 16px;
+        font-family: inherit;
+        line-height: 1.6;
+        resize: none;
+        outline: none;
+        background: transparent;
+        color: var(--text-primary);
+        box-sizing: border-box;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .mobile-edit-description:focus {
+        border-top-color: var(--theme-primary, #FF4081);
+    }
+
+    .mobile-edit-description:disabled {
+        opacity: 0.6;
+    }
+
+    .mobile-edit-description-preview {
+        flex: 1;
+        width: 100%;
+        min-height: 120px;
+        border: none;
+        border-top: 1px solid var(--border-light);
+        border-radius: 0;
+        padding: 12px 0;
+        font-size: 16px;
+        line-height: 1.6;
+        overflow-y: auto;
+        box-sizing: border-box;
+        -webkit-overflow-scrolling: touch;
     }
 
     .mobile-edit-description-toolbar {
         display: flex;
         gap: 4px;
-        margin-bottom: 8px;
+        padding: 6px 0;
+        border-top: 1px solid var(--border-light);
+        background: var(--bg-primary);
+        flex-shrink: 0;
     }
 
     .mobile-edit-description-toolbar .btn-icon {
@@ -3555,43 +3660,6 @@ body.gantt-layout {
         background: var(--theme-primary, #FF4081);
         color: white;
         border-color: var(--theme-primary, #FF4081);
-    }
-
-    .mobile-edit-description {
-        width: 100%;
-        min-height: 200px;
-        border: 1px solid var(--border-light);
-        border-radius: 10px;
-        padding: 12px;
-        font-size: 16px;
-        font-family: inherit;
-        line-height: 1.6;
-        resize: vertical;
-        outline: none;
-        background: var(--bg-primary);
-        color: var(--text-primary);
-        box-sizing: border-box;
-    }
-
-    .mobile-edit-description:focus {
-        border-color: var(--theme-primary, #FF4081);
-    }
-
-    .mobile-edit-description:disabled {
-        opacity: 0.6;
-        background: var(--bg-secondary, #f8f9fa);
-    }
-
-    .mobile-edit-description-preview {
-        width: 100%;
-        min-height: 200px;
-        border: 1px solid var(--border-light);
-        border-radius: 10px;
-        padding: 12px;
-        font-size: 16px;
-        line-height: 1.6;
-        overflow-y: auto;
-        box-sizing: border-box;
     }
 
     /* --- 액션 시트 (더보기 메뉴) --- */
@@ -3667,6 +3735,295 @@ body.gantt-layout {
         color: var(--text-tertiary, #999);
         font-weight: 600;
         border-bottom: none;
+    }
+
+    /* --- 액션 시트 토글 & 구분선 --- */
+    .mobile-action-sheet-divider {
+        height: 1px;
+        background: var(--border-light);
+        margin: 4px 0;
+    }
+
+    .mobile-action-sheet-toggle {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 4px;
+        font-size: 15px;
+        cursor: pointer;
+        color: var(--text-primary);
+        border-bottom: 1px solid var(--border-light);
+    }
+
+    .mobile-action-sheet-toggle input[type="checkbox"] {
+        width: 20px;
+        height: 20px;
+        accent-color: var(--theme-primary, #FF4081);
+    }
+
+    /* --- Property Bottom Sheets --- */
+    .mobile-prop-sheet {
+        max-height: 60vh;
+    }
+
+    .mobile-prop-sheet-header {
+        text-align: center;
+        font-weight: 600;
+        font-size: 15px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid var(--border-light);
+        margin-bottom: 12px;
+        color: var(--text-primary);
+    }
+
+    .mobile-prop-sheet-body {
+        padding: 0 4px;
+    }
+
+    /* Date sheet */
+    .mobile-prop-date-mode {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 16px;
+    }
+
+    .mobile-prop-date-mode-btn {
+        flex: 1;
+        padding: 8px;
+        border: 1px solid var(--border-light);
+        border-radius: 8px;
+        background: var(--bg-secondary, #f8f9fa);
+        color: var(--text-secondary);
+        font-size: 14px;
+        cursor: pointer;
+        text-align: center;
+        transition: all 0.15s;
+    }
+
+    .mobile-prop-date-mode-btn.active {
+        background: var(--theme-primary, #FF4081);
+        color: white;
+        border-color: var(--theme-primary, #FF4081);
+    }
+
+    .mobile-prop-date-inputs {
+        margin-bottom: 12px;
+    }
+
+    .mobile-prop-date-inputs label {
+        display: block;
+        font-size: 12px;
+        color: var(--text-tertiary, #888);
+        margin-bottom: 4px;
+    }
+
+    .mobile-prop-date-inputs input[type="date"] {
+        width: 100%;
+        padding: 10px 12px;
+        border: 1px solid var(--border-light);
+        border-radius: 8px;
+        font-size: 15px;
+        background: var(--bg-primary);
+        color: var(--text-primary);
+        box-sizing: border-box;
+    }
+
+    .mobile-prop-date-duration {
+        font-size: 13px;
+        color: var(--text-tertiary, #888);
+        text-align: center;
+        margin-bottom: 12px;
+    }
+
+    .mobile-prop-date-presets {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 12px;
+    }
+
+    .mobile-prop-date-presets .task-date-preset {
+        flex: 1;
+        padding: 8px;
+        border: 1px solid var(--border-light);
+        border-radius: 8px;
+        background: var(--bg-secondary, #f8f9fa);
+        color: var(--text-secondary);
+        font-size: 13px;
+        cursor: pointer;
+        text-align: center;
+    }
+
+    .mobile-prop-date-presets .task-date-preset:active {
+        background: var(--bg-tertiary);
+    }
+
+    .mobile-prop-date-presets .task-date-preset-today {
+        color: var(--theme-primary, #FF4081);
+        border-color: rgba(255, 64, 129, 0.3);
+    }
+
+    .mobile-prop-date-clear {
+        width: 100%;
+        padding: 10px;
+        border: 1px solid var(--border-light);
+        border-radius: 8px;
+        background: none;
+        color: var(--text-tertiary, #888);
+        font-size: 13px;
+        cursor: pointer;
+        margin-bottom: 8px;
+    }
+
+    .mobile-prop-date-clear:active {
+        background: var(--bg-tertiary);
+    }
+
+    /* Color history (recent / frequent) */
+    .mobile-prop-color-history {
+        margin-bottom: 4px;
+    }
+
+    .mobile-prop-color-section {
+        margin-bottom: 8px;
+    }
+
+    .mobile-prop-color-section-label {
+        font-size: 11px;
+        color: var(--text-tertiary, #888);
+        margin-bottom: 4px;
+        font-weight: 500;
+    }
+
+    .mobile-prop-color-recent,
+    .mobile-prop-color-frequent {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 12px;
+        padding: 8px 0;
+    }
+
+    .mobile-prop-color-swatch-sm {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        border: 3px solid transparent;
+        cursor: pointer;
+        padding: 0;
+        position: relative;
+        transition: all 0.15s;
+        justify-self: center;
+    }
+
+    .mobile-prop-color-swatch-sm:active {
+        transform: scale(0.9);
+    }
+
+    .mobile-prop-color-swatch-sm.selected {
+        border-color: var(--text-primary);
+        box-shadow: 0 0 0 2px var(--bg-primary), 0 0 0 4px var(--text-primary);
+    }
+
+    .mobile-prop-color-count {
+        position: absolute;
+        bottom: -2px;
+        right: -2px;
+        background: rgba(0,0,0,0.7);
+        color: white;
+        font-size: 9px;
+        padding: 1px 4px;
+        border-radius: 8px;
+        line-height: 1.2;
+    }
+
+    .mobile-prop-color-empty {
+        font-size: 11px;
+        color: var(--text-muted, #999);
+        padding: 4px 0;
+    }
+
+    /* Color sheet */
+    .mobile-prop-color-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 12px;
+        padding: 8px 0 16px;
+    }
+
+    .mobile-prop-color-swatch {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        border: 3px solid transparent;
+        cursor: pointer;
+        transition: all 0.15s;
+        justify-self: center;
+        padding: 0;
+    }
+
+    .mobile-prop-color-swatch:active {
+        transform: scale(0.9);
+    }
+
+    .mobile-prop-color-swatch.selected {
+        border-color: var(--text-primary);
+        box-shadow: 0 0 0 2px var(--bg-primary), 0 0 0 4px var(--text-primary);
+    }
+
+    .mobile-prop-color-custom {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 8px 0;
+        border-top: 1px solid var(--border-light);
+    }
+
+    .mobile-prop-color-custom label {
+        font-size: 13px;
+        color: var(--text-tertiary, #888);
+    }
+
+    .mobile-prop-color-custom input[type="color"] {
+        width: 40px;
+        height: 40px;
+        border: none;
+        padding: 0;
+        cursor: pointer;
+        border-radius: 8px;
+    }
+
+    /* Tag add sheet */
+    .mobile-prop-tag-current {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 12px;
+        min-height: 28px;
+    }
+
+    .mobile-prop-tag-current-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 4px 8px;
+        height: 28px;
+        border-radius: 14px;
+        background: #e8f5e9;
+        border: 1px solid #c8e6c9;
+        color: #2e7d32;
+        font-size: 12px;
+        box-sizing: border-box;
+    }
+
+    .mobile-prop-tag-current-chip .remove-tag {
+        cursor: pointer;
+        font-size: 14px;
+        line-height: 1;
+        color: #666;
+        margin-left: 2px;
+    }
+
+    .mobile-prop-tag-current-chip .remove-tag:hover {
+        color: #f44336;
     }
 
     /* --- 태그 필터 배너 --- */
@@ -4381,17 +4738,7 @@ body.gantt-layout {
     color: #888;
 }
 
-/* 모바일 태그 영역 */
-.mobile-edit-tags-area {
-    padding: 8px 16px;
-}
-
-.mobile-edit-tags-area .mobile-edit-label {
-    display: block;
-    font-size: 12px;
-    color: #888;
-    margin-bottom: 4px;
-}
+/* (mobile tag area - moved to chip row + bottom sheet) */
 
 /* 상세 페이지 태그 */
 .task-detail-tags {

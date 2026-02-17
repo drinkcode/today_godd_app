@@ -4,6 +4,10 @@
  * 모바일에서 모달 대신 인라인 편집 화면을 제공합니다.
  * 왼쪽 사이드바 드로어로 작업/그룹 목록을 탐색하고,
  * 메인 영역에서 노트처럼 편집합니다.
+ *
+ * v2: Property Chips + Bottom Sheet 패턴
+ * - 메타데이터를 칩 한 줄로 압축하여 글쓰기 공간 최대화
+ * - 각 칩 탭 → 전용 바텀 시트에서 편집
  */
 
 import type { Task } from './types';
@@ -13,7 +17,8 @@ import { markDirtyTask } from './data';
 import { addTask, deleteSelectedTasks } from './tasks';
 import { reorderTasksForHierarchy, isTaskEffectivelyVisible, getTaskDepth, convertYouTubeLinks } from './utils';
 import { initImageUpload } from './imageUpload';
-import { initTagInput, renderTagChips, getTagLeafName } from './tagInput';
+import { initTagInput, getTagLeafName } from './tagInput';
+import { colorManager } from './colorManager';
 import { buildTagTree, TagTreeNode } from './tagSidebar';
 import { registerInlineTagExtension, extractInlineTags, wrapSelectionWithTagSyntax } from './inlineTagSyntax';
 import { registerColorExtensions } from './colorMarkdown';
@@ -39,7 +44,14 @@ let isMarkdownPreviewActive = false;
 let mobileCurrentTags: string[] = [];
 let mobileTagFilter: string | null = null;
 let mobileTagTreeCollapsed: Record<string, boolean> = {};
-let isMobileDateRangeExpanded = false;
+
+// Property state (칩 + 바텀시트에서 사용)
+let mobileCurrentColor: string = '#4CAF50';
+let mobileCurrentStart: string = '';
+let mobileCurrentEnd: string = '';
+let mobileCurrentPinToday: boolean = false;
+let mobileCurrentPinTop: boolean = false;
+let mobileDateMode: 'single' | 'range' = 'single';
 
 /* ==========================================================================
    모바일 감지
@@ -67,15 +79,15 @@ export function initMobileEditor(): void {
     setupMobileActionSheet();
     setupMobileTagFilter();
     setupMarkdownToggle();
+    setupPropChipEvents();
+    setupDateSheet();
+    setupColorSheet();
+    setupTagAddSheet();
     renderSidebarList();
 
-    // 프로젝트 이름 동기화
     syncProjectName();
-
-    // 잠금 아이콘 초기 상태 반영
     updateMobileLockIcon();
 
-    // 작업이 있으면 첫 번째 작업 자동 로드
     if (state.tasks.length > 0) {
         const ordered = reorderTasksForHierarchy(state.tasks);
         if (ordered.length > 0) {
@@ -155,7 +167,6 @@ export function renderSidebarList(): void {
         item.dataset.taskId = task.id;
         item.style.paddingLeft = (12 + depth * 16) + 'px';
 
-        // 그룹 토글
         if (task.isGroup) {
             const toggle = document.createElement('span');
             toggle.className = 'group-toggle';
@@ -169,13 +180,11 @@ export function renderSidebarList(): void {
             item.appendChild(toggle);
         }
 
-        // 색상 점
         const dot = document.createElement('span');
         dot.className = 'item-color-dot';
         dot.style.backgroundColor = task.color || '#ccc';
         item.appendChild(dot);
 
-        // 콘텐츠 래퍼 (이름 + 태그)
         const content = document.createElement('div');
         content.className = 'mobile-sidebar-item-content';
 
@@ -184,7 +193,6 @@ export function renderSidebarList(): void {
         nameEl.textContent = task.name;
         content.appendChild(nameEl);
 
-        // 태그 칩 (최대 2개 + 더보기)
         if (task.tags && task.tags.length > 0) {
             const tagsRow = document.createElement('div');
             tagsRow.className = 'mobile-sidebar-item-tags';
@@ -211,7 +219,6 @@ export function renderSidebarList(): void {
 
         item.appendChild(content);
 
-        // 클릭 시 편집 화면 로드
         item.addEventListener('click', () => {
             handleSidebarItemClick(task.id);
         });
@@ -221,46 +228,14 @@ export function renderSidebarList(): void {
 }
 
 function handleSidebarItemClick(taskId: string): void {
-    // 현재 작업 자동 저장 후 전환
     autoSaveCurrentTask();
-
     loadTaskInEditor(taskId);
     closeSidebar();
 }
 
 /* ==========================================================================
-   인라인 에디터
+   유틸리티
    ========================================================================== */
-
-function updateMobileDuration(): void {
-    const startVal = (document.getElementById('mobileEditTaskStart') as HTMLInputElement)?.value;
-    const endVal = (document.getElementById('mobileEditTaskEnd') as HTMLInputElement)?.value;
-    const el = document.getElementById('mobileEditTaskDuration');
-    if (!el) return;
-    if (!startVal || !endVal) { el.textContent = ''; return; }
-    const days = Math.round((new Date(endVal).getTime() - new Date(startVal).getTime()) / 86400000) + 1;
-    el.textContent = days > 0 ? `${days}일` : '';
-}
-
-function toggleMobileDateRange(expand: boolean): void {
-    isMobileDateRangeExpanded = expand;
-    const endInput = document.getElementById('mobileEditTaskEnd') as HTMLInputElement;
-    const toggleBtn = document.getElementById('mobileEditDateRangeToggle');
-    if (!endInput || !toggleBtn) return;
-
-    if (expand) {
-        endInput.classList.remove('task-date-end-collapsed');
-        endInput.classList.add('task-date-end-expanded');
-        toggleBtn.classList.add('expanded');
-    } else {
-        endInput.classList.add('task-date-end-collapsed');
-        endInput.classList.remove('task-date-end-expanded');
-        toggleBtn.classList.remove('expanded');
-        const startInput = document.getElementById('mobileEditTaskStart') as HTMLInputElement;
-        if (startInput?.value) endInput.value = startInput.value;
-    }
-    updateMobileDuration();
-}
 
 function mobileDateISO(date: Date): string {
     const y = date.getFullYear();
@@ -268,6 +243,473 @@ function mobileDateISO(date: Date): string {
     const d = String(date.getDate()).padStart(2, '0');
     return `${y}-${m}-${d}`;
 }
+
+function formatDateChipText(start?: string, end?: string): string {
+    if (!start) return '날짜 설정';
+    const fmt = (d: string) => {
+        const parts = d.split('-');
+        return `${parseInt(parts[1])}/${parseInt(parts[2])}`;
+    };
+    if (!end || start === end) return fmt(start);
+    const days = Math.round((new Date(end).getTime() - new Date(start).getTime()) / 86400000) + 1;
+    return `${fmt(start)}~${fmt(end)} (${days}일)`;
+}
+
+/* ==========================================================================
+   Property Chip Row 렌더링
+   ========================================================================== */
+
+function renderPropChips(task: Task): void {
+    const isLocked = state.isEditLocked;
+
+    // 잠금 상태
+    const chipsContainer = document.getElementById('mobilePropChips');
+    if (chipsContainer) {
+        chipsContainer.classList.toggle('locked', isLocked);
+    }
+
+    // 날짜 칩
+    const dateChip = document.getElementById('mobilePropDateChip');
+    const dateText = document.getElementById('mobilePropDateText');
+    if (dateChip && dateText) {
+        dateChip.style.display = task.isGroup ? 'none' : '';
+        dateText.textContent = formatDateChipText(task.start, task.end);
+        dateChip.classList.toggle('empty', !task.start);
+    }
+
+    // 색상 칩
+    const colorDot = document.getElementById('mobilePropColorDot');
+    if (colorDot) {
+        (colorDot as HTMLElement).style.backgroundColor = task.color || '#4CAF50';
+    }
+
+    // 핀 칩
+    const pinTodayChip = document.getElementById('mobilePropPinTodayChip');
+    const pinTopChip = document.getElementById('mobilePropPinTopChip');
+    if (pinTodayChip) pinTodayChip.style.display = task.pinToToday ? '' : 'none';
+    if (pinTopChip) pinTopChip.style.display = task.pinToTop ? '' : 'none';
+
+    // 태그 칩
+    renderPropTagChips(task.tags || []);
+}
+
+function renderPropTagChips(tags: string[]): void {
+    const container = document.getElementById('mobilePropTags');
+    if (!container) return;
+    container.innerHTML = '';
+
+    const maxShow = 3;
+    tags.slice(0, maxShow).forEach(tag => {
+        const chip = document.createElement('span');
+        chip.className = 'mobile-prop-tag-chip';
+        chip.textContent = getTagLeafName(tag);
+        chip.title = tag;
+        chip.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (state.isEditLocked) return;
+            openTagAddSheet();
+        });
+        container.appendChild(chip);
+    });
+
+    if (tags.length > maxShow) {
+        const more = document.createElement('span');
+        more.className = 'mobile-prop-tag-chip';
+        more.textContent = `+${tags.length - maxShow}`;
+        more.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (state.isEditLocked) return;
+            openTagAddSheet();
+        });
+        container.appendChild(more);
+    }
+}
+
+/* ==========================================================================
+   Property Chip 이벤트
+   ========================================================================== */
+
+function setupPropChipEvents(): void {
+    document.getElementById('mobilePropDateChip')?.addEventListener('click', () => {
+        if (state.isEditLocked) return;
+        openDateSheet();
+    });
+
+    document.getElementById('mobilePropColorChip')?.addEventListener('click', () => {
+        if (state.isEditLocked) return;
+        openColorSheet();
+    });
+
+    document.getElementById('mobilePropAddTagBtn')?.addEventListener('click', () => {
+        if (state.isEditLocked) return;
+        openTagAddSheet();
+    });
+
+    // 핀 칩 클릭 → 토글 off
+    document.getElementById('mobilePropPinTodayChip')?.addEventListener('click', () => {
+        if (state.isEditLocked) return;
+        mobileCurrentPinToday = false;
+        updatePinChipUI();
+        syncPinCheckboxes();
+        scheduleAutoSave();
+    });
+
+    document.getElementById('mobilePropPinTopChip')?.addEventListener('click', () => {
+        if (state.isEditLocked) return;
+        mobileCurrentPinTop = false;
+        updatePinChipUI();
+        syncPinCheckboxes();
+        scheduleAutoSave();
+    });
+}
+
+function updatePinChipUI(): void {
+    const pinTodayChip = document.getElementById('mobilePropPinTodayChip');
+    const pinTopChip = document.getElementById('mobilePropPinTopChip');
+    if (pinTodayChip) pinTodayChip.style.display = mobileCurrentPinToday ? '' : 'none';
+    if (pinTopChip) pinTopChip.style.display = mobileCurrentPinTop ? '' : 'none';
+}
+
+function syncPinCheckboxes(): void {
+    const pinTodayCb = document.getElementById('mobilePropPinToday') as HTMLInputElement;
+    const pinTopCb = document.getElementById('mobilePropPinTop') as HTMLInputElement;
+    if (pinTodayCb) pinTodayCb.checked = mobileCurrentPinToday;
+    if (pinTopCb) pinTopCb.checked = mobileCurrentPinTop;
+}
+
+/* ==========================================================================
+   Date Bottom Sheet
+   ========================================================================== */
+
+function setupDateSheet(): void {
+    document.getElementById('mobileDateSheetBackdrop')?.addEventListener('click', closeDateSheet);
+
+    // 모드 토글 (단일/기간)
+    document.querySelectorAll('#mobileDateSheet .mobile-prop-date-mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const mode = (btn as HTMLElement).dataset.mode as 'single' | 'range';
+            mobileDateMode = mode;
+            updateDateModeUI();
+            if (mode === 'single') {
+                mobileCurrentEnd = mobileCurrentStart;
+            }
+            updateDateChipFromSheet();
+            scheduleAutoSave();
+        });
+    });
+
+    // 날짜 입력 변경
+    document.getElementById('mobilePropDateStart')?.addEventListener('change', () => {
+        const startInput = document.getElementById('mobilePropDateStart') as HTMLInputElement;
+        mobileCurrentStart = startInput?.value || '';
+        if (mobileDateMode === 'single') {
+            mobileCurrentEnd = mobileCurrentStart;
+        }
+        updateDateSheetDuration();
+        updateDateChipFromSheet();
+        scheduleAutoSave();
+    });
+
+    document.getElementById('mobilePropDateEnd')?.addEventListener('change', () => {
+        const endInput = document.getElementById('mobilePropDateEnd') as HTMLInputElement;
+        mobileCurrentEnd = endInput?.value || '';
+        updateDateSheetDuration();
+        updateDateChipFromSheet();
+        scheduleAutoSave();
+    });
+
+    // 프리셋 버튼
+    document.querySelectorAll('#mobileDateSheet .task-date-preset').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const preset = (btn as HTMLElement).dataset.preset;
+            if (preset === 'today') {
+                const today = mobileDateISO(new Date());
+                mobileCurrentStart = today;
+                mobileCurrentEnd = today;
+                mobileDateMode = 'single';
+            } else {
+                const days = parseInt((btn as HTMLElement).dataset.days || '0', 10);
+                if (days > 0) {
+                    const startDate = new Date();
+                    const endDate = new Date();
+                    endDate.setDate(endDate.getDate() + days - 1);
+                    if (!mobileCurrentStart) mobileCurrentStart = mobileDateISO(startDate);
+                    mobileCurrentEnd = mobileDateISO(endDate);
+                    mobileDateMode = 'range';
+                }
+            }
+            fillDateSheetInputs();
+            updateDateModeUI();
+            updateDateSheetDuration();
+            updateDateChipFromSheet();
+            scheduleAutoSave();
+            // 프리셋 선택 후 자동 닫기
+            setTimeout(closeDateSheet, 300);
+        });
+    });
+
+    // 날짜 초기화
+    document.getElementById('mobilePropDateClear')?.addEventListener('click', () => {
+        mobileCurrentStart = '';
+        mobileCurrentEnd = '';
+        mobileDateMode = 'single';
+        fillDateSheetInputs();
+        updateDateModeUI();
+        updateDateSheetDuration();
+        updateDateChipFromSheet();
+        scheduleAutoSave();
+        setTimeout(closeDateSheet, 300);
+    });
+}
+
+function openDateSheet(): void {
+    fillDateSheetInputs();
+    updateDateModeUI();
+    updateDateSheetDuration();
+
+    const sheet = document.getElementById('mobileDateSheet');
+    const backdrop = document.getElementById('mobileDateSheetBackdrop');
+    sheet?.classList.add('active');
+    backdrop?.classList.add('active');
+}
+
+function closeDateSheet(): void {
+    const sheet = document.getElementById('mobileDateSheet');
+    const backdrop = document.getElementById('mobileDateSheetBackdrop');
+    sheet?.classList.remove('active');
+    backdrop?.classList.remove('active');
+}
+
+function fillDateSheetInputs(): void {
+    const startInput = document.getElementById('mobilePropDateStart') as HTMLInputElement;
+    const endInput = document.getElementById('mobilePropDateEnd') as HTMLInputElement;
+    if (startInput) startInput.value = mobileCurrentStart;
+    if (endInput) endInput.value = mobileCurrentEnd;
+}
+
+function updateDateModeUI(): void {
+    document.querySelectorAll('#mobileDateSheet .mobile-prop-date-mode-btn').forEach(btn => {
+        btn.classList.toggle('active', (btn as HTMLElement).dataset.mode === mobileDateMode);
+    });
+    const endRow = document.getElementById('mobilePropDateEndRow');
+    if (endRow) endRow.style.display = mobileDateMode === 'range' ? '' : 'none';
+}
+
+function updateDateSheetDuration(): void {
+    const el = document.getElementById('mobilePropDateDuration');
+    if (!el) return;
+    if (!mobileCurrentStart || !mobileCurrentEnd || mobileCurrentStart === mobileCurrentEnd) {
+        el.textContent = '';
+        return;
+    }
+    const days = Math.round((new Date(mobileCurrentEnd).getTime() - new Date(mobileCurrentStart).getTime()) / 86400000) + 1;
+    el.textContent = days > 0 ? `${days}일간` : '';
+}
+
+function updateDateChipFromSheet(): void {
+    const dateText = document.getElementById('mobilePropDateText');
+    const dateChip = document.getElementById('mobilePropDateChip');
+    if (dateText) dateText.textContent = formatDateChipText(mobileCurrentStart, mobileCurrentEnd);
+    if (dateChip) dateChip.classList.toggle('empty', !mobileCurrentStart);
+}
+
+/* ==========================================================================
+   Color Bottom Sheet
+   ========================================================================== */
+
+function setupColorSheet(): void {
+    document.getElementById('mobileColorSheetBackdrop')?.addEventListener('click', closeColorSheet);
+
+    // 프리셋 스와치 클릭
+    document.querySelectorAll('#mobilePropColorGrid .mobile-prop-color-swatch').forEach(swatch => {
+        swatch.addEventListener('click', () => {
+            const color = (swatch as HTMLElement).dataset.color;
+            if (color) {
+                mobileCurrentColor = color;
+                updateColorSwatchSelection();
+                updateColorChipUI();
+                scheduleAutoSave();
+                setTimeout(closeColorSheet, 200);
+            }
+        });
+    });
+
+    // 커스텀 색상
+    document.getElementById('mobilePropColorCustom')?.addEventListener('input', () => {
+        const input = document.getElementById('mobilePropColorCustom') as HTMLInputElement;
+        if (input) {
+            mobileCurrentColor = input.value;
+            updateColorSwatchSelection();
+            updateColorChipUI();
+            scheduleAutoSave();
+        }
+    });
+}
+
+function openColorSheet(): void {
+    const customInput = document.getElementById('mobilePropColorCustom') as HTMLInputElement;
+    if (customInput) customInput.value = mobileCurrentColor;
+    updateColorSwatchSelection();
+    renderMobileColorHistory();
+
+    const sheet = document.getElementById('mobileColorSheet');
+    const backdrop = document.getElementById('mobileColorSheetBackdrop');
+    sheet?.classList.add('active');
+    backdrop?.classList.add('active');
+}
+
+function renderMobileColorHistory(): void {
+    const recentContainer = document.getElementById('mobilePropColorRecent');
+    const frequentContainer = document.getElementById('mobilePropColorFrequent');
+    const historyContainer = document.getElementById('mobilePropColorHistory');
+    if (!recentContainer || !frequentContainer) return;
+
+    const recent = colorManager.getRecentColors();
+    const frequent = colorManager.getFrequentColors();
+
+    // 둘 다 비어있으면 히스토리 섹션 숨기기
+    if (recent.length === 0 && frequent.length === 0) {
+        if (historyContainer) historyContainer.style.display = 'none';
+        return;
+    }
+    if (historyContainer) historyContainer.style.display = '';
+
+    // 최근 사용
+    recentContainer.innerHTML = '';
+    if (recent.length === 0) {
+        recentContainer.innerHTML = '<span class="mobile-prop-color-empty">아직 없음</span>';
+    } else {
+        recent.forEach(color => {
+            recentContainer.appendChild(createMobileColorHistorySwatch(color));
+        });
+    }
+
+    // 자주 사용
+    frequentContainer.innerHTML = '';
+    if (frequent.length === 0) {
+        frequentContainer.innerHTML = '<span class="mobile-prop-color-empty">아직 없음</span>';
+    } else {
+        frequent.forEach(usage => {
+            frequentContainer.appendChild(createMobileColorHistorySwatch(usage.color, usage.count));
+        });
+    }
+}
+
+function createMobileColorHistorySwatch(color: string, count?: number): HTMLElement {
+    const swatch = document.createElement('button');
+    swatch.type = 'button';
+    swatch.className = 'mobile-prop-color-swatch-sm';
+    swatch.style.backgroundColor = color;
+    swatch.title = color;
+    if (color.toUpperCase() === mobileCurrentColor.toUpperCase()) {
+        swatch.classList.add('selected');
+    }
+    if (count && count > 1) {
+        const badge = document.createElement('span');
+        badge.className = 'mobile-prop-color-count';
+        badge.textContent = String(count);
+        swatch.appendChild(badge);
+    }
+    swatch.addEventListener('click', () => {
+        mobileCurrentColor = color;
+        updateColorSwatchSelection();
+        updateColorChipUI();
+        scheduleAutoSave();
+        setTimeout(closeColorSheet, 200);
+    });
+    return swatch;
+}
+
+function closeColorSheet(): void {
+    const sheet = document.getElementById('mobileColorSheet');
+    const backdrop = document.getElementById('mobileColorSheetBackdrop');
+    sheet?.classList.remove('active');
+    backdrop?.classList.remove('active');
+}
+
+function updateColorSwatchSelection(): void {
+    document.querySelectorAll('#mobilePropColorGrid .mobile-prop-color-swatch').forEach(swatch => {
+        const isMatch = (swatch as HTMLElement).dataset.color?.toLowerCase() === mobileCurrentColor.toLowerCase();
+        swatch.classList.toggle('selected', isMatch);
+    });
+}
+
+function updateColorChipUI(): void {
+    const colorDot = document.getElementById('mobilePropColorDot');
+    if (colorDot) (colorDot as HTMLElement).style.backgroundColor = mobileCurrentColor;
+}
+
+/* ==========================================================================
+   Tag Add Bottom Sheet
+   ========================================================================== */
+
+function setupTagAddSheet(): void {
+    document.getElementById('mobileTagAddSheetBackdrop')?.addEventListener('click', closeTagAddSheet);
+}
+
+function openTagAddSheet(): void {
+    renderTagAddSheetChips();
+
+    const mobileTagsInput = document.getElementById('mobileEditTagsInput') as HTMLInputElement;
+    const mobileTagsAutocomplete = document.getElementById('mobileTagsAutocomplete') as HTMLElement;
+    const chipContainer = document.getElementById('mobilePropTagCurrentChips') as HTMLElement;
+
+    if (mobileTagsInput && mobileTagsAutocomplete && chipContainer) {
+        mobileTagsInput.value = '';
+        mobileTagsInput.disabled = false;
+        // 태그 입력 재초기화 (시트가 열릴 때마다)
+        initTagInput(
+            mobileTagsInput,
+            chipContainer,
+            mobileTagsAutocomplete,
+            () => mobileCurrentTags,
+            (newTags) => {
+                mobileCurrentTags = newTags;
+                renderPropTagChips(mobileCurrentTags);
+                renderTagAddSheetChips();
+                scheduleAutoSave();
+            }
+        );
+    }
+
+    const sheet = document.getElementById('mobileTagAddSheet');
+    const backdrop = document.getElementById('mobileTagAddSheetBackdrop');
+    sheet?.classList.add('active');
+    backdrop?.classList.add('active');
+
+    // 인풋 포커스
+    setTimeout(() => mobileTagsInput?.focus(), 300);
+}
+
+function closeTagAddSheet(): void {
+    const sheet = document.getElementById('mobileTagAddSheet');
+    const backdrop = document.getElementById('mobileTagAddSheetBackdrop');
+    sheet?.classList.remove('active');
+    backdrop?.classList.remove('active');
+}
+
+function renderTagAddSheetChips(): void {
+    const container = document.getElementById('mobilePropTagCurrentChips');
+    if (!container) return;
+    container.innerHTML = '';
+
+    mobileCurrentTags.forEach(tag => {
+        const chip = document.createElement('span');
+        chip.className = 'mobile-prop-tag-current-chip';
+        chip.innerHTML = `${getTagLeafName(tag)}<span class="remove-tag" title="${tag}">✕</span>`;
+        chip.querySelector('.remove-tag')?.addEventListener('click', () => {
+            mobileCurrentTags = mobileCurrentTags.filter(t => t !== tag);
+            renderPropTagChips(mobileCurrentTags);
+            renderTagAddSheetChips();
+            scheduleAutoSave();
+        });
+        container.appendChild(chip);
+    });
+}
+
+/* ==========================================================================
+   인라인 에디터: loadTaskInEditor
+   ========================================================================== */
 
 export function loadTaskInEditor(taskId: string): void {
     const task = state.tasks.find(t => t.id === taskId);
@@ -284,48 +726,38 @@ export function loadTaskInEditor(taskId: string): void {
     const emptyState = document.getElementById('mobileEditEmpty');
     const editForm = document.getElementById('mobileEditForm');
     if (emptyState) emptyState.style.display = 'none';
-    if (editForm) editForm.style.display = 'block';
+    if (editForm) editForm.style.display = '';
 
-    // 폼 필드 채우기
+    // 제목 + 설명
     const taskIdInput = document.getElementById('mobileEditTaskId') as HTMLInputElement;
     const nameInput = document.getElementById('mobileEditTaskName') as HTMLInputElement;
-    const startInput = document.getElementById('mobileEditTaskStart') as HTMLInputElement;
-    const endInput = document.getElementById('mobileEditTaskEnd') as HTMLInputElement;
     const descTextarea = document.getElementById('mobileEditTaskDescription') as HTMLTextAreaElement;
-    const colorInput = document.getElementById('mobileEditTaskColor') as HTMLInputElement;
-    const colorPreview = document.getElementById('mobileEditColorPreview') as HTMLElement;
-    const pinTodayCheckbox = document.getElementById('mobileEditPinToToday') as HTMLInputElement;
-    const pinTopCheckbox = document.getElementById('mobileEditPinToTop') as HTMLInputElement;
-    const datesRow = document.getElementById('mobileEditDatesRow') as HTMLElement;
 
     if (taskIdInput) taskIdInput.value = task.id;
     if (nameInput) nameInput.value = task.name;
     if (descTextarea) descTextarea.value = task.description || '';
-    if (colorInput) colorInput.value = task.color || '#4CAF50';
-    if (colorPreview) colorPreview.style.backgroundColor = colorInput?.value || '';
-    if (pinTodayCheckbox) pinTodayCheckbox.checked = task.pinToToday || false;
-    if (pinTopCheckbox) pinTopCheckbox.checked = task.pinToTop || false;
 
-    // 그룹이면 날짜 필드 숨김
-    if (datesRow) {
-        datesRow.style.display = task.isGroup ? 'none' : 'flex';
-    }
-    if (!task.isGroup) {
-        if (startInput) startInput.value = task.start || '';
-        if (endInput) endInput.value = task.end || '';
-        // 단일 날짜 vs 기간 모드 판별
-        const sameDay = !task.start || !task.end || task.start === task.end;
-        toggleMobileDateRange(!sameDay);
-        updateMobileDuration();
-    }
+    // 모듈 상태에 메타데이터 로드
+    mobileCurrentColor = task.color || '#4CAF50';
+    mobileCurrentStart = task.start || '';
+    mobileCurrentEnd = task.end || '';
+    mobileCurrentPinToday = task.pinToToday || false;
+    mobileCurrentPinTop = task.pinToTop || false;
+    mobileCurrentTags = [...(task.tags || [])];
+    mobileDateMode = (!task.start || !task.end || task.start === task.end) ? 'single' : 'range';
 
-    // 잠금 상태에 따른 입력 비활성화
+    // 잠금 상태
     const isLocked = state.isEditLocked;
-    [nameInput, startInput, endInput, descTextarea, colorInput, pinTodayCheckbox, pinTopCheckbox].forEach(el => {
-        if (el) el.disabled = isLocked;
-    });
+    if (nameInput) nameInput.disabled = isLocked;
+    if (descTextarea) descTextarea.disabled = isLocked;
 
-    // 마크다운 미리보기 초기화 (편집 모드로)
+    // Property Chip Row 렌더링
+    renderPropChips(task);
+
+    // 액션 시트 핀 체크박스 동기화
+    syncPinCheckboxes();
+
+    // 마크다운 미리보기 초기화
     resetMarkdownPreview();
 
     // 사이드바 선택 상태 업데이트
@@ -340,29 +772,6 @@ export function loadTaskInEditor(taskId: string): void {
         if (imgBtn && imgInput && descArea && descTextarea) {
             initImageUpload(descTextarea, imgBtn, imgInput, descArea);
             isImageUploadInit = true;
-        }
-    }
-
-    // 태그 초기화
-    mobileCurrentTags = [...(task.tags || [])];
-    const mobileTagsChips = document.getElementById('mobileTagsChips') as HTMLElement;
-    const mobileTagsInput = document.getElementById('mobileEditTagsInput') as HTMLInputElement;
-    const mobileTagsAutocomplete = document.getElementById('mobileTagsAutocomplete') as HTMLElement;
-
-    if (mobileTagsChips && mobileTagsInput && mobileTagsAutocomplete) {
-        if (isLocked) {
-            renderTagChips(mobileTagsChips, mobileCurrentTags, null);
-            mobileTagsInput.style.display = 'none';
-        } else {
-            mobileTagsInput.style.display = '';
-            mobileTagsInput.disabled = false;
-            initTagInput(
-                mobileTagsInput,
-                mobileTagsChips,
-                mobileTagsAutocomplete,
-                () => mobileCurrentTags,
-                (newTags) => { mobileCurrentTags = newTags; scheduleAutoSave(); }
-            );
         }
     }
 }
@@ -381,75 +790,12 @@ function updateSidebarSelection(): void {
    ========================================================================== */
 
 function setupInlineEditorEvents(): void {
-    const fieldsToWatch = [
-        'mobileEditTaskName', 'mobileEditTaskStart', 'mobileEditTaskEnd',
-        'mobileEditTaskDescription', 'mobileEditTaskColor',
-        'mobileEditPinToToday', 'mobileEditPinToTop'
-    ];
+    // 제목과 설명만 감시 (메타데이터는 바텀 시트에서 처리)
+    const fieldsToWatch = ['mobileEditTaskName', 'mobileEditTaskDescription'];
 
     fieldsToWatch.forEach(id => {
         const el = document.getElementById(id);
-        if (!el) return;
-
-        const eventType = (el instanceof HTMLInputElement &&
-            (el.type === 'checkbox' || el.type === 'color')) ? 'change' : 'input';
-
-        el.addEventListener(eventType, () => {
-            scheduleAutoSave();
-        });
-    });
-
-    // 색상 미리보기 업데이트
-    const colorInput = document.getElementById('mobileEditTaskColor') as HTMLInputElement;
-    const colorPreview = document.getElementById('mobileEditColorPreview') as HTMLElement;
-    colorInput?.addEventListener('input', () => {
-        if (colorPreview) colorPreview.style.backgroundColor = colorInput.value;
-    });
-
-    // 시작일 변경 시 단일 모드면 종료일 자동 동기화
-    const startInput = document.getElementById('mobileEditTaskStart') as HTMLInputElement;
-    const endInput = document.getElementById('mobileEditTaskEnd') as HTMLInputElement;
-    startInput?.addEventListener('change', () => {
-        if (!isMobileDateRangeExpanded && endInput) {
-            endInput.value = startInput.value;
-        }
-        updateMobileDuration();
-    });
-    endInput?.addEventListener('change', () => updateMobileDuration());
-
-    // ~ 토글 버튼
-    const toggleBtn = document.getElementById('mobileEditDateRangeToggle');
-    toggleBtn?.addEventListener('click', () => {
-        toggleMobileDateRange(!isMobileDateRangeExpanded);
-        scheduleAutoSave();
-    });
-
-    // 날짜 프리셋 버튼 (모바일)
-    document.querySelectorAll('#mobileEditDatesRow .task-date-preset').forEach(btn => {
-        btn.addEventListener('click', () => {
-            const mStartInput = document.getElementById('mobileEditTaskStart') as HTMLInputElement;
-            const mEndInput = document.getElementById('mobileEditTaskEnd') as HTMLInputElement;
-            if (!mStartInput || !mEndInput) return;
-
-            const preset = (btn as HTMLElement).dataset.preset;
-            if (preset === 'today') {
-                const today = mobileDateISO(new Date());
-                mStartInput.value = today;
-                mEndInput.value = today;
-                toggleMobileDateRange(false);
-            } else {
-                const days = parseInt((btn as HTMLElement).dataset.days || '0', 10);
-                if (days > 0) {
-                    const startDate = new Date();
-                    const endDate = new Date();
-                    endDate.setDate(endDate.getDate() + days - 1);
-                    if (!mStartInput.value) mStartInput.value = mobileDateISO(startDate);
-                    mEndInput.value = mobileDateISO(endDate);
-                    toggleMobileDateRange(true);
-                }
-            }
-            scheduleAutoSave();
-        });
+        el?.addEventListener('input', () => scheduleAutoSave());
     });
 }
 
@@ -467,22 +813,18 @@ async function autoSaveCurrentTask(): Promise<void> {
     if (!task) return;
 
     const nameInput = document.getElementById('mobileEditTaskName') as HTMLInputElement;
-    const startInput = document.getElementById('mobileEditTaskStart') as HTMLInputElement;
-    const endInput = document.getElementById('mobileEditTaskEnd') as HTMLInputElement;
     const descTextarea = document.getElementById('mobileEditTaskDescription') as HTMLTextAreaElement;
-    const colorInput = document.getElementById('mobileEditTaskColor') as HTMLInputElement;
-    const pinTodayCheckbox = document.getElementById('mobileEditPinToToday') as HTMLInputElement;
-    const pinTopCheckbox = document.getElementById('mobileEditPinToTop') as HTMLInputElement;
 
     const newName = nameInput?.value?.trim();
-    if (!newName) return; // 빈 이름은 저장하지 않음
+    if (!newName) return;
 
     // 작업 객체 업데이트
     task.name = newName;
     task.description = descTextarea?.value || '';
-    task.color = colorInput?.value || task.color;
-    task.pinToToday = pinTodayCheckbox?.checked || false;
-    task.pinToTop = pinTopCheckbox?.checked || false;
+    task.color = mobileCurrentColor;
+    colorManager.addColor(mobileCurrentColor);
+    task.pinToToday = mobileCurrentPinToday;
+    task.pinToTop = mobileCurrentPinTop;
     task.tags = [...mobileCurrentTags];
 
     // 인라인 태그 병합
@@ -492,10 +834,9 @@ async function autoSaveCurrentTask(): Promise<void> {
     }
 
     if (!task.isGroup) {
-        const newStart = startInput?.value;
-        let newEnd = endInput?.value;
-        // 단일 날짜 모드: 종료일이 비거나 접힘 상태이면 시작일로 채움
-        if (newStart && (!newEnd || !isMobileDateRangeExpanded)) {
+        const newStart = mobileCurrentStart;
+        let newEnd = mobileCurrentEnd;
+        if (newStart && (!newEnd || mobileDateMode === 'single')) {
             newEnd = newStart;
         }
         if (newStart && newEnd) {
@@ -510,8 +851,6 @@ async function autoSaveCurrentTask(): Promise<void> {
 
     try {
         markDirtyTask(currentEditingTaskId!);
-
-        // 사이드바 항목 이름/색상 업데이트
         updateSidebarItemInfo(task.id, task.name, task.color);
     } catch (error) {
         console.error('[MobileEditor] Auto-save failed:', error);
@@ -542,7 +881,6 @@ function setupMarkdownToggle(): void {
         const preview = document.getElementById('mobileEditDescriptionPreview') as HTMLElement;
 
         if (isMarkdownPreviewActive && descTextarea && preview) {
-            // 마크다운 렌더링
             let content = descTextarea.value || '';
             content = convertYouTubeLinks(content);
             if (typeof marked !== 'undefined') {
@@ -554,7 +892,6 @@ function setupMarkdownToggle(): void {
             preview.style.display = 'block';
             toggleBtn?.classList.add('active');
         } else if (descTextarea && preview) {
-            // 편집 모드로 돌아가기
             descTextarea.style.display = 'block';
             preview.style.display = 'none';
             toggleBtn?.classList.remove('active');
@@ -603,22 +940,16 @@ function resetMarkdownPreview(): void {
    ========================================================================== */
 
 function setupMobileTopBarActions(): void {
-    // 잠금 버튼 - 데스크톱 버튼 클릭을 위임
-    // 아이콘/상태 갱신은 auth.ts의 lockEditing/attemptUnlock에서 updateMobileLockIcon 호출로 처리
     const lockBtn = document.getElementById('mobileLockBtn');
     lockBtn?.addEventListener('click', () => {
         const desktopLockBtn = document.getElementById('editLockToggleButton');
         desktopLockBtn?.click();
     });
 
-    // 더보기 버튼 → 액션 시트 열기
     const moreBtn = document.getElementById('mobileMoreBtn');
     moreBtn?.addEventListener('click', openMobileActionSheet);
 }
 
-/**
- * 모바일 잠금 아이콘 상태 업데이트
- */
 export function updateMobileLockIcon(): void {
     const lockBtn = document.getElementById('mobileLockBtn');
     if (!lockBtn) return;
@@ -670,9 +1001,28 @@ function setupMobileActionSheet(): void {
         closeMobileActionSheet();
         document.getElementById('project-switch-btn-mobile')?.click();
     });
+
+    // 핀 토글
+    const pinTodayCb = document.getElementById('mobilePropPinToday') as HTMLInputElement;
+    const pinTopCb = document.getElementById('mobilePropPinTop') as HTMLInputElement;
+
+    pinTodayCb?.addEventListener('change', () => {
+        mobileCurrentPinToday = pinTodayCb.checked;
+        updatePinChipUI();
+        scheduleAutoSave();
+    });
+
+    pinTopCb?.addEventListener('change', () => {
+        mobileCurrentPinTop = pinTopCb.checked;
+        updatePinChipUI();
+        scheduleAutoSave();
+    });
 }
 
 function openMobileActionSheet(): void {
+    // 핀 체크박스를 현재 상태로 동기화
+    syncPinCheckboxes();
+
     const sheet = document.getElementById('mobileActionSheet');
     const backdrop = document.getElementById('mobileActionSheetBackdrop');
     sheet?.classList.add('active');
@@ -691,17 +1041,14 @@ function closeMobileActionSheet(): void {
    ========================================================================== */
 
 function setupSidebarActions(): void {
-    // 작업 추가 (FAB)
     document.getElementById('mobileFabAddTask')?.addEventListener('click', async () => {
         if (state.isEditLocked) return;
         const newTaskId = await addTask(null, 'task');
-        // addTask 내부에서 renderGantt → refreshMobileEditor가 이미 호출됨
         if (newTaskId) {
             loadTaskInEditor(newTaskId);
         }
     });
 
-    // 그룹 추가 (FAB)
     document.getElementById('mobileFabAddGroup')?.addEventListener('click', async () => {
         if (state.isEditLocked) return;
         const newTaskId = await addTask(null, 'group');
@@ -710,7 +1057,6 @@ function setupSidebarActions(): void {
         }
     });
 
-    // 프로젝트 전환 버튼
     document.getElementById('mobileSidebarProjectSwitchBtn')?.addEventListener('click', () => {
         closeSidebar();
         document.getElementById('project-switch-btn-mobile')?.click();
@@ -753,7 +1099,6 @@ function syncProjectName(): void {
     if (mobileProjectName && desktopProjectDisplay) {
         mobileProjectName.textContent = desktopProjectDisplay.textContent || '프로젝트';
 
-        // MutationObserver로 프로젝트 이름 변경 감지
         const observer = new MutationObserver(() => {
             mobileProjectName.textContent = desktopProjectDisplay.textContent || '프로젝트';
         });
@@ -766,13 +1111,8 @@ function syncProjectName(): void {
    ========================================================================== */
 
 function setupMobileTagFilter(): void {
-    // 🏷️ 태그 필터 버튼
     document.getElementById('mobileTagFilterBtn')?.addEventListener('click', openMobileTagSheet);
-
-    // 태그 시트 백드롭
     document.getElementById('mobileTagSheetBackdrop')?.addEventListener('click', closeMobileTagSheet);
-
-    // 필터 배너 닫기 버튼
     document.getElementById('mobileTagFilterClear')?.addEventListener('click', () => {
         setMobileTagFilter(null);
     });
@@ -798,7 +1138,6 @@ function renderMobileTagSheetList(): void {
     if (!listContainer) return;
     listContainer.innerHTML = '';
 
-    // "전체 보기" 항목
     const allItem = document.createElement('div');
     allItem.className = `mobile-tag-tree-item${!mobileTagFilter ? ' selected' : ''}`;
     allItem.innerHTML = `
@@ -813,7 +1152,6 @@ function renderMobileTagSheetList(): void {
     });
     listContainer.appendChild(allItem);
 
-    // 트리 빌드 (tagSidebar.ts 재사용)
     const tree = buildTagTree(state.tasks);
     if (tree.length === 0) return;
 
@@ -829,14 +1167,12 @@ function renderMobileTagTreeNodes(container: HTMLElement, nodes: TagTreeNode[], 
         contentEl.className = 'mobile-tag-tree-item';
         contentEl.style.paddingLeft = (16 + depth * 20) + 'px';
 
-        // 선택 상태
         if (mobileTagFilter === node.fullPath) {
             contentEl.classList.add('selected');
         }
 
         const isCollapsed = mobileTagTreeCollapsed[node.fullPath] ?? false;
 
-        // 토글 아이콘
         const toggleEl = document.createElement('span');
         toggleEl.className = 'mobile-tag-tree-toggle';
         if (node.children.length > 0) {
@@ -849,25 +1185,21 @@ function renderMobileTagTreeNodes(container: HTMLElement, nodes: TagTreeNode[], 
         }
         contentEl.appendChild(toggleEl);
 
-        // 아이콘
         const iconEl = document.createElement('span');
         iconEl.className = 'mobile-tag-tree-icon';
         iconEl.textContent = node.children.length > 0 ? '📁' : '🏷️';
         contentEl.appendChild(iconEl);
 
-        // 라벨
         const labelEl = document.createElement('span');
         labelEl.className = 'mobile-tag-tree-label';
         labelEl.textContent = node.name;
         contentEl.appendChild(labelEl);
 
-        // 카운트
         const countEl = document.createElement('span');
         countEl.className = 'mobile-tag-tree-count';
         countEl.textContent = String(node.taskCount);
         contentEl.appendChild(countEl);
 
-        // 클릭 → 필터 적용 + 시트 닫기
         contentEl.addEventListener('click', () => {
             setMobileTagFilter(node.fullPath);
             closeMobileTagSheet();
@@ -875,7 +1207,6 @@ function renderMobileTagTreeNodes(container: HTMLElement, nodes: TagTreeNode[], 
 
         nodeEl.appendChild(contentEl);
 
-        // 자식 노드 (접힘 상태가 아닐 때)
         if (node.children.length > 0 && !isCollapsed) {
             const childrenEl = document.createElement('div');
             childrenEl.className = 'mobile-tag-tree-children';
@@ -890,7 +1221,6 @@ function renderMobileTagTreeNodes(container: HTMLElement, nodes: TagTreeNode[], 
 function setMobileTagFilter(tag: string | null): void {
     mobileTagFilter = tag;
 
-    // 필터 배너 업데이트
     const banner = document.getElementById('mobileTagFilterBanner');
     const label = document.getElementById('mobileTagFilterLabel');
     if (banner && label) {
@@ -903,13 +1233,11 @@ function setMobileTagFilter(tag: string | null): void {
         }
     }
 
-    // 🏷️ 버튼 활성 상태
     const btn = document.getElementById('mobileTagFilterBtn');
     if (btn) {
         btn.classList.toggle('active', !!tag);
     }
 
-    // 사이드바 다시 렌더링
     renderSidebarList();
 }
 
@@ -917,9 +1245,6 @@ function setMobileTagFilter(tag: string | null): void {
    외부 호출용 API
    ========================================================================== */
 
-/**
- * 모바일 에디터 전체 갱신 (renderGantt 후 호출)
- */
 export function refreshMobileEditor(): void {
     if (!isMobileMode) return;
     renderSidebarList();
