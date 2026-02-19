@@ -125,11 +125,45 @@ export class MonacoEditorAdapter {
             fontFamily: "'Noto Sans KR', sans-serif",
             padding: { top: 12, bottom: 12 },
             automaticLayout: true,
+            quickSuggestions: false,
+            suggestOnTriggerCharacters: false,
+            wordBasedSuggestions: 'off',
+            parameterHints: { enabled: false },
             scrollbar: {
                 vertical: 'auto',
                 horizontal: 'hidden',
                 verticalScrollbarSize: 8,
             },
+        });
+
+        // 마크다운 문법 자동 감싸기: 선택 텍스트가 있을 때 특정 문자 입력 시 감싸기
+        const SURROUND_PAIRS: Record<string, [string, string]> = {
+            '*': ['*', '*'],
+            '~': ['~~', '~~'],
+            '`': ['`', '`'],
+            '$': ['$', '$'],
+        };
+
+        this.editor.onKeyDown((e) => {
+            const selection = this.editor!.getSelection();
+            if (!selection || selection.isEmpty()) return;
+
+            const key = e.browserEvent.key;
+            const pair = SURROUND_PAIRS[key];
+            if (!pair) return;
+
+            e.preventDefault();
+            e.stopPropagation();
+
+            const model = this.editor!.getModel()!;
+            const selectedText = model.getValueInRange(selection);
+            const [open, close] = pair;
+
+            this.editor!.executeEdits('surround', [{
+                range: selection,
+                text: open + selectedText + close,
+                forceMoveMarkers: true,
+            }]);
         });
 
         // 내용 변경 시 hidden textarea 동기화 + input 이벤트 dispatch
