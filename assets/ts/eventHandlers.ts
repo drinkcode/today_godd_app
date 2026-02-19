@@ -233,15 +233,6 @@ export async function captureThumbnail(): Promise<void> {
  */
 export const buttonBindings: ButtonBinding[] = [
     {
-        elementId: 'addRootGroupButton',
-        event: 'click',
-        description: '루트 그룹 추가',
-        handler: async () => {
-            const name = prompt("새 그룹의 이름을 입력하세요:", "새 그룹");
-            if (name) await addTask(null, 'group', name);
-        },
-    },
-    {
         elementId: 'addRootTaskButton',
         event: 'click',
         description: '루트 작업 추가',

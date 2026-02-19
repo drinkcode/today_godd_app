@@ -94,7 +94,6 @@ export function showPasswordModal(title?: string, label?: string): Promise<strin
 export function updateEditButtonStates(): void {
     const editButtons = [
         document.getElementById('addRootTaskButton'),
-        document.getElementById('addRootGroupButton'),
         document.getElementById('deleteSelectedButton')
     ];
 

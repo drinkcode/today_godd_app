@@ -124,8 +124,7 @@
             </div>
         </div>
         <div class="mobile-fab-container" id="mobileFabContainer">
-            <button class="mobile-fab" id="mobileFabAddTask" title="작업 추가" disabled>+ T</button>
-            <button class="mobile-fab" id="mobileFabAddGroup" title="그룹 추가" disabled>+ G</button>
+            <button class="mobile-fab" id="mobileFabAdd" title="추가" disabled>+</button>
         </div>
     </div>
 </div>
@@ -141,6 +140,10 @@
     <label class="mobile-action-sheet-toggle">
         <span>📍 최상단 고정</span>
         <input type="checkbox" id="mobilePropPinTop">
+    </label>
+    <label class="mobile-action-sheet-toggle">
+        <span>📁 그룹</span>
+        <input type="checkbox" id="mobilePropIsGroup">
     </label>
     <div class="mobile-action-sheet-divider"></div>
     <button class="mobile-action-sheet-item" id="mobileActionSetDefaults">초기값 설정</button>
@@ -282,8 +285,7 @@
         </div>
         <button id="todayButton">오늘</button>
         <button id="toggleTaskNameBtn">작업명 위치 변경</button>
-        <button id="addRootTaskButton" style="margin-left: 10px;" disabled>최상위 작업 추가</button>
-        <button id="addRootGroupButton" disabled>최상위 그룹 추가</button>
+        <button id="addRootTaskButton" style="margin-left: 10px;" disabled>추가</button>
         <button id="deleteSelectedButton" disabled>선택 항목 삭제</button>
         <button id="setDefaultValuesButton">초기값 설정</button>
         <button id="baselineToggleButton" style="margin-left: 10px;">기준선 설정</button>
@@ -463,6 +465,12 @@
                             <label class="checkbox-label">
                                 <input type="checkbox" id="editPinToTop">
                                 <span>최상단 고정</span>
+                            </label>
+                        </div>
+                        <div class="form-group">
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="editIsGroup">
+                                <span>📁 그룹으로 설정</span>
                             </label>
                         </div>
                         <div class="form-group">

@@ -171,6 +171,7 @@ export function openEditTaskModal(taskId: string, readOnly: boolean = false): vo
     const taskDatesGroupElement = document.getElementById('editTaskDatesGroup') as HTMLElement;
     const pinToTodayCheckbox = document.getElementById('editPinToToday') as HTMLInputElement;
     const pinToTopCheckbox = document.getElementById('editPinToTop') as HTMLInputElement;
+    const isGroupCheckbox = document.getElementById('editIsGroup') as HTMLInputElement;
 
     // 읽기 전용 모드 설정
     if (readOnly) {
@@ -236,6 +237,12 @@ export function openEditTaskModal(taskId: string, readOnly: boolean = false): vo
     // pinToTop 체크박스 설정
     if (pinToTopCheckbox) {
         pinToTopCheckbox.checked = task.pinToTop || false;
+    }
+
+    // isGroup 체크박스 설정
+    if (isGroupCheckbox) {
+        isGroupCheckbox.checked = task.isGroup || false;
+        isGroupCheckbox.disabled = readOnly;
     }
 
     // 색상 변경 이벤트 핸들러
@@ -355,6 +362,15 @@ export function openEditTaskModal(taskId: string, readOnly: boolean = false): vo
         taskDescriptionTextarea.addEventListener('input', () => scheduleDesktopAutoSave());
         pinToTodayCheckbox?.addEventListener('change', () => scheduleDesktopAutoSave());
         pinToTopCheckbox?.addEventListener('change', () => scheduleDesktopAutoSave());
+        isGroupCheckbox?.addEventListener('change', () => {
+            // 그룹 ↔ 작업 전환 시 날짜 필드 표시/숨김
+            if (isGroupCheckbox.checked) {
+                taskDatesGroupElement.style.display = 'none';
+            } else {
+                taskDatesGroupElement.style.display = 'block';
+            }
+            scheduleDesktopAutoSave();
+        });
     }
 
     // Monaco 에디터 초기화 (데스크톱 전용)
@@ -590,6 +606,8 @@ async function saveTaskChanges(): Promise<void> {
     const pinToToday = pinToTodayCheckbox ? pinToTodayCheckbox.checked : false;
     const pinToTopCheckbox = (document.getElementById('editPinToTop') as HTMLInputElement);
     const pinToTop = pinToTopCheckbox ? pinToTopCheckbox.checked : false;
+    const isGroupCheckbox = (document.getElementById('editIsGroup') as HTMLInputElement);
+    const isGroup = isGroupCheckbox ? isGroupCheckbox.checked : false;
 
     // 전체 화면 모드인 경우 전체 화면에서 값 가져와 원본에 복사
     if (isFullscreenMode) {
@@ -630,6 +648,7 @@ async function saveTaskChanges(): Promise<void> {
     taskToUpdate.color = taskColor;
     taskToUpdate.pinToToday = pinToToday;
     taskToUpdate.pinToTop = pinToTop;
+    taskToUpdate.isGroup = isGroup;
 
     // 태그 업데이트 (모달 data attribute에서 읽기)
     const modal = document.getElementById('taskEditModal') as HTMLElement;

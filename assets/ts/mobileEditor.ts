@@ -1060,6 +1060,13 @@ export function loadTaskInEditor(taskId: string): void {
     // 액션 시트 핀 체크박스 동기화
     syncPinCheckboxes();
 
+    // isGroup 체크박스 동기화
+    const isGroupCb = document.getElementById('mobilePropIsGroup') as HTMLInputElement;
+    if (isGroupCb) {
+        isGroupCb.checked = task.isGroup || false;
+        isGroupCb.disabled = state.isEditLocked;
+    }
+
     // 마크다운 미리보기 초기화
     resetMarkdownPreview();
 
@@ -1120,6 +1127,12 @@ async function autoSaveCurrentTask(): Promise<void> {
 
     const newName = nameInput?.value?.trim();
     if (!newName) return;
+
+    // isGroup 상태 업데이트
+    const isGroupCb = document.getElementById('mobilePropIsGroup') as HTMLInputElement;
+    if (isGroupCb) {
+        task.isGroup = isGroupCb.checked;
+    }
 
     // 작업 객체 업데이트
     task.name = newName;
@@ -1321,6 +1334,15 @@ function setupMobileActionSheet(): void {
         updatePinChipUI();
         scheduleAutoSave();
     });
+
+    // isGroup 토글
+    const isGroupCb = document.getElementById('mobilePropIsGroup') as HTMLInputElement;
+    isGroupCb?.addEventListener('change', () => {
+        // 날짜 칩 표시/숨김
+        const dateChip = document.getElementById('mobilePropDateChip');
+        if (dateChip) dateChip.style.display = isGroupCb.checked ? 'none' : '';
+        scheduleAutoSave();
+    });
 }
 
 function openMobileActionSheet(): void {
@@ -1345,17 +1367,9 @@ function closeMobileActionSheet(): void {
    ========================================================================== */
 
 function setupSidebarActions(): void {
-    document.getElementById('mobileFabAddTask')?.addEventListener('click', async () => {
+    document.getElementById('mobileFabAdd')?.addEventListener('click', async () => {
         if (state.isEditLocked) return;
         const newTaskId = await addTask(null, 'task');
-        if (newTaskId) {
-            loadTaskInEditor(newTaskId);
-        }
-    });
-
-    document.getElementById('mobileFabAddGroup')?.addEventListener('click', async () => {
-        if (state.isEditLocked) return;
-        const newTaskId = await addTask(null, 'group');
         if (newTaskId) {
             loadTaskInEditor(newTaskId);
         }
@@ -1381,15 +1395,11 @@ function showEmptyState(): void {
    ========================================================================== */
 
 export function updateMobileSidebarButtonStates(): void {
-    const addTaskBtn = document.getElementById('mobileFabAddTask') as HTMLButtonElement;
-    const addGroupBtn = document.getElementById('mobileFabAddGroup') as HTMLButtonElement;
-
-    [addTaskBtn, addGroupBtn].forEach(btn => {
-        if (btn) {
-            btn.disabled = state.isEditLocked;
-            btn.style.opacity = state.isEditLocked ? '0.5' : '1';
-        }
-    });
+    const addBtn = document.getElementById('mobileFabAdd') as HTMLButtonElement;
+    if (addBtn) {
+        addBtn.disabled = state.isEditLocked;
+        addBtn.style.opacity = state.isEditLocked ? '0.5' : '1';
+    }
 }
 
 /* ==========================================================================
