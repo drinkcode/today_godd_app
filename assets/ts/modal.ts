@@ -1,7 +1,7 @@
 import type { Task } from './types';
 import { state } from './config';
 import { formatDate, convertYouTubeLinks, getTaskDetailUrl } from './utils';
-import { markDirtyTask, generateUniqueId, getDefaultValues } from './data';
+import { markDirtyTask, generateUniqueId, getDefaultValues, getSearchEngine } from './data';
 import { renderGantt } from './render';
 import { colorManager } from './colorManager';
 import { initImageUpload, handleImageUpload } from './imageUpload';
@@ -680,6 +680,7 @@ async function saveTaskChanges(): Promise<void> {
     try {
         markDirtyTask(taskId);
         colorManager.addColor(taskColor);
+        getSearchEngine().updateTask(taskToUpdate);
     } catch (error) {
         console.error('Auto-save failed:', error);
     }

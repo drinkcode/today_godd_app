@@ -195,6 +195,14 @@ export interface AppState {
     selectedTagPath: string | null;
     /** 태그 트리 노드의 접힘 상태 (fullPath → isCollapsed) */
     tagTreeCollapsedState: Record<string, boolean>;
+
+    /* ===== 검색 및 필터 ===== */
+    /** 현재 검색 쿼리 ('' = 비활성) */
+    searchQuery: string;
+    /** Filter Bar 표시 여부 */
+    isFilterBarOpen: boolean;
+    /** 선택된 색상 필터 HEX Set (빈 Set = 전체) */
+    colorFilter: Set<string>;
 }
 
 /**

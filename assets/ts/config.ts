@@ -102,4 +102,9 @@ export const state: AppState = {
     isTagGroupingActive: false,
     selectedTagPath: null,
     tagTreeCollapsedState: {},
+
+    // 검색 및 필터
+    searchQuery: '',
+    isFilterBarOpen: false,
+    colorFilter: new Set<string>(),
 };

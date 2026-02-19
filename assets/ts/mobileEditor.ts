@@ -23,6 +23,8 @@ import { buildTagTree, TagTreeNode } from './tagSidebar';
 import { registerInlineTagExtension, extractInlineTags, wrapSelectionWithTagSyntax, toggleTagSyntax } from './inlineTagSyntax';
 import { registerColorExtensions } from './colorMarkdown';
 import { updateBatchToolbarVisibility, closeAllPopovers } from './batchActions';
+import { getSearchEngine } from './data';
+import { highlightMatch } from './searchEngine';
 
 /* ==========================================================================
    CDN 라이브러리 타입 선언
@@ -45,6 +47,9 @@ let isMarkdownPreviewActive = false;
 let mobileCurrentTags: string[] = [];
 let mobileTagFilter: string | null = null;
 let mobileTagTreeCollapsed: Record<string, boolean> = {};
+let mobileSearchQuery = '';
+let mobileColorFilter = new Set<string>();
+let mobileSearchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 
 // Property state (칩 + 바텀시트에서 사용)
 let mobileCurrentColor: string = '#4CAF50';
@@ -84,6 +89,7 @@ export function initMobileEditor(): void {
     setupMobileTopBarActions();
     setupMobileActionSheet();
     setupMobileTagFilter();
+    setupMobileSearchAndColorFilter();
     setupMarkdownToggle();
     setupPropChipEvents();
     setupDateSheet();
@@ -148,6 +154,48 @@ export function renderSidebarList(): void {
     // 선택 모드 헤더 업데이트
     updateMobileSelectHeader();
 
+    // 텍스트 검색 활성 시: 플랫 스코어순
+    if (mobileSearchQuery) {
+        const engine = getSearchEngine();
+        const colorFilter = mobileColorFilter.size > 0 ? mobileColorFilter : undefined;
+        const results = engine.search(mobileSearchQuery, colorFilter);
+        results.forEach(result => {
+            const task = result.task;
+            const isSelected = isMobileSelectMode
+                ? state.selectedTaskIds.has(task.id)
+                : task.id === currentEditingTaskId;
+
+            const item = document.createElement('div');
+            item.className = `mobile-sidebar-item${task.isGroup ? ' is-group' : ''}${isSelected ? ' selected' : ''}`;
+            item.dataset.taskId = task.id;
+            item.style.paddingLeft = '12px';
+
+            const dot = document.createElement('span');
+            dot.className = 'item-color-dot';
+            dot.style.backgroundColor = task.color || '#ccc';
+            item.appendChild(dot);
+
+            const content = document.createElement('div');
+            content.className = 'mobile-sidebar-item-content';
+            const nameEl = document.createElement('span');
+            nameEl.className = 'item-name';
+            nameEl.innerHTML = highlightMatch(task.name, mobileSearchQuery);
+            content.appendChild(nameEl);
+            item.appendChild(content);
+
+            item.addEventListener('click', () => {
+                if (isMobileSelectMode) {
+                    toggleMobileSelection(task.id);
+                } else {
+                    handleSidebarItemClick(task.id);
+                }
+            });
+
+            listContainer.appendChild(item);
+        });
+        return;
+    }
+
     const orderedTasks = reorderTasksForHierarchy(state.tasks);
     const tasksMap = new Map(state.tasks.map(t => [t.id, t]));
 
@@ -168,6 +216,21 @@ export function renderSidebarList(): void {
                 if (!task.tags?.some(tag =>
                     tag === mobileTagFilter || tag.startsWith(mobileTagFilter + '/')
                 )) return;
+            }
+        }
+
+        // 색상 필터 적용 (검색 없이 색상만)
+        if (mobileColorFilter.size > 0) {
+            const c = (task.color || '').toUpperCase();
+            if (!mobileColorFilter.has(c)) {
+                if (task.isGroup) {
+                    const hasMatchingChild = state.tasks.some(t =>
+                        t.parentId === task.id && mobileColorFilter.has((t.color || '').toUpperCase())
+                    );
+                    if (!hasMatchingChild) return;
+                } else {
+                    return;
+                }
             }
         }
 
@@ -1085,6 +1148,7 @@ async function autoSaveCurrentTask(): Promise<void> {
 
     try {
         markDirtyTask(currentEditingTaskId!);
+        getSearchEngine().updateTask(task);
         updateSidebarItemInfo(task.id, task.name, task.color);
     } catch (error) {
         console.error('[MobileEditor] Auto-save failed:', error);
@@ -1350,6 +1414,105 @@ function setupMobileTagFilter(): void {
     document.getElementById('mobileTagFilterClear')?.addEventListener('click', () => {
         setMobileTagFilter(null);
     });
+}
+
+/* ==========================================================================
+   모바일 검색 + 색상 필터
+   ========================================================================== */
+
+function setupMobileSearchAndColorFilter(): void {
+    // 검색 입력
+    const searchInput = document.getElementById('mobileSearchInput') as HTMLInputElement;
+    searchInput?.addEventListener('input', () => {
+        if (mobileSearchDebounceTimer) clearTimeout(mobileSearchDebounceTimer);
+        mobileSearchDebounceTimer = setTimeout(() => {
+            mobileSearchQuery = searchInput.value.trim();
+            renderSidebarList();
+        }, 150);
+    });
+
+    // 색상 필터 버튼
+    document.getElementById('mobileColorFilterBtn')?.addEventListener('click', openMobileColorSheet);
+    document.getElementById('mobileColorSheetBackdrop')?.addEventListener('click', closeMobileColorSheet);
+    document.getElementById('mobileColorSheetClear')?.addEventListener('click', () => {
+        mobileColorFilter.clear();
+        updateMobileColorFilterBanner();
+        renderSidebarList();
+        renderMobileColorSheetList();
+    });
+    document.getElementById('mobileColorFilterClear')?.addEventListener('click', () => {
+        mobileColorFilter.clear();
+        updateMobileColorFilterBanner();
+        renderSidebarList();
+    });
+}
+
+function openMobileColorSheet(): void {
+    const sheet = document.getElementById('mobileColorSheet');
+    const backdrop = document.getElementById('mobileColorSheetBackdrop');
+    sheet?.classList.add('active');
+    backdrop?.classList.add('active');
+    renderMobileColorSheetList();
+}
+
+function closeMobileColorSheet(): void {
+    const sheet = document.getElementById('mobileColorSheet');
+    const backdrop = document.getElementById('mobileColorSheetBackdrop');
+    sheet?.classList.remove('active');
+    backdrop?.classList.remove('active');
+}
+
+function renderMobileColorSheetList(): void {
+    const listContainer = document.getElementById('mobileColorSheetList');
+    if (!listContainer) return;
+    listContainer.innerHTML = '';
+
+    const engine = getSearchEngine();
+    const usedColors = engine.getUsedColors();
+    const sorted = [...usedColors.entries()].sort((a, b) => b[1] - a[1]);
+
+    for (const [color, count] of sorted) {
+        const wrapper = document.createElement('div');
+        wrapper.style.textAlign = 'center';
+
+        const swatch = document.createElement('div');
+        swatch.className = 'mobile-color-sheet-swatch' + (mobileColorFilter.has(color) ? ' selected' : '');
+        swatch.style.backgroundColor = color;
+        swatch.addEventListener('click', () => {
+            if (mobileColorFilter.has(color)) {
+                mobileColorFilter.delete(color);
+            } else {
+                mobileColorFilter.add(color);
+            }
+            updateMobileColorFilterBanner();
+            renderSidebarList();
+            renderMobileColorSheetList();
+        });
+
+        const countLabel = document.createElement('div');
+        countLabel.className = 'mobile-color-sheet-swatch-count';
+        countLabel.textContent = String(count);
+
+        wrapper.appendChild(swatch);
+        wrapper.appendChild(countLabel);
+        listContainer.appendChild(wrapper);
+    }
+}
+
+function updateMobileColorFilterBanner(): void {
+    const banner = document.getElementById('mobileColorFilterBanner');
+    const label = document.getElementById('mobileColorFilterLabel');
+    const btn = document.getElementById('mobileColorFilterBtn');
+    if (!banner || !label) return;
+
+    if (mobileColorFilter.size > 0) {
+        banner.style.display = 'flex';
+        label.textContent = `🎨 ${mobileColorFilter.size}개 색상 선택됨`;
+        btn?.classList.add('active');
+    } else {
+        banner.style.display = 'none';
+        btn?.classList.remove('active');
+    }
 }
 
 function openMobileTagSheet(): void {

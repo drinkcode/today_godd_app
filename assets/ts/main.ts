@@ -10,6 +10,7 @@ import { initTagSidebar, loadTagSidebarState } from './tagSidebar';
 import { isMobile, initMobileEditor } from './mobileEditor';
 import { initDateRangePopover } from './dateRangePopover';
 import { initBatchActionToolbar } from './batchActions';
+import { initFilterBar } from './filterBar';
 
 // Side-effect imports: 이벤트 바인딩, G 네임스페이스, 프로젝트 매니저 초기화
 import './registry';
@@ -111,6 +112,9 @@ async function initializeApp(): Promise<void> {
     // 태그 사이드바 초기화
     loadTagSidebarState();
     initTagSidebar();
+
+    // 검색/필터 Bar 초기화
+    initFilterBar();
 
     // 일괄 작업 Toolbar 초기화
     initBatchActionToolbar();

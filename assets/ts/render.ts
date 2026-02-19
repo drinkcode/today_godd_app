@@ -10,6 +10,7 @@ import { isMobile, refreshMobileEditor } from './mobileEditor';
 import { openEditTaskModal } from './modal';
 import { renderMiniTagChips } from './tagInput';
 import { reorderTasksForTagGrouping, isVirtualTagGroup } from './tagSidebar';
+import { highlightMatch } from './searchEngine';
 
 // ========================================
 // DOM 요소 참조
@@ -170,6 +171,39 @@ function createGridContainers(): void {
 }
 
 /**
+ * 검색/색상 필터를 적용하여 가시적 작업 캐시를 빌드
+ */
+function buildFilteredTasksCache(allTasks: Task[], tasksMap: Map<string, Task>): Task[] {
+    // 텍스트 검색 활성 시: 플랫 스코어순 (계층 무시)
+    if (state.searchQuery && (window as any).__searchEngine) {
+        const engine = (window as any).__searchEngine;
+        const colorFilter = state.colorFilter.size > 0 ? state.colorFilter : undefined;
+        const results = engine.search(state.searchQuery, colorFilter);
+        return results.map((r: any) => r.task);
+    }
+
+    // 색상 필터만 적용 (계층 유지)
+    let tasks = allTasks;
+    if (state.colorFilter.size > 0) {
+        const colorSet = state.colorFilter;
+        tasks = tasks.filter(t => {
+            const c = (t.color || '').toUpperCase();
+            if (colorSet.has(c)) return true;
+            // 그룹: 하위 작업 중 매칭 색상이 있으면 표시
+            if (t.isGroup) {
+                return allTasks.some(child =>
+                    child.parentId === t.id && colorSet.has((child.color || '').toUpperCase())
+                );
+            }
+            return false;
+        });
+    }
+
+    // 기본: 가시성 필터 (접힌 그룹 하위 숨김)
+    return tasks.filter(t => isTaskEffectivelyVisible(t.id, tasksMap));
+}
+
+/**
  * 간트 차트 전체를 렌더링하는 메인 함수 (파이프라인 패턴)
  */
 export function renderGantt(): void {
@@ -205,8 +239,8 @@ export function renderGantt(): void {
         timelineHeaderTop.style.width = timelineWidth + 'px';
         timelineContentWrapper.style.width = timelineWidth + 'px';
 
-        // 5. 가시적 작업 캐시
-        state.visibleTasksCache = state.allTasksReordered.filter(t => isTaskEffectivelyVisible(t.id, tasksMap));
+        // 5. 가시적 작업 캐시 (검색/색상 필터 적용)
+        state.visibleTasksCache = buildFilteredTasksCache(state.allTasksReordered, tasksMap);
         const totalContentHeight = state.visibleTasksCache.length * ROW_HEIGHT;
         timelineContentWrapper.style.height = `${totalContentHeight}px`;
 
@@ -480,9 +514,12 @@ function renderTaskListItems(visibleTasks: Task[], startIndex: number, endIndex:
         const tagsHtml = task.tags && task.tags.length > 0
             ? `<span class="task-item-tags">${renderMiniTagChips(task.tags)}</span>`
             : '';
+        const nameHtml = state.searchQuery
+            ? highlightMatch(task.name, state.searchQuery)
+            : task.name;
         const actionsDiv = el.querySelector('.task-item-actions');
         if (actionsDiv) {
-            actionsDiv.insertAdjacentHTML('beforebegin', `${toggleHtml}${task.name}${tagsHtml}`);
+            actionsDiv.insertAdjacentHTML('beforebegin', `${toggleHtml}${nameHtml}${tagsHtml}`);
         }
 
         taskListScrollable.appendChild(el);

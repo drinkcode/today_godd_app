@@ -37,11 +37,21 @@
     <!-- Sidebar Backdrop -->
     <div class="mobile-sidebar-backdrop" id="mobileSidebarBackdrop"></div>
 
+    <!-- Mobile Color Filter Banner -->
+    <div class="mobile-color-filter-banner" id="mobileColorFilterBanner" style="display: none;">
+        <span class="mobile-color-filter-label" id="mobileColorFilterLabel">🎨</span>
+        <button class="mobile-color-filter-clear" id="mobileColorFilterClear">✕</button>
+    </div>
+
     <!-- Left Sidebar Drawer -->
     <div class="mobile-sidebar" id="mobileSidebar">
         <div class="mobile-sidebar-header">
             <span id="mobileSidebarProjectName">프로젝트</span>
             <button class="btn btn-secondary btn-sm" id="mobileSidebarProjectSwitchBtn">🗂️</button>
+        </div>
+        <div class="mobile-sidebar-search">
+            <input type="text" class="mobile-search-input" id="mobileSearchInput" placeholder="검색...">
+            <button class="mobile-color-filter-btn" id="mobileColorFilterBtn" title="색상 필터">🎨</button>
         </div>
         <div class="mobile-sidebar-list" id="mobileSidebarList">
             <!-- Task/group hierarchy rendered here by JS -->
@@ -147,6 +157,17 @@
     <div class="mobile-tag-sheet-list" id="mobileTagSheetList">
         <!-- 태그 목록 JS로 렌더링 -->
     </div>
+</div>
+
+<!-- Mobile Color Filter Bottom Sheet -->
+<div class="mobile-action-sheet-backdrop" id="mobileColorSheetBackdrop"></div>
+<div class="mobile-action-sheet mobile-color-sheet" id="mobileColorSheet">
+    <div class="mobile-action-sheet-handle"></div>
+    <div class="mobile-color-sheet-header">🎨 색상 필터</div>
+    <div class="mobile-color-sheet-list" id="mobileColorSheetList">
+        <!-- 색상 스와치 JS로 렌더링 -->
+    </div>
+    <button class="mobile-color-sheet-clear" id="mobileColorSheetClear">전체 해제</button>
 </div>
 
 <!-- Mobile Date Bottom Sheet -->
@@ -309,7 +330,22 @@
     </div>
 
     <div class="task-list-panel active" id="taskListPanel">
-        <div class="task-list-header task-list-menu">작업 이름</div>
+        <div class="task-list-header task-list-menu">
+            <span class="task-list-header-label">작업 이름</span>
+            <button class="filter-bar-toggle-btn" id="filterBarToggleBtn" title="검색/필터 (Ctrl+F)">🔍</button>
+        </div>
+        <!-- Filter Bar -->
+        <div class="filter-bar" id="filterBar" style="display: none;">
+            <div class="filter-bar-row">
+                <input type="text" class="filter-bar-input" id="filterBarInput" placeholder="검색... (초성 지원)">
+                <button class="filter-bar-color-btn" id="filterBarColorBtn" title="색상 필터">🎨</button>
+                <button class="filter-bar-close-btn" id="filterBarCloseBtn" title="필터 닫기">✕</button>
+            </div>
+            <div class="filter-bar-color-palette" id="filterBarColorPalette" style="display: none;">
+                <!-- 색상 스와치가 JS로 렌더됨 -->
+            </div>
+            <div class="filter-bar-status" id="filterBarStatus" style="display: none;"></div>
+        </div>
         <div class="task-list-scrollable" id="taskListScrollable"></div>
     </div>
     <div class="timeline-panel" id="timelinePanel">

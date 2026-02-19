@@ -5,6 +5,7 @@ import { broadcastTaskChange } from './syncManager';
 import { renderGantt } from './render';
 import { postgresApi } from './postgresApi';
 import { validateAndCleanupTasks } from './validation';
+import { TaskSearchEngine } from './searchEngine';
 import {
     KEEP_ALIVE_INTERVAL_MS,
     BACKUP_INTERVAL_MS,
@@ -48,6 +49,17 @@ export function getApiBaseUrl(): string {
         return ''; // 빈 문자열 반환하여 API 호출 방지
     }
     return API_FILES_TEMPLATE.replace('{projectId}', projectId);
+}
+
+// ============================================================================
+// 검색 엔진 싱글턴
+// ============================================================================
+
+const searchEngine = new TaskSearchEngine();
+(window as any).__searchEngine = searchEngine;
+
+export function getSearchEngine(): TaskSearchEngine {
+    return searchEngine;
 }
 
 // ============================================================================
@@ -428,6 +440,9 @@ export async function loadTasksOrder(): Promise<void> {
         state.tasks = [];
     }
 
+    // 로드 성공 후 검색 엔진 인덱스 빌드
+    searchEngine.build(state.tasks);
+
     // 로드 성공 후 순서 스냅샷 저장
     snapshotOrder();
 
@@ -728,6 +743,7 @@ export async function addTaskFromAPI(taskData: Partial<Task>): Promise<{ success
 
         // 작업 추가
         state.tasks.push(newTask);
+        searchEngine.updateTask(newTask);
 
         // 서버에 개별 생성 + 리오더
         await createTaskOnServer(newTask, state.tasks.length - 1);
