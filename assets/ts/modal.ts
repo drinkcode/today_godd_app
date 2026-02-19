@@ -4,7 +4,7 @@ import { formatDate, convertYouTubeLinks, getTaskDetailUrl } from './utils';
 import { markDirtyTask, generateUniqueId, getDefaultValues, getSearchEngine } from './data';
 import { renderGantt } from './render';
 import { colorManager } from './colorManager';
-import { initImageUpload, handleImageUpload } from './imageUpload';
+import { initImageUpload } from './imageUpload';
 import { MOBILE_BREAKPOINT } from './constants';
 import { openDefaultValueModal, initDefaultValueModalEventListeners, closeDefaultValueModal } from './defaultValueModal';
 import { isMobile, loadTaskInEditor } from './mobileEditor';
@@ -383,31 +383,6 @@ export function openEditTaskModal(taskId: string, readOnly: boolean = false): vo
                     monacoContainer.style.display = 'block';
                 }
 
-                // Monaco DOM에 이미지 붙여넣기 핸들러 등록
-                const monacoDom = currentDesktopAdapter.getMonacoEditor()?.getDomNode();
-                if (monacoDom) {
-                    monacoDom.addEventListener('paste', async (e: Event) => {
-                        const clipEvent = e as ClipboardEvent;
-                        const items = clipEvent.clipboardData?.items;
-                        if (!items) return;
-                        for (let i = 0; i < items.length; i++) {
-                            if (items[i].type.startsWith('image/')) {
-                                clipEvent.preventDefault();
-                                const blob = items[i].getAsFile();
-                                if (blob && currentDesktopAdapter) {
-                                    const file = new File([blob], `clipboard-image-${Date.now()}.png`, {
-                                        type: blob.type, lastModified: Date.now()
-                                    });
-                                    const uploadContainer = document.querySelector('.textarea-wrapper') as HTMLElement;
-                                    if (uploadContainer) {
-                                        handleImageUpload(file, currentDesktopAdapter, uploadContainer);
-                                    }
-                                }
-                                break;
-                            }
-                        }
-                    });
-                }
             }).catch((err) => {
                 console.warn('Monaco 로드 실패, textarea fallback:', err);
                 // fallback: textarea 그대로 사용
@@ -478,7 +453,7 @@ export function openEditTaskModal(taskId: string, readOnly: boolean = false): vo
         const textareaWrapper = document.querySelector('.textarea-wrapper') as HTMLElement;
 
         if (imageUploadBtn && imageFileInput && textareaWrapper && taskDescriptionTextarea) {
-            initImageUpload(taskDescriptionTextarea, imageUploadBtn, imageFileInput, textareaWrapper);
+            initImageUpload(() => currentDesktopAdapter || taskDescriptionTextarea, imageUploadBtn, imageFileInput, textareaWrapper);
             isImageUploadInitialized = true;
         }
     }
@@ -1146,31 +1121,6 @@ function initFullscreenToggle(textarea: HTMLTextAreaElement, toggleBtn: HTMLButt
                 fullscreenMonacoContainer.style.display = 'block';
                 fullscreenTextarea.style.display = 'none';
 
-                // Monaco DOM에 이미지 붙여넣기 핸들러 등록
-                const monacoDom = currentFullscreenAdapter.getMonacoEditor()?.getDomNode();
-                if (monacoDom) {
-                    monacoDom.addEventListener('paste', async (e: Event) => {
-                        const clipEvent = e as ClipboardEvent;
-                        const items = clipEvent.clipboardData?.items;
-                        if (!items) return;
-                        for (let i = 0; i < items.length; i++) {
-                            if (items[i].type.startsWith('image/')) {
-                                clipEvent.preventDefault();
-                                const blob = items[i].getAsFile();
-                                if (blob && currentFullscreenAdapter) {
-                                    const file = new File([blob], `clipboard-image-${Date.now()}.png`, {
-                                        type: blob.type, lastModified: Date.now()
-                                    });
-                                    const uploadContainer = document.querySelector('.fullscreen-modal-body') as HTMLElement;
-                                    if (uploadContainer) {
-                                        handleImageUpload(file, currentFullscreenAdapter, uploadContainer);
-                                    }
-                                }
-                                break;
-                            }
-                        }
-                    });
-                }
             }).catch((err) => {
                 console.warn('풀스크린 Monaco 로드 실패, textarea fallback:', err);
                 currentFullscreenAdapter = null;
@@ -1195,7 +1145,7 @@ function initFullscreenToggle(textarea: HTMLTextAreaElement, toggleBtn: HTMLButt
             const fullscreenModalBody = document.querySelector('.fullscreen-modal-body') as HTMLElement;
 
             if (fullscreenImageUploadBtn && fullscreenImageFileInput && fullscreenModalBody) {
-                initImageUpload(fullscreenTextarea, fullscreenImageUploadBtn, fullscreenImageFileInput, fullscreenModalBody);
+                initImageUpload(() => currentFullscreenAdapter || fullscreenTextarea, fullscreenImageUploadBtn, fullscreenImageFileInput, fullscreenModalBody);
                 isFullscreenImageUploadInitialized = true;
             }
         }

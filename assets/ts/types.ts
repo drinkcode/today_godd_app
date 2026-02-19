@@ -203,6 +203,8 @@ export interface AppState {
     isFilterBarOpen: boolean;
     /** 선택된 색상 필터 HEX Set (빈 Set = 전체) */
     colorFilter: Set<string>;
+    /** 태그 사이드바 검색 쿼리 ('' = 비활성) */
+    tagSearchQuery: string;
 }
 
 /**

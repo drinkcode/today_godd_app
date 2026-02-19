@@ -107,4 +107,5 @@ export const state: AppState = {
     searchQuery: '',
     isFilterBarOpen: false,
     colorFilter: new Set<string>(),
+    tagSearchQuery: '',
 };

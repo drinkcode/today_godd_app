@@ -11,6 +11,7 @@ import { ROW_HEIGHT } from './config';
 import { getAllProjectTags } from './tagInput';
 import { renderGantt } from './render';
 import { selectTasksByTag } from './tasks';
+import { getChosung, isChosungOnly } from './searchEngine';
 import {
     LS_KEY_TAG_SIDEBAR_OPEN,
     LS_KEY_TAG_GROUPING_ACTIVE,
@@ -94,6 +95,113 @@ export function buildTagTree(tasks: Task[]): TagTreeNode[] {
     }
 
     return roots;
+}
+
+// ============================================================================
+// 태그 트리 검색/필터
+// ============================================================================
+
+interface TagFilterResult {
+    filteredTree: TagTreeNode[];
+    matchCount: number;
+    matchPaths: Set<string>;
+    ancestorPaths: Set<string>;
+}
+
+function escapeHtml(text: string): string {
+    return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function highlightTagMatch(text: string, query: string): string {
+    const lower = text.toLowerCase();
+    const q = query.toLowerCase().trim();
+    const idx = lower.indexOf(q);
+    if (idx >= 0) {
+        return escapeHtml(text.slice(0, idx))
+            + '<span class="tag-search-highlight">' + escapeHtml(text.slice(idx, idx + q.length)) + '</span>'
+            + escapeHtml(text.slice(idx + q.length));
+    }
+    // 초성 매칭인 경우 전체 하이라이트
+    return '<span class="tag-search-highlight">' + escapeHtml(text) + '</span>';
+}
+
+/**
+ * 검색 쿼리로 태그 트리를 필터링합니다.
+ * 매칭 노드 + 조상만 포함하는 새 트리를 반환합니다.
+ */
+export function filterTagTree(tree: TagTreeNode[], query: string): TagFilterResult {
+    const q = query.toLowerCase().trim();
+    if (!q) {
+        return { filteredTree: tree, matchCount: 0, matchPaths: new Set(), ancestorPaths: new Set() };
+    }
+
+    const qIsChosung = isChosungOnly(q);
+    const qChosung = qIsChosung ? q.replace(/\s/g, '') : '';
+
+    const matchPaths = new Set<string>();
+    const ancestorPaths = new Set<string>();
+
+    // Phase 1: 매칭 노드 찾기
+    function findMatches(nodes: TagTreeNode[]): void {
+        for (const node of nodes) {
+            const nameLower = node.name.toLowerCase();
+            const pathLower = node.fullPath.toLowerCase();
+            let isMatch = false;
+
+            if (nameLower.includes(q)) {
+                isMatch = true;
+            } else if (pathLower.includes(q)) {
+                isMatch = true;
+            } else if (qIsChosung) {
+                const nameChosung = getChosung(node.name).replace(/\s/g, '');
+                if (nameChosung.includes(qChosung)) {
+                    isMatch = true;
+                }
+            }
+
+            if (isMatch) {
+                matchPaths.add(node.fullPath);
+                // 모든 조상 마킹
+                const segments = node.fullPath.split('/');
+                let ancestorPath = '';
+                for (let i = 0; i < segments.length - 1; i++) {
+                    ancestorPath = ancestorPath ? `${ancestorPath}/${segments[i]}` : segments[i];
+                    ancestorPaths.add(ancestorPath);
+                }
+            }
+
+            if (node.children.length > 0) {
+                findMatches(node.children);
+            }
+        }
+    }
+
+    findMatches(tree);
+
+    // 직접 매칭인 것은 조상에서 제거
+    for (const p of matchPaths) {
+        ancestorPaths.delete(p);
+    }
+
+    const visiblePaths = new Set([...matchPaths, ...ancestorPaths]);
+
+    // Phase 2: 필터 트리 빌드 (가시적 노드만, 강제 펼침)
+    function buildFiltered(nodes: TagTreeNode[]): TagTreeNode[] {
+        const result: TagTreeNode[] = [];
+        for (const node of nodes) {
+            if (!visiblePaths.has(node.fullPath)) continue;
+            const filteredChildren = node.children.length > 0 ? buildFiltered(node.children) : [];
+            result.push({
+                ...node,
+                children: filteredChildren,
+                isCollapsed: false,
+            });
+        }
+        return result;
+    }
+
+    const filteredTree = buildFiltered(tree);
+    return { filteredTree, matchCount: matchPaths.size, matchPaths, ancestorPaths };
 }
 
 // ============================================================================
@@ -307,21 +415,48 @@ export function renderTagSidebar(): void {
     const treeContainer = document.getElementById('tagSidebarTree');
     if (!treeContainer) return;
 
-    const tree = buildTagTree(state.tasks);
+    let tree = buildTagTree(state.tasks);
 
     if (tree.length === 0) {
         treeContainer.innerHTML = '<div class="tag-sidebar-empty">태그가 없습니다.<br>작업 편집에서 태그를 추가하세요.</div>';
+        updateTagSearchStatus(-1);
         return;
     }
 
+    let matchPaths: Set<string> | null = null;
+    let ancestorPaths: Set<string> | null = null;
+
+    const query = state.tagSearchQuery;
+    if (query) {
+        const result = filterTagTree(tree, query);
+        tree = result.filteredTree;
+        matchPaths = result.matchPaths;
+        ancestorPaths = result.ancestorPaths;
+        updateTagSearchStatus(result.matchCount);
+
+        if (result.matchCount === 0) {
+            treeContainer.innerHTML = '<div class="tag-sidebar-empty">일치하는 태그가 없습니다.</div>';
+            return;
+        }
+    } else {
+        updateTagSearchStatus(-1);
+    }
+
     treeContainer.innerHTML = '';
-    renderTreeNodes(treeContainer, tree, 0);
+    renderTreeNodes(treeContainer, tree, 0, query, matchPaths, ancestorPaths);
 }
 
 /**
  * 트리 노드를 재귀적으로 렌더링합니다.
  */
-function renderTreeNodes(container: HTMLElement, nodes: TagTreeNode[], depth: number): void {
+function renderTreeNodes(
+    container: HTMLElement,
+    nodes: TagTreeNode[],
+    depth: number,
+    searchQuery?: string,
+    matchPaths?: Set<string> | null,
+    ancestorPaths?: Set<string> | null
+): void {
     for (const node of nodes) {
         const nodeEl = document.createElement('div');
         nodeEl.className = 'tag-tree-node';
@@ -334,6 +469,13 @@ function renderTreeNodes(container: HTMLElement, nodes: TagTreeNode[], depth: nu
         // 선택 상태
         if (state.isTagGroupingActive && state.selectedTagPath === node.fullPath) {
             contentEl.classList.add('selected');
+        }
+
+        // 검색 매칭/조상 상태
+        if (matchPaths && matchPaths.has(node.fullPath)) {
+            contentEl.classList.add('search-match');
+        } else if (ancestorPaths && ancestorPaths.has(node.fullPath)) {
+            contentEl.classList.add('search-ancestor');
         }
 
         // 토글 아이콘 (자식이 있을 때만)
@@ -356,10 +498,14 @@ function renderTreeNodes(container: HTMLElement, nodes: TagTreeNode[], depth: nu
         iconEl.textContent = node.children.length > 0 ? '📁' : '🏷️';
         contentEl.appendChild(iconEl);
 
-        // 라벨
+        // 라벨 (검색 시 하이라이트)
         const labelEl = document.createElement('span');
         labelEl.className = 'tag-tree-label';
-        labelEl.textContent = node.name;
+        if (searchQuery && matchPaths?.has(node.fullPath)) {
+            labelEl.innerHTML = highlightTagMatch(node.name, searchQuery);
+        } else {
+            labelEl.textContent = node.name;
+        }
         contentEl.appendChild(labelEl);
 
         // 카운트
@@ -380,15 +526,56 @@ function renderTreeNodes(container: HTMLElement, nodes: TagTreeNode[], depth: nu
 
         nodeEl.appendChild(contentEl);
 
-        // 자식 노드
+        // 자식 노드 (검색 중에는 강제 펼침)
         if (node.children.length > 0) {
+            const collapsed = searchQuery ? false : node.isCollapsed;
             const childrenEl = document.createElement('div');
-            childrenEl.className = `tag-tree-children${node.isCollapsed ? ' collapsed' : ''}`;
-            renderTreeNodes(childrenEl, node.children, depth + 1);
+            childrenEl.className = `tag-tree-children${collapsed ? ' collapsed' : ''}`;
+            renderTreeNodes(childrenEl, node.children, depth + 1, searchQuery, matchPaths, ancestorPaths);
             nodeEl.appendChild(childrenEl);
         }
 
         container.appendChild(nodeEl);
+    }
+}
+
+// ============================================================================
+// 태그 필터 UI (항상 보이는 컴팩트 입력)
+// ============================================================================
+
+let tagSearchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+const TAG_SEARCH_DEBOUNCE_MS = 100;
+
+function clearTagFilter(): void {
+    const filterInput = document.getElementById('tagSidebarFilterInput') as HTMLInputElement;
+    const filterClear = document.getElementById('tagSidebarFilterClear');
+    const filterContainer = document.getElementById('tagSidebarFilter');
+
+    if (filterInput) filterInput.value = '';
+    if (filterClear) filterClear.style.display = 'none';
+    if (filterContainer) filterContainer.classList.remove('has-query');
+    state.tagSearchQuery = '';
+    renderTagSidebar();
+}
+
+function updateTagSearchStatus(matchCount: number): void {
+    const countEl = document.getElementById('tagSidebarFilterCount');
+    const allBtn = document.getElementById('tagSidebarAllBtn');
+    const clearBtn = document.getElementById('tagSidebarClearBtn');
+
+    if (!countEl) return;
+
+    if (matchCount >= 0) {
+        // 필터 중: 액션 버튼 숨기고 카운트 표시
+        if (allBtn) allBtn.style.display = 'none';
+        if (clearBtn) clearBtn.style.display = 'none';
+        countEl.style.display = '';
+        countEl.textContent = `${matchCount}건 일치`;
+    } else {
+        // 필터 아님: 액션 버튼 복원, 카운트 숨김
+        if (allBtn) allBtn.style.display = '';
+        if (clearBtn) clearBtn.style.display = state.isTagGroupingActive ? '' : 'none';
+        countEl.style.display = 'none';
     }
 }
 
@@ -459,6 +646,7 @@ export function loadTagSidebarState(): void {
 export function initTagSidebar(): void {
     // 닫기 버튼
     document.getElementById('tagSidebarCloseBtn')?.addEventListener('click', () => {
+        clearTagFilter();
         state.isTagSidebarOpen = false;
         const panel = document.getElementById('tagSidebarPanel');
         if (panel) panel.style.display = 'none';
@@ -475,6 +663,46 @@ export function initTagSidebar(): void {
     // 해제 버튼
     document.getElementById('tagSidebarClearBtn')?.addEventListener('click', () => {
         clearTagGrouping();
+    });
+
+    // 필터 입력 (항상 보이는 컴팩트 입력)
+    const filterInput = document.getElementById('tagSidebarFilterInput') as HTMLInputElement;
+    const filterClear = document.getElementById('tagSidebarFilterClear');
+    const filterContainer = document.getElementById('tagSidebarFilter');
+
+    filterInput?.addEventListener('input', () => {
+        if (tagSearchDebounceTimer) clearTimeout(tagSearchDebounceTimer);
+        tagSearchDebounceTimer = setTimeout(() => {
+            state.tagSearchQuery = filterInput.value.trim();
+
+            // clear 버튼 표시/숨김
+            if (filterClear) {
+                filterClear.style.display = state.tagSearchQuery ? '' : 'none';
+            }
+            // has-query 클래스 토글
+            if (filterContainer) {
+                filterContainer.classList.toggle('has-query', !!state.tagSearchQuery);
+            }
+
+            renderTagSidebar();
+        }, TAG_SEARCH_DEBOUNCE_MS);
+    });
+
+    // ESC로 필터 해제
+    filterInput?.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            if (filterInput.value) {
+                clearTagFilter();
+            } else {
+                filterInput.blur();
+            }
+        }
+    });
+
+    // clear 버튼
+    filterClear?.addEventListener('click', () => {
+        clearTagFilter();
+        filterInput?.focus();
     });
 
     // 사이드바가 열려있으면 트리 렌더링

@@ -93,7 +93,7 @@
                           placeholder="내용을 입력하세요..."></textarea>
                 <div class="markdown-preview mobile-edit-description-preview"
                      id="mobileEditDescriptionPreview" style="display: none;"></div>
-                <input type="file" id="mobileImageFileInput" accept="image/*" style="display: none;">
+                <input type="file" id="mobileImageFileInput" accept="image/*" multiple style="display: none;">
                 <div class="mobile-edit-description-toolbar">
                     <button type="button" class="btn-icon" id="mobileImageUploadBtn" title="이미지 업로드">
                         <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
@@ -154,6 +154,9 @@
 <div class="mobile-action-sheet mobile-tag-sheet" id="mobileTagSheet">
     <div class="mobile-action-sheet-handle"></div>
     <div class="mobile-tag-sheet-header">🏷️ 태그 필터</div>
+    <div class="mobile-tag-sheet-search">
+        <input type="text" class="mobile-search-input" id="mobileTagSearchInput" placeholder="태그 검색...">
+    </div>
     <div class="mobile-tag-sheet-list" id="mobileTagSheetList">
         <!-- 태그 목록 JS로 렌더링 -->
     </div>
@@ -321,6 +324,16 @@
         <div class="tag-sidebar-header">
             <span class="tag-sidebar-title">태그</span>
             <button class="tag-sidebar-close-btn" id="tagSidebarCloseBtn" title="닫기">&times;</button>
+        </div>
+        <div class="tag-sidebar-filter" id="tagSidebarFilter">
+            <div class="tag-sidebar-filter-inner">
+                <span class="tag-sidebar-filter-icon" aria-hidden="true">🏷️</span>
+                <input type="text" class="tag-sidebar-filter-input" id="tagSidebarFilterInput"
+                       placeholder="태그 필터..." autocomplete="off" spellcheck="false">
+                <button class="tag-sidebar-filter-clear" id="tagSidebarFilterClear"
+                        title="필터 지우기" style="display:none;">&times;</button>
+            </div>
+            <span class="tag-sidebar-filter-count" id="tagSidebarFilterCount" style="display:none;"></span>
         </div>
         <div class="tag-sidebar-actions">
             <button class="tag-sidebar-action-btn" id="tagSidebarAllBtn">전체 태그</button>
@@ -534,7 +547,7 @@
                                     </svg>
                                 </button>
                             </div>
-                            <input type="file" id="imageFileInput" accept="image/*" style="display: none;">
+                            <input type="file" id="imageFileInput" accept="image/*" multiple style="display: none;">
                         </div>
                     </div>
                 </div>
@@ -662,7 +675,7 @@
             <textarea id="fullscreenDescription" class="fullscreen-textarea"></textarea>
             <div id="fullscreenDescriptionMonaco" class="monaco-editor-container" style="display:none;"></div>
             <div id="fullscreenDescriptionPreview" class="markdown-preview fullscreen-preview" style="display: none;"></div>
-            <input type="file" id="fullscreenImageFileInput" accept="image/*" style="display: none;">
+            <input type="file" id="fullscreenImageFileInput" accept="image/*" multiple style="display: none;">
         </div>
     </div>
 </div>

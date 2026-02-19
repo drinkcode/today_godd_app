@@ -4231,6 +4231,14 @@ body.gantt-layout {
         margin-bottom: 4px;
     }
 
+    .mobile-tag-sheet-search {
+        padding: 4px 12px 8px;
+    }
+
+    .mobile-tag-sheet-search .mobile-search-input {
+        width: 100%;
+    }
+
     .mobile-tag-sheet-list {
         overflow-y: auto;
         max-height: calc(50vh - 80px);
@@ -5221,6 +5229,121 @@ body.gantt-layout {
 
 .tag-tree-children.collapsed {
     display: none;
+}
+
+/* === 태그 사이드바 필터 (Always-visible compact input) === */
+
+.tag-sidebar-filter {
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--border-color, #eee);
+    flex-shrink: 0;
+}
+
+.tag-sidebar-filter-inner {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 8px;
+    background: rgba(0, 0, 0, 0.04);
+    border: 1px solid transparent;
+    border-radius: 6px;
+    transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+
+.tag-sidebar-filter-inner:hover {
+    background: rgba(0, 0, 0, 0.06);
+}
+
+.tag-sidebar-filter-inner:focus-within {
+    background: #fff;
+    border-color: #90caf9;
+    box-shadow: 0 0 0 2px rgba(33, 150, 243, 0.12);
+}
+
+.tag-sidebar-filter.has-query .tag-sidebar-filter-inner {
+    background: rgba(33, 150, 243, 0.06);
+    border-color: rgba(33, 150, 243, 0.2);
+}
+
+.tag-sidebar-filter-icon {
+    font-size: 12px;
+    flex-shrink: 0;
+    opacity: 0.6;
+    line-height: 1;
+    transition: opacity 0.15s;
+}
+
+.tag-sidebar-filter-inner:focus-within .tag-sidebar-filter-icon {
+    opacity: 1;
+}
+
+.tag-sidebar-filter-input {
+    flex: 1;
+    border: none;
+    background: transparent;
+    font-size: 12px;
+    color: #333;
+    outline: none;
+    min-width: 0;
+    padding: 0;
+    line-height: 28px;
+}
+
+.tag-sidebar-filter-input::placeholder {
+    color: #aaa;
+    font-size: 12px;
+}
+
+.tag-sidebar-filter-clear {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    border: none;
+    background: rgba(0, 0, 0, 0.1);
+    border-radius: 50%;
+    font-size: 10px;
+    color: #666;
+    cursor: pointer;
+    flex-shrink: 0;
+    line-height: 1;
+    transition: background 0.1s;
+}
+
+.tag-sidebar-filter-clear:hover {
+    background: rgba(0, 0, 0, 0.2);
+    color: #333;
+}
+
+.tag-sidebar-filter-count {
+    display: block;
+    font-size: 10px;
+    color: #888;
+    text-align: right;
+    padding: 2px 2px 0;
+    line-height: 1;
+}
+
+.tag-tree-node-content.search-ancestor {
+    opacity: 0.55;
+}
+
+.tag-tree-node-content.search-match {
+    background-color: rgba(255, 243, 205, 0.4);
+}
+
+.tag-tree-node-content.search-match .tag-tree-label {
+    font-weight: 600;
+}
+
+.tag-search-highlight {
+    background: #fff3cd;
+    padding: 0 1px;
+    border-radius: 2px;
+    font-weight: 700;
 }
 
 /* 타임라인의 가상 태그 그룹 헤더 */

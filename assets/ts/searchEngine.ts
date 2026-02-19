@@ -39,7 +39,7 @@ export function getChosung(str: string): string {
     }).join('');
 }
 
-function isChosungOnly(str: string): boolean {
+export function isChosungOnly(str: string): boolean {
     const trimmed = str.replace(/\s/g, '');
     if (!trimmed) return false;
     return /^[ㄱ-ㅎ]+$/.test(trimmed);

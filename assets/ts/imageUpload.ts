@@ -173,8 +173,10 @@ export async function handleImageUpload(file: File, editor: EditorLike, containe
             const imageUrl = imageUploader.getImageUrl(response.file_id);
             const markdown = imageUploader.createMarkdownImage(response.filename, imageUrl);
             
-            // 커서 위치에 마크다운 삽입
-            insertTextAtCursor(editor, markdown);
+            // 커서 위치에 마크다운 삽입 (각 이미지를 별도 행으로)
+            const beforeText = editor.value.substring(0, editor.selectionStart);
+            const needsNewlineBefore = beforeText.length > 0 && !beforeText.endsWith('\n');
+            insertTextAtCursor(editor, (needsNewlineBefore ? '\n' : '') + markdown + '\n');
 
             progress.remove();
             showUploadProgress(container, '이미지 업로드 완료!', 'success');
@@ -204,7 +206,7 @@ export async function handleImageUpload(file: File, editor: EditorLike, containe
  * @param {HTMLElement} [pasteTarget] - 붙여넣기 이벤트를 수신할 추가 DOM 노드 (Monaco DOM)
  * @description 파일 선택, 클립보드 붙여넣기, 드래그 앤 드롭 이벤트 핸들러 설정
  */
-export function initImageUpload(editor: EditorLike, uploadBtn: HTMLButtonElement, fileInput: HTMLInputElement, container: HTMLElement, pasteTarget?: HTMLElement): void {
+export function initImageUpload(getEditor: () => EditorLike, uploadBtn: HTMLButtonElement, fileInput: HTMLInputElement, container: HTMLElement): void {
     // 클립보드 이미지 붙여넣기 처리 함수
     const handlePaste = async (e: ClipboardEvent) => {
         const items = e.clipboardData?.items;
@@ -225,7 +227,7 @@ export function initImageUpload(editor: EditorLike, uploadBtn: HTMLButtonElement
                         lastModified: Date.now()
                     });
 
-                    await handleImageUpload(file, editor, container);
+                    await handleImageUpload(file, getEditor(), container);
                 }
                 break; // 첫 번째 이미지만 처리
             }
@@ -237,24 +239,22 @@ export function initImageUpload(editor: EditorLike, uploadBtn: HTMLButtonElement
         fileInput.click();
     });
 
-    // 파일 선택 시 핸들러
+    // 파일 선택 시 핸들러 (다중 파일 지원)
     fileInput.addEventListener('change', async (e) => {
         const files = (e.target as HTMLInputElement).files;
         if (files && files.length > 0) {
-            await handleImageUpload(files[0], editor, container);
+            for (let i = 0; i < files.length; i++) {
+                if (files[i].type.startsWith('image/')) {
+                    await handleImageUpload(files[i], getEditor(), container);
+                }
+            }
             fileInput.value = ''; // 입력 초기화
         }
     });
 
-    // textarea에 붙여넣기 핸들러 (textarea가 EditorLike이면서 DOM 요소인 경우)
-    if (editor instanceof HTMLTextAreaElement) {
-        editor.addEventListener('paste', handlePaste);
-    }
-
-    // Monaco DOM 노드에도 붙여넣기 핸들러 등록
-    if (pasteTarget) {
-        pasteTarget.addEventListener('paste', handlePaste as EventListener);
-    }
+    // 붙여넣기 핸들러: container에 capture phase로 등록
+    // → Monaco 내부보다 먼저 이벤트를 수신하여 이미지 붙여넣기 처리
+    container.addEventListener('paste', handlePaste as EventListener, { capture: true });
 
     // 드래그 앤 드롭 핸들러
     let dragCounter = 0; // 드래그 상태 추적용 카운터
@@ -288,7 +288,7 @@ export function initImageUpload(editor: EditorLike, uploadBtn: HTMLButtonElement
             // 여러 파일 처리
             for (let i = 0; i < files.length; i++) {
                 if (files[i].type.startsWith('image/')) {
-                    await handleImageUpload(files[i], editor, container);
+                    await handleImageUpload(files[i], getEditor(), container);
                 }
             }
         }

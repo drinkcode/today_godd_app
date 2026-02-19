@@ -19,7 +19,7 @@ import { reorderTasksForHierarchy, isTaskEffectivelyVisible, getTaskDepth, conve
 import { initImageUpload } from './imageUpload';
 import { initTagInput, getTagLeafName } from './tagInput';
 import { colorManager } from './colorManager';
-import { buildTagTree, TagTreeNode } from './tagSidebar';
+import { buildTagTree, filterTagTree, TagTreeNode } from './tagSidebar';
 import { registerInlineTagExtension, extractInlineTags, wrapSelectionWithTagSyntax, toggleTagSyntax } from './inlineTagSyntax';
 import { registerColorExtensions } from './colorMarkdown';
 import { updateBatchToolbarVisibility, closeAllPopovers } from './batchActions';
@@ -50,6 +50,12 @@ let mobileTagTreeCollapsed: Record<string, boolean> = {};
 let mobileSearchQuery = '';
 let mobileColorFilter = new Set<string>();
 let mobileSearchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+let mobileTagSearchQuery = '';
+let mobileTagSearchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+
+function escapeHtmlMobile(text: string): string {
+    return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
 
 // Property state (칩 + 바텀시트에서 사용)
 let mobileCurrentColor: string = '#4CAF50';
@@ -1067,7 +1073,7 @@ export function loadTaskInEditor(taskId: string): void {
         const descArea = document.querySelector('.mobile-edit-description-area') as HTMLElement;
 
         if (imgBtn && imgInput && descArea && descTextarea) {
-            initImageUpload(descTextarea, imgBtn, imgInput, descArea);
+            initImageUpload(() => descTextarea, imgBtn, imgInput, descArea);
             isImageUploadInit = true;
         }
     }
@@ -1414,6 +1420,16 @@ function setupMobileTagFilter(): void {
     document.getElementById('mobileTagFilterClear')?.addEventListener('click', () => {
         setMobileTagFilter(null);
     });
+
+    // 태그 검색 입력
+    const tagSearchInput = document.getElementById('mobileTagSearchInput') as HTMLInputElement;
+    tagSearchInput?.addEventListener('input', () => {
+        if (mobileTagSearchDebounceTimer) clearTimeout(mobileTagSearchDebounceTimer);
+        mobileTagSearchDebounceTimer = setTimeout(() => {
+            mobileTagSearchQuery = tagSearchInput.value.trim();
+            renderMobileTagSheetList();
+        }, 100);
+    });
 }
 
 /* ==========================================================================
@@ -1520,6 +1536,12 @@ function openMobileTagSheet(): void {
     const backdrop = document.getElementById('mobileTagSheetBackdrop');
     sheet?.classList.add('active');
     backdrop?.classList.add('active');
+
+    // 검색 초기화
+    const tagSearchInput = document.getElementById('mobileTagSearchInput') as HTMLInputElement;
+    if (tagSearchInput) tagSearchInput.value = '';
+    mobileTagSearchQuery = '';
+
     renderMobileTagSheetList();
 }
 
@@ -1535,27 +1557,52 @@ function renderMobileTagSheetList(): void {
     if (!listContainer) return;
     listContainer.innerHTML = '';
 
-    const allItem = document.createElement('div');
-    allItem.className = `mobile-tag-tree-item${!mobileTagFilter ? ' selected' : ''}`;
-    allItem.innerHTML = `
-        <span class="mobile-tag-tree-toggle"></span>
-        <span class="mobile-tag-tree-icon">📋</span>
-        <span class="mobile-tag-tree-label">전체 보기</span>
-        <span class="mobile-tag-tree-count">${state.tasks.filter(t => !t.isGroup).length}</span>
-    `;
-    allItem.addEventListener('click', () => {
-        setMobileTagFilter(null);
-        closeMobileTagSheet();
-    });
-    listContainer.appendChild(allItem);
+    let tree = buildTagTree(state.tasks);
+    let matchPaths: Set<string> | null = null;
+    let ancestorPaths: Set<string> | null = null;
 
-    const tree = buildTagTree(state.tasks);
+    if (mobileTagSearchQuery) {
+        const result = filterTagTree(tree, mobileTagSearchQuery);
+        tree = result.filteredTree;
+        matchPaths = result.matchPaths;
+        ancestorPaths = result.ancestorPaths;
+
+        if (result.matchCount === 0) {
+            listContainer.innerHTML = '<div style="padding:16px;text-align:center;color:#999;font-size:13px;">일치하는 태그가 없습니다.</div>';
+            return;
+        }
+    }
+
+    // 검색 중이 아닐 때만 "전체 보기" 표시
+    if (!mobileTagSearchQuery) {
+        const allItem = document.createElement('div');
+        allItem.className = `mobile-tag-tree-item${!mobileTagFilter ? ' selected' : ''}`;
+        allItem.innerHTML = `
+            <span class="mobile-tag-tree-toggle"></span>
+            <span class="mobile-tag-tree-icon">📋</span>
+            <span class="mobile-tag-tree-label">전체 보기</span>
+            <span class="mobile-tag-tree-count">${state.tasks.filter(t => !t.isGroup).length}</span>
+        `;
+        allItem.addEventListener('click', () => {
+            setMobileTagFilter(null);
+            closeMobileTagSheet();
+        });
+        listContainer.appendChild(allItem);
+    }
+
     if (tree.length === 0) return;
 
-    renderMobileTagTreeNodes(listContainer, tree, 0);
+    renderMobileTagTreeNodes(listContainer, tree, 0, mobileTagSearchQuery, matchPaths, ancestorPaths);
 }
 
-function renderMobileTagTreeNodes(container: HTMLElement, nodes: TagTreeNode[], depth: number): void {
+function renderMobileTagTreeNodes(
+    container: HTMLElement,
+    nodes: TagTreeNode[],
+    depth: number,
+    searchQuery?: string,
+    matchPaths?: Set<string> | null,
+    ancestorPaths?: Set<string> | null
+): void {
     for (const node of nodes) {
         const nodeEl = document.createElement('div');
         nodeEl.className = 'mobile-tag-tree-node';
@@ -1568,7 +1615,14 @@ function renderMobileTagTreeNodes(container: HTMLElement, nodes: TagTreeNode[], 
             contentEl.classList.add('selected');
         }
 
-        const isCollapsed = mobileTagTreeCollapsed[node.fullPath] ?? false;
+        // 검색 매칭/조상 상태
+        if (matchPaths && matchPaths.has(node.fullPath)) {
+            contentEl.classList.add('search-match');
+        } else if (ancestorPaths && ancestorPaths.has(node.fullPath)) {
+            contentEl.classList.add('search-ancestor');
+        }
+
+        const isCollapsed = searchQuery ? false : (mobileTagTreeCollapsed[node.fullPath] ?? false);
 
         const toggleEl = document.createElement('span');
         toggleEl.className = 'mobile-tag-tree-toggle';
@@ -1589,7 +1643,20 @@ function renderMobileTagTreeNodes(container: HTMLElement, nodes: TagTreeNode[], 
 
         const labelEl = document.createElement('span');
         labelEl.className = 'mobile-tag-tree-label';
-        labelEl.textContent = node.name;
+        if (searchQuery && matchPaths?.has(node.fullPath)) {
+            const q = searchQuery.toLowerCase();
+            const lower = node.name.toLowerCase();
+            const idx = lower.indexOf(q);
+            if (idx >= 0) {
+                labelEl.innerHTML = escapeHtmlMobile(node.name.slice(0, idx))
+                    + '<span class="tag-search-highlight">' + escapeHtmlMobile(node.name.slice(idx, idx + searchQuery.length)) + '</span>'
+                    + escapeHtmlMobile(node.name.slice(idx + searchQuery.length));
+            } else {
+                labelEl.innerHTML = '<span class="tag-search-highlight">' + escapeHtmlMobile(node.name) + '</span>';
+            }
+        } else {
+            labelEl.textContent = node.name;
+        }
         contentEl.appendChild(labelEl);
 
         const countEl = document.createElement('span');
@@ -1627,7 +1694,7 @@ function renderMobileTagTreeNodes(container: HTMLElement, nodes: TagTreeNode[], 
         if (node.children.length > 0 && !isCollapsed) {
             const childrenEl = document.createElement('div');
             childrenEl.className = 'mobile-tag-tree-children';
-            renderMobileTagTreeNodes(childrenEl, node.children, depth + 1);
+            renderMobileTagTreeNodes(childrenEl, node.children, depth + 1, searchQuery, matchPaths, ancestorPaths);
             nodeEl.appendChild(childrenEl);
         }
 
