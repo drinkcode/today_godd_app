@@ -545,6 +545,12 @@ async function closeEditTaskModal(): Promise<void> {
         await saveTaskChanges();
     }
 
+    // 간트 차트 및 태그 사이드바 갱신
+    renderGantt();
+    if (state.isTagSidebarOpen) {
+        renderTagSidebar();
+    }
+
     // 모달 숨기기
     if (modal) modal.style.display = 'none';
 
@@ -672,17 +678,8 @@ async function saveTaskChanges(): Promise<void> {
     }
 
     try {
-        // 변경사항 저장 및 화면 갱신
         markDirtyTask(taskId);
-        renderGantt();
-
-        // 색상 매니저에 색상 저장
         colorManager.addColor(taskColor);
-
-        // 태그 사이드바가 열려있으면 갱신
-        if (state.isTagSidebarOpen) {
-            renderTagSidebar();
-        }
     } catch (error) {
         console.error('Auto-save failed:', error);
     }

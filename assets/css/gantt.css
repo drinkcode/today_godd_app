@@ -1405,6 +1405,10 @@ body.gantt-layout {
     border-color: var(--primary-color);
 }
 
+.view-lines.monaco-mouse-cursor-text > div {
+    border: none !important;
+}
+
 /* ===== Task Date Range (모달/모바일 공용) ===== */
 
 .task-date-range {
