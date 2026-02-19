@@ -91,7 +91,7 @@
                             <path d="M2.002 1a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2h-12zm12 1a1 1 0 0 1 1 1v6.5l-3.777-1.947a.5.5 0 0 0-.577.093l-3.71 3.71-2.66-1.772a.5.5 0 0 0-.63.062L1.002 12V3a1 1 0 0 1 1-1h12z"/>
                         </svg>
                     </button>
-                    <button type="button" class="btn-icon" id="mobileTagWrapBtn" title="선택 텍스트에 태그">
+                    <button type="button" class="btn-icon" id="mobileTagWrapBtn" title="인라인 태그 토글 [텍스트]{#태그}">
                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
                              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/>
@@ -366,7 +366,6 @@
                         <circle cx="12" cy="19" r="1"></circle>
                     </svg>
                 </button>
-                <button class="btn btn-primary btn-sm" id="modalSaveBtnHeader" title="저장 (Ctrl+S)">저장</button>
                 <button class="modal-close" id="modalCloseBtn">&times;</button>
             </div>
         </div>
@@ -468,7 +467,7 @@
                                         <path d="M2.002 1a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2h-12zm12 1a1 1 0 0 1 1 1v6.5l-3.777-1.947a.5.5 0 0 0-.577.093l-3.71 3.71-2.66-1.772a.5.5 0 0 0-.63.062L1.002 12V3a1 1 0 0 1 1-1h12z"/>
                                     </svg>
                                 </button>
-                                <button type="button" class="btn-icon" id="tagWrapBtn" title="선택 텍스트에 태그 (==텍스트=={#태그})">
+                                <button type="button" class="btn-icon" id="tagWrapBtn" title="인라인 태그 토글 [텍스트]{#태그} (Alt+T)">
                                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
                                          stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                         <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/>
@@ -506,8 +505,7 @@
             </div>
         </div>
         <div class="modal-footer">
-            <button class="btn btn-secondary" id="modalCancelBtn">취소</button>
-            <button class="btn btn-primary" id="modalSaveBtn" title="저장 (Ctrl+S)">저장</button>
+            <button class="btn btn-secondary" id="modalCancelBtn">닫기</button>
         </div>
     </div>
 </div>
@@ -736,14 +734,6 @@
                 </div>
             </div>
             <div class="shortcut-item">
-                <span class="shortcut-description">저장</span>
-                <div class="shortcut-keys">
-                    <kbd class="shortcut-key">Ctrl</kbd>
-                    <span class="key-plus">+</span>
-                    <kbd class="shortcut-key">S</kbd>
-                </div>
-            </div>
-            <div class="shortcut-item">
                 <span class="shortcut-description">분할 보기</span>
                 <div class="shortcut-keys">
                     <kbd class="shortcut-key">Ctrl</kbd>
@@ -754,7 +744,15 @@
                 </div>
             </div>
             <div class="shortcut-item">
-                <span class="shortcut-description">모달 닫기 (저장)</span>
+                <span class="shortcut-description">인라인 태그 토글</span>
+                <div class="shortcut-keys">
+                    <kbd class="shortcut-key">Alt</kbd>
+                    <span class="key-plus">+</span>
+                    <kbd class="shortcut-key">T</kbd>
+                </div>
+            </div>
+            <div class="shortcut-item">
+                <span class="shortcut-description">모달 닫기</span>
                 <kbd class="shortcut-key">ESC</kbd>
             </div>
         </div>

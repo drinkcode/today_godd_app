@@ -9,7 +9,8 @@ import { MOBILE_BREAKPOINT } from './constants';
 import { openDefaultValueModal, initDefaultValueModalEventListeners, closeDefaultValueModal } from './defaultValueModal';
 import { isMobile, loadTaskInEditor } from './mobileEditor';
 import { initTagInput, renderTagChips } from './tagInput';
-import { registerInlineTagExtension, extractInlineTags, wrapSelectionWithTagSyntax } from './inlineTagSyntax';
+import { registerInlineTagExtension, extractInlineTags, wrapSelectionWithTagSyntax, toggleTagSyntax } from './inlineTagSyntax';
+import { renderTagSidebar } from './tagSidebar';
 import { registerColorExtensions } from './colorMarkdown';
 import { MonacoEditorAdapter, loadMonaco, shouldUseMonaco } from './monacoAdapter';
 
@@ -170,9 +171,6 @@ export function openEditTaskModal(taskId: string, readOnly: boolean = false): vo
     const taskDatesGroupElement = document.getElementById('editTaskDatesGroup') as HTMLElement;
     const pinToTodayCheckbox = document.getElementById('editPinToToday') as HTMLInputElement;
     const pinToTopCheckbox = document.getElementById('editPinToTop') as HTMLInputElement;
-    const saveBtn = document.getElementById('modalSaveBtn') as HTMLButtonElement;
-    const saveBtnHeader = document.getElementById('modalSaveBtnHeader') as HTMLButtonElement;
-    const cancelBtn = document.getElementById('modalCancelBtn') as HTMLButtonElement;
 
     // 읽기 전용 모드 설정
     if (readOnly) {
@@ -188,13 +186,6 @@ export function openEditTaskModal(taskId: string, readOnly: boolean = false): vo
         pinToTodayCheckbox.disabled = true;
         pinToTopCheckbox.disabled = true;
 
-        // 저장 버튼 숨기기
-        if (saveBtn) saveBtn.style.display = 'none';
-        if (saveBtnHeader) saveBtnHeader.style.display = 'none';
-
-        // 취소 버튼 텍스트 변경
-        if (cancelBtn) cancelBtn.textContent = '닫기';
-
         // 모달에 읽기 전용 클래스 추가
         modal.setAttribute('data-readonly', 'true');
     } else {
@@ -209,13 +200,6 @@ export function openEditTaskModal(taskId: string, readOnly: boolean = false): vo
         taskColorInput.disabled = false;
         pinToTodayCheckbox.disabled = false;
         pinToTopCheckbox.disabled = false;
-
-        // 저장 버튼 표시
-        if (saveBtn) saveBtn.style.display = '';
-        if (saveBtnHeader) saveBtnHeader.style.display = '';
-
-        // 취소 버튼 텍스트 복원
-        if (cancelBtn) cancelBtn.textContent = '취소';
 
         // 읽기 전용 클래스 제거
         modal.removeAttribute('data-readonly');
@@ -257,6 +241,7 @@ export function openEditTaskModal(taskId: string, readOnly: boolean = false): vo
     // 색상 변경 이벤트 핸들러
     taskColorInput.oninput = function() {
         colorPreviewElement.style.backgroundColor = (this as HTMLInputElement).value;
+        if (!readOnly) scheduleDesktopAutoSave();
     };
 
     // 상세 페이지 링크 업데이트
@@ -281,9 +266,11 @@ export function openEditTaskModal(taskId: string, readOnly: boolean = false): vo
             taskEndDateInput.value = taskStartDateInput.value;
         }
         updateTaskDuration('editTaskStart', 'editTaskEnd', 'editTaskDuration');
+        if (!readOnly) scheduleDesktopAutoSave();
     });
     taskEndDateInput.addEventListener('change', () => {
         updateTaskDuration('editTaskStart', 'editTaskEnd', 'editTaskDuration');
+        if (!readOnly) scheduleDesktopAutoSave();
     });
 
     // ~ 토글 버튼: 기간 모드 펼침/접힘
@@ -349,6 +336,7 @@ export function openEditTaskModal(taskId: string, readOnly: boolean = false): vo
                 (newTags) => {
                     modalTags = newTags;
                     modal.dataset.modalTagsJson = JSON.stringify(newTags);
+                    scheduleDesktopAutoSave();
                 }
             );
         }
@@ -359,6 +347,14 @@ export function openEditTaskModal(taskId: string, readOnly: boolean = false): vo
         } else if (editTagsGroup) {
             editTagsGroup.style.display = '';
         }
+    }
+
+    // 자동 저장 이벤트 바인딩 (읽기 전용이 아닐 때만)
+    if (!readOnly) {
+        taskNameInput.addEventListener('input', () => scheduleDesktopAutoSave());
+        taskDescriptionTextarea.addEventListener('input', () => scheduleDesktopAutoSave());
+        pinToTodayCheckbox?.addEventListener('change', () => scheduleDesktopAutoSave());
+        pinToTopCheckbox?.addEventListener('change', () => scheduleDesktopAutoSave());
     }
 
     // Monaco 에디터 초기화 (데스크톱 전용)
@@ -497,9 +493,9 @@ export function openEditTaskModal(taskId: string, readOnly: boolean = false): vo
         tagWrapBtn.onclick = () => {
             if (isMarkdownMode) return; // 미리보기 모드에서는 비활성
             if (currentDesktopAdapter) {
-                wrapSelectionWithTagSyntax(currentDesktopAdapter as any);
+                toggleTagSyntax(currentDesktopAdapter as any);
             } else {
-                wrapSelectionWithTagSyntax(taskDescriptionTextarea);
+                toggleTagSyntax(taskDescriptionTextarea);
             }
         };
         if (readOnly) {
@@ -536,6 +532,12 @@ export function openEditTaskModal(taskId: string, readOnly: boolean = false): vo
  */
 async function closeEditTaskModal(): Promise<void> {
     const modal = document.getElementById('taskEditModal') as HTMLElement;
+
+    // 디바운스 타이머 취소 후 즉시 저장
+    if (desktopAutoSaveTimer) {
+        clearTimeout(desktopAutoSaveTimer);
+        desktopAutoSaveTimer = null;
+    }
 
     // 읽기 전용 모드가 아닐 때만 변경사항 저장
     const isReadOnly = modal?.getAttribute('data-readonly') === 'true';
@@ -590,8 +592,7 @@ async function closeEditTaskModal(): Promise<void> {
 }
 
 /**
- * 작업 변경사항을 저장합니다.
- * 유효성 검사를 수행하고 작업 정보를 업데이트합니다.
+ * 작업 변경사항을 자동 저장합니다.
  * @returns {Promise<void>}
  */
 async function saveTaskChanges(): Promise<void> {
@@ -622,38 +623,28 @@ async function saveTaskChanges(): Promise<void> {
 
     // 수정할 작업 찾기
     const taskIndex: number = state.tasks.findIndex(t => t.id === taskId);
-    if (taskIndex === -1) {
-        showNotification('수정할 작업을 찾을 수 없습니다.', 'error');
-        return;
-    }
+    if (taskIndex === -1) return;
     const taskToUpdate: Task = state.tasks[taskIndex];
 
-    // 유효성 검사
-    if (!taskName.trim()) {
-        showNotification('이름을 입력해주세요.', 'error');
-        return;
+    // 이름이 비어있으면 description 첫 줄을 이름으로 사용
+    let finalName = taskName.trim();
+    if (!finalName) {
+        const desc = taskDescription || '';
+        const firstLine = desc.split('\n').find(line => line.trim())?.trim() || '';
+        finalName = firstLine.substring(0, 100) || '제목 없음';
     }
 
-    // 작업(그룹이 아닌 경우)에 대한 날짜 유효성 검사
+    // 작업(그룹이 아닌 경우)에 대한 날짜 유효성 검사 — 실패 시 조용히 건너뜀
     if (!taskToUpdate.isGroup) {
-        if (!taskStartDate) {
-            showNotification('시작일을 입력해주세요.', 'error');
-            return;
-        }
-        if (!taskEndDate) {
-            showNotification('종료일을 입력해주세요.', 'error');
-            return;
-        }
-        const startDate: Date = new Date(taskStartDate);
-        const endDate: Date = new Date(taskEndDate);
-        if (startDate > endDate) {
-            showNotification('종료일은 시작일보다 이후여야 합니다.', 'error');
-            return;
+        if (taskStartDate && taskEndDate) {
+            const startDate: Date = new Date(taskStartDate);
+            const endDate: Date = new Date(taskEndDate);
+            if (startDate > endDate) return;
         }
     }
 
     // 작업 정보 업데이트
-    taskToUpdate.name = taskName;
+    taskToUpdate.name = finalName;
     taskToUpdate.description = taskDescription;
     taskToUpdate.color = taskColor;
     taskToUpdate.pinToToday = pinToToday;
@@ -667,7 +658,7 @@ async function saveTaskChanges(): Promise<void> {
         } catch { /* ignore */ }
     }
 
-    // 인라인 태그 병합: description에서 ==...=={#tag} 구문의 태그를 추출하여 합집합
+    // 인라인 태그 병합: description에서 [text]{#tag} 구문의 태그를 추출하여 합집합
     const inlineTags = extractInlineTags(taskToUpdate.description || '');
     if (inlineTags.length > 0) {
         const chipTags = taskToUpdate.tags || [];
@@ -676,8 +667,8 @@ async function saveTaskChanges(): Promise<void> {
 
     // 작업(그룹이 아닌 경우)의 날짜 업데이트
     if (!taskToUpdate.isGroup) {
-        taskToUpdate.start = taskStartDate;
-        taskToUpdate.end = taskEndDate;
+        if (taskStartDate) taskToUpdate.start = taskStartDate;
+        if (taskEndDate) taskToUpdate.end = taskEndDate;
     }
 
     try {
@@ -688,11 +679,12 @@ async function saveTaskChanges(): Promise<void> {
         // 색상 매니저에 색상 저장
         colorManager.addColor(taskColor);
 
-        // 성공 알림 표시 (모달은 닫지 않음)
-        showNotification('저장되었습니다!', 'success');
+        // 태그 사이드바가 열려있으면 갱신
+        if (state.isTagSidebarOpen) {
+            renderTagSidebar();
+        }
     } catch (error) {
-        console.error('Save failed:', error);
-        showNotification('저장 실패: 인터넷 연결이나 접속을 확인해주세요.', 'error');
+        console.error('Auto-save failed:', error);
     }
 }
 
@@ -732,6 +724,19 @@ let currentDesktopAdapter: MonacoEditorAdapter | null = null;
 
 /** 풀스크린 모달 Monaco 어댑터 */
 let currentFullscreenAdapter: MonacoEditorAdapter | null = null;
+
+/** 데스크톱 모달 자동 저장 디바운스 타이머 */
+let desktopAutoSaveTimer: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * 데스크톱 모달 자동 저장을 스케줄합니다 (1초 디바운스).
+ */
+function scheduleDesktopAutoSave(): void {
+    if (desktopAutoSaveTimer) clearTimeout(desktopAutoSaveTimer);
+    desktopAutoSaveTimer = setTimeout(() => {
+        saveTaskChanges();
+    }, 1000);
+}
 
 /* ==========================================================================
    알림 시스템
@@ -1283,16 +1288,12 @@ function initFullscreenToggle(textarea: HTMLTextAreaElement, toggleBtn: HTMLButt
  * @returns {void}
  */
 function initModalEventListeners(): void {
-    const modalSaveBtn = document.getElementById('modalSaveBtn') as HTMLButtonElement;
-    const modalSaveBtnHeader = document.getElementById('modalSaveBtnHeader') as HTMLButtonElement;
     const modalCancelBtn = document.getElementById('modalCancelBtn') as HTMLButtonElement;
     const modalCloseBtn = document.getElementById('modalCloseBtn') as HTMLButtonElement;
     const moreBtn = document.getElementById('taskEditMoreBtn') as HTMLButtonElement;
     const extraSettings = document.getElementById('taskEditExtraSettings') as HTMLElement;
     const extraSettingsBackdrop = document.getElementById('taskEditExtraSettingsBackdrop') as HTMLElement;
 
-    if (modalSaveBtn) modalSaveBtn.onclick = saveTaskChanges;
-    if (modalSaveBtnHeader) modalSaveBtnHeader.onclick = saveTaskChanges;
     if (modalCancelBtn) modalCancelBtn.onclick = closeEditTaskModal;
     if (modalCloseBtn) modalCloseBtn.onclick = closeEditTaskModal;
 
@@ -1440,6 +1441,32 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
+        // Alt+T: 인라인 태그 구문 토글 (감싸기/해제)
+        if (keyEvent.altKey && !keyEvent.ctrlKey && keyEvent.key.toLowerCase() === 't') {
+            if (isMarkdownMode) return;
+            keyEvent.preventDefault();
+            keyEvent.stopPropagation();
+
+            if (isFullscreenModalOpen) {
+                if (currentFullscreenAdapter) {
+                    toggleTagSyntax(currentFullscreenAdapter as any);
+                } else {
+                    const fsTA = document.getElementById('fullscreenDescription') as HTMLTextAreaElement;
+                    if (fsTA) toggleTagSyntax(fsTA);
+                }
+            } else if (isTaskEditModalOpen) {
+                const modal = document.getElementById('taskEditModal') as HTMLElement;
+                if (modal?.getAttribute('data-readonly') === 'true') return;
+                if (currentDesktopAdapter) {
+                    toggleTagSyntax(currentDesktopAdapter as any);
+                } else {
+                    const ta = document.getElementById('editTaskDescription') as HTMLTextAreaElement;
+                    if (ta) toggleTagSyntax(ta);
+                }
+            }
+            return;
+        }
+
         // Ctrl+E: 마크다운 토글
         if (keyEvent.ctrlKey && keyEvent.key.toLowerCase() === 'e') {
             keyEvent.preventDefault();
@@ -1451,15 +1478,5 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
-        // Ctrl+S: 저장 (Alt 키가 눌리지 않았을 때만 — Ctrl+Alt+S와 충돌 방지)
-        if (keyEvent.ctrlKey && !keyEvent.altKey && keyEvent.key.toLowerCase() === 's') {
-            keyEvent.preventDefault();
-            keyEvent.stopPropagation();
-
-            // 작업 편집 모달이 열려있을 때만 저장
-            if (isTaskEditModalOpen || isFullscreenModalOpen) {
-                await saveTaskChanges();
-            }
-        }
     }, true);
 });

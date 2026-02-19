@@ -20,7 +20,7 @@ import { initImageUpload } from './imageUpload';
 import { initTagInput, getTagLeafName } from './tagInput';
 import { colorManager } from './colorManager';
 import { buildTagTree, TagTreeNode } from './tagSidebar';
-import { registerInlineTagExtension, extractInlineTags, wrapSelectionWithTagSyntax } from './inlineTagSyntax';
+import { registerInlineTagExtension, extractInlineTags, wrapSelectionWithTagSyntax, toggleTagSyntax } from './inlineTagSyntax';
 import { registerColorExtensions } from './colorMarkdown';
 import { updateBatchToolbarVisibility, closeAllPopovers } from './batchActions';
 
@@ -187,7 +187,10 @@ export function renderSidebarList(): void {
             checkbox.type = 'checkbox';
             checkbox.className = 'mobile-select-checkbox';
             checkbox.checked = state.selectedTaskIds.has(task.id);
-            checkbox.addEventListener('click', (e) => e.stopPropagation());
+            checkbox.addEventListener('click', (e) => {
+                e.stopPropagation();
+                toggleMobileSelection(task.id);
+            });
             item.appendChild(checkbox);
         }
 
@@ -1134,7 +1137,7 @@ function setupMarkdownToggle(): void {
     mobileTagWrapBtn?.addEventListener('click', () => {
         const descTextarea = document.getElementById('mobileEditTaskDescription') as HTMLTextAreaElement;
         if (!descTextarea || descTextarea.style.display === 'none') return;
-        wrapSelectionWithTagSyntax(descTextarea);
+        toggleTagSyntax(descTextarea);
         scheduleAutoSave();
     });
 
