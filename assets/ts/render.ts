@@ -3,7 +3,7 @@ import { state, DAY_WIDTH, ROW_HEIGHT, INDENT_WIDTH, BUFFER_SIZE, DEFAULT_CALEND
 import { formatDate, addDaysToDate, dateDiffInDays, getTaskDepth, isTaskEffectivelyVisible, reorderTasksForHierarchy, updateAllGroupDates, calculateGroupDates, getTasksDateRange, calculateBaselineVisualPosition, createElement, getBlockToMove, scrollToDate, updateBaselineAfterGroupToggle } from './utils';
 import { getDefaultValues, markDirtyTask } from './data';
 import { selectTask, updateSelectionUI, enableTaskSelection, addEventListenersToGroupItems, addEventListenersToTaskActions } from './tasks';
-import { enableTimeLineDragAndDrop, enableTaskListDragAndDrop } from './dragdrop';
+import { enableTimeLineDragAndDrop, enableTaskListDragAndDrop, enableTagGroupDragAndDrop } from './dragdrop';
 import { enableTaskListResizing, enableTaskBarResizing } from './resizing';
 import { LS_KEY_TASK_LIST_WIDTH } from './constants';
 import { isMobile, refreshMobileEditor } from './mobileEditor';
@@ -11,6 +11,7 @@ import { openEditTaskModal } from './modal';
 import { renderMiniTagChips } from './tagInput';
 import { reorderTasksForTagGrouping, isVirtualTagGroup } from './tagSidebar';
 import { highlightMatch } from './searchEngine';
+import { recomputeGlobalPriorities } from './priority';
 
 // ========================================
 // DOM 요소 참조
@@ -223,6 +224,23 @@ export function renderGantt(): void {
         } else {
             state.allTasksReordered = reorderTasksForHierarchy(state.tasks);
         }
+
+        // 글로벌 우선순위 정렬 모드
+        if (state.prioritySortMode === 'priority' && !state.isTagGroupingActive) {
+            recomputeGlobalPriorities();
+            const groups: Task[] = [];
+            const nonGroups: Task[] = [];
+            for (const t of state.allTasksReordered) {
+                if (t.isGroup) groups.push(t);
+                else nonGroups.push(t);
+            }
+            nonGroups.sort((a, b) => {
+                const scoreA = state.globalPriorityCache.get(a.id) ?? 0;
+                const scoreB = state.globalPriorityCache.get(b.id) ?? 0;
+                return scoreB - scoreA;
+            });
+            state.allTasksReordered = [...nonGroups];
+        }
         const tasksMap = new Map(state.allTasksReordered.map(t => [t.id, t]));
 
         // 2. 타임라인 범위 결정
@@ -396,7 +414,9 @@ export function renderAllTasksForViewSwitch(): void {
     addEventListenersToGroupItems();
     addEventListenersToTaskActions();
     addEventListenersToGroupToggleButtons();
-    if (!state.isTagGroupingActive) {
+    if (state.isTagGroupingActive) {
+        enableTagGroupDragAndDrop();
+    } else {
         enableTimeLineDragAndDrop();
         enableTaskListDragAndDrop();
     }
@@ -443,7 +463,9 @@ export function renderVisibleTasks(): void {
     addEventListenersToGroupItems();     // 그룹 항목 클릭 이벤트
     addEventListenersToTaskActions();    // 작업 액션 버튼 이벤트
     addEventListenersToGroupToggleButtons(); // 그룹 토글 버튼 이벤트
-    if (!state.isTagGroupingActive) {
+    if (state.isTagGroupingActive) {
+        enableTagGroupDragAndDrop();         // 태그 그룹 내 드래그앤드롭
+    } else {
         enableTimeLineDragAndDrop();         // 타임라인 드래그앤드롭
         enableTaskListDragAndDrop();         // 작업 목록 드래그앤드롭
     }
@@ -517,9 +539,18 @@ function renderTaskListItems(visibleTasks: Task[], startIndex: number, endIndex:
         const nameHtml = state.searchQuery
             ? highlightMatch(task.name, state.searchQuery)
             : task.name;
+        // 우선순위 점수 배지
+        let priorityHtml = '';
+        if (state.prioritySortMode === 'priority' && !task.isGroup) {
+            const score = state.globalPriorityCache.get(task.id);
+            if (score !== undefined && score > 0) {
+                priorityHtml = `<span class="task-priority-badge" title="우선순위 점수: ${score.toFixed(1)}">★${score.toFixed(1)}</span>`;
+            }
+        }
+
         const actionsDiv = el.querySelector('.task-item-actions');
         if (actionsDiv) {
-            actionsDiv.insertAdjacentHTML('beforebegin', `${toggleHtml}${nameHtml}${tagsHtml}`);
+            actionsDiv.insertAdjacentHTML('beforebegin', `${toggleHtml}${nameHtml}${tagsHtml}${priorityHtml}`);
         }
 
         taskListScrollable.appendChild(el);

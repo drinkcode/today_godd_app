@@ -17,7 +17,10 @@ import {
     LS_KEY_TAG_GROUPING_ACTIVE,
     LS_KEY_SELECTED_TAG_PATH,
     LS_KEY_TAG_TREE_COLLAPSED,
+    LS_KEY_TAG_SORT_MODE,
 } from './constants';
+import { saveTagWeightsDebounced } from './data';
+import { recomputeGlobalPriorities } from './priority';
 
 // ============================================================================
 // 데이터 구조
@@ -94,7 +97,29 @@ export function buildTagTree(tasks: Task[]): TagTreeNode[] {
         }
     }
 
+    // 정렬 모드에 따라 트리 정렬
+    sortTagTree(roots);
+
     return roots;
+}
+
+/**
+ * 태그 트리를 현재 정렬 모드에 따라 재귀적으로 정렬합니다.
+ */
+function sortTagTree(nodes: TagTreeNode[]): void {
+    if (state.tagSortMode === 'weight') {
+        nodes.sort((a, b) => {
+            const wA = state.tagWeights[a.fullPath] ?? 1;
+            const wB = state.tagWeights[b.fullPath] ?? 1;
+            if (wA !== wB) return wB - wA; // 가중치 내림차순
+            return a.name.localeCompare(b.name);
+        });
+    } else {
+        nodes.sort((a, b) => a.name.localeCompare(b.name));
+    }
+    for (const node of nodes) {
+        if (node.children.length > 0) sortTagTree(node.children);
+    }
 }
 
 // ============================================================================
@@ -242,13 +267,25 @@ export function reorderTasksForTagGrouping(
         }
     }
 
-    // 태그 정렬
-    const sortedTags = Array.from(tagTasksMap.keys()).sort();
+    // 태그 정렬: 가중치 내림차순 (동률 시 알파벳순)
+    const sortedTags = Array.from(tagTasksMap.keys()).sort((a, b) => {
+        const weightA = state.tagWeights[a] ?? 1;
+        const weightB = state.tagWeights[b] ?? 1;
+        if (weightA !== weightB) return weightB - weightA;
+        return a.localeCompare(b);
+    });
 
     // 각 태그에 대해 가상 그룹 + 자식 작업 배치
     for (const tag of sortedTags) {
         const groupTasks = tagTasksMap.get(tag)!;
         const isCollapsed = state.tagTreeCollapsedState[tag] ?? false;
+
+        // 태그 내 작업을 tagPriorities 기준으로 정렬
+        groupTasks.sort((a, b) => {
+            const rankA = a.tagPriorities?.[tag] ?? Infinity;
+            const rankB = b.tagPriorities?.[tag] ?? Infinity;
+            return rankA - rankB;
+        });
 
         // 그룹 날짜 범위 계산
         let minStart: string | undefined;
@@ -514,6 +551,44 @@ function renderTreeNodes(
         countEl.textContent = String(node.taskCount);
         contentEl.appendChild(countEl);
 
+        // 가중치 배지
+        const weightVal = state.tagWeights[node.fullPath] ?? 1;
+        const weightEl = document.createElement('span');
+        weightEl.className = 'tag-tree-weight';
+        weightEl.textContent = `W${weightVal}`;
+        weightEl.title = '태그 가중치 (클릭하여 편집)';
+        if (weightVal > 1) {
+            weightEl.classList.add('tag-tree-weight-high');
+        }
+        weightEl.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const input = document.createElement('input');
+            input.type = 'number';
+            input.min = '0';
+            input.max = '100';
+            input.value = String(weightVal);
+            input.className = 'tag-weight-input';
+            weightEl.replaceWith(input);
+            input.focus();
+            input.select();
+
+            const commit = () => {
+                const newWeight = Math.max(0, Math.min(100, parseInt(input.value) || 1));
+                state.tagWeights[node.fullPath] = newWeight;
+                saveTagWeightsDebounced();
+                recomputeGlobalPriorities();
+                renderTagSidebar();
+                if (state.isTagGroupingActive) renderGantt();
+            };
+
+            input.addEventListener('blur', commit);
+            input.addEventListener('keydown', (ke) => {
+                if (ke.key === 'Enter') { ke.preventDefault(); commit(); }
+                if (ke.key === 'Escape') { ke.preventDefault(); renderTagSidebar(); }
+            });
+        });
+        contentEl.appendChild(weightEl);
+
         // 노드 클릭 → Ctrl+Click이면 해당 태그 작업 일괄 선택, 일반 클릭이면 태그 그룹핑
         contentEl.addEventListener('click', (e: MouseEvent) => {
             if (e.ctrlKey || e.metaKey) {
@@ -613,11 +688,16 @@ export function loadTagSidebarState(): void {
         if (collapsed) {
             state.tagTreeCollapsedState = JSON.parse(collapsed);
         }
+        const sortMode = localStorage.getItem(LS_KEY_TAG_SORT_MODE);
+        if (sortMode === 'alpha' || sortMode === 'weight') {
+            state.tagSortMode = sortMode;
+        }
     } catch (e) {
         console.warn('[TagSidebar] Failed to load state:', e);
     }
 
     // UI 반영
+    updateTagSortToggleBtn();
     const panel = document.getElementById('tagSidebarPanel');
     if (panel) {
         panel.style.display = state.isTagSidebarOpen ? 'flex' : 'none';
@@ -636,6 +716,24 @@ export function loadTagSidebarState(): void {
     const allBtn = document.getElementById('tagSidebarAllBtn');
     if (allBtn && state.isTagGroupingActive && state.selectedTagPath === null) {
         allBtn.classList.add('active');
+    }
+}
+
+// ============================================================================
+// 정렬 토글 UI
+// ============================================================================
+
+function updateTagSortToggleBtn(): void {
+    const btn = document.getElementById('tagSortToggleBtn');
+    if (!btn) return;
+    if (state.tagSortMode === 'weight') {
+        btn.textContent = 'W↓';
+        btn.title = '가중치순 (클릭: 알파벳순)';
+        btn.classList.add('active');
+    } else {
+        btn.textContent = 'A→Z';
+        btn.title = '알파벳순 (클릭: 가중치순)';
+        btn.classList.remove('active');
     }
 }
 
@@ -663,6 +761,15 @@ export function initTagSidebar(): void {
     // 해제 버튼
     document.getElementById('tagSidebarClearBtn')?.addEventListener('click', () => {
         clearTagGrouping();
+    });
+
+    // 정렬 모드 토글 버튼
+    document.getElementById('tagSortToggleBtn')?.addEventListener('click', () => {
+        state.tagSortMode = state.tagSortMode === 'alpha' ? 'weight' : 'alpha';
+        localStorage.setItem(LS_KEY_TAG_SORT_MODE, state.tagSortMode);
+        updateTagSortToggleBtn();
+        renderTagSidebar();
+        if (state.isTagGroupingActive) renderGantt();
     });
 
     // 필터 입력 (항상 보이는 컴팩트 입력)

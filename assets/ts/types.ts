@@ -45,6 +45,9 @@ export interface Task {
 
     /** 계층적 태그 (예: 'dev/frontend', 'design/ui/color') */
     tags?: string[];
+
+    /** 태그별 우선순위 순위 (태그경로 → 0-based 순위, 작을수록 높은 우선순위) */
+    tagPriorities?: Record<string, number>;
 }
 
 /**
@@ -105,6 +108,16 @@ export interface TaskBlock {
  * 간트 차트의 표시 방식을 정의합니다.
  */
 export type ViewMode = 'timeline' | 'calendar';
+
+/**
+ * 우선순위 정렬 모드
+ */
+export type PrioritySortMode = 'default' | 'priority';
+
+/**
+ * 태그 사이드바 정렬 모드
+ */
+export type TagSortMode = 'alpha' | 'weight';
 
 /**
  * 캘린더 뷰 설정 인터페이스
@@ -205,6 +218,16 @@ export interface AppState {
     colorFilter: Set<string>;
     /** 태그 사이드바 검색 쿼리 ('' = 비활성) */
     tagSearchQuery: string;
+
+    /* ===== 우선순위 시스템 ===== */
+    /** 태그 가중치 캐시 (태그경로 → 가중치) */
+    tagWeights: Record<string, number>;
+    /** 우선순위 정렬 모드 */
+    prioritySortMode: PrioritySortMode;
+    /** 글로벌 우선순위 점수 캐시 (taskId → 점수) */
+    globalPriorityCache: Map<string, number>;
+    /** 태그 사이드바 정렬 모드 */
+    tagSortMode: TagSortMode;
 }
 
 /**

@@ -17,13 +17,15 @@ defmodule GanttPhoenix.Tasks.TaskItem do
     field :pin_to_today, :boolean, default: false
     field :pin_to_top, :boolean, default: false
     field :tags, {:array, :string}, default: []
+    field :tag_priorities, :map, default: %{}
 
     timestamps()
   end
 
   @required_fields [:id, :project_id, :name]
   @optional_fields [:is_group, :parent_id, :sort_order, :color, :is_collapsed,
-                     :start_date, :end_date, :description, :pin_to_today, :pin_to_top, :tags]
+                     :start_date, :end_date, :description, :pin_to_today, :pin_to_top,
+                     :tags, :tag_priorities]
 
   def changeset(task_item, attrs) do
     task_item

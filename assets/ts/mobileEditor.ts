@@ -12,8 +12,8 @@
 
 import type { Task } from './types';
 import { state } from './config';
-import { MOBILE_BREAKPOINT } from './constants';
-import { markDirtyTask } from './data';
+import { MOBILE_BREAKPOINT, LS_KEY_TAG_SORT_MODE } from './constants';
+import { markDirtyTask, saveTagWeightsDebounced, saveTagGroupReorder } from './data';
 import { addTask, deleteSelectedTasks, getTaskIdsByTag } from './tasks';
 import { reorderTasksForHierarchy, isTaskEffectivelyVisible, getTaskDepth, convertYouTubeLinks } from './utils';
 import { initImageUpload } from './imageUpload';
@@ -25,6 +25,7 @@ import { registerColorExtensions } from './colorMarkdown';
 import { updateBatchToolbarVisibility, closeAllPopovers } from './batchActions';
 import { getSearchEngine } from './data';
 import { highlightMatch } from './searchEngine';
+import { recomputeGlobalPriorities } from './priority';
 
 /* ==========================================================================
    CDN 라이브러리 타입 선언
@@ -52,6 +53,9 @@ let mobileColorFilter = new Set<string>();
 let mobileSearchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 let mobileTagSearchQuery = '';
 let mobileTagSearchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+let mobilePrioritySortActive = false;
+let mobileReorderMode = false;
+let mobileReorderTag: string | null = null;
 
 function escapeHtmlMobile(text: string): string {
     return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -96,6 +100,7 @@ export function initMobileEditor(): void {
     setupMobileActionSheet();
     setupMobileTagFilter();
     setupMobileSearchAndColorFilter();
+    setupMobilePrioritySort();
     setupMarkdownToggle();
     setupPropChipEvents();
     setupDateSheet();
@@ -197,6 +202,135 @@ export function renderSidebarList(): void {
                 }
             });
 
+            listContainer.appendChild(item);
+        });
+        return;
+    }
+
+    // 우선순위 정렬 모드: 플랫 리스트, 점수 내림차순
+    if (mobilePrioritySortActive && !mobileSearchQuery) {
+        recomputeGlobalPriorities();
+        let filtered = state.tasks.filter(t => !t.isGroup);
+
+        if (mobileTagFilter) {
+            filtered = filtered.filter(t =>
+                t.tags?.some(tag => tag === mobileTagFilter || tag.startsWith(mobileTagFilter + '/'))
+            );
+        }
+        if (mobileColorFilter.size > 0) {
+            filtered = filtered.filter(t => mobileColorFilter.has((t.color || '').toUpperCase()));
+        }
+
+        filtered.sort((a, b) => {
+            const sa = state.globalPriorityCache.get(a.id) ?? 0;
+            const sb = state.globalPriorityCache.get(b.id) ?? 0;
+            return sb - sa;
+        });
+
+        for (const task of filtered) {
+            const isSelected = isMobileSelectMode
+                ? state.selectedTaskIds.has(task.id)
+                : task.id === currentEditingTaskId;
+
+            const item = document.createElement('div');
+            item.className = `mobile-sidebar-item${isSelected ? ' selected' : ''}`;
+            item.dataset.taskId = task.id;
+            item.style.paddingLeft = '12px';
+
+            const dot = document.createElement('span');
+            dot.className = 'item-color-dot';
+            dot.style.backgroundColor = task.color || '#ccc';
+            item.appendChild(dot);
+
+            const content = document.createElement('div');
+            content.className = 'mobile-sidebar-item-content';
+
+            const nameEl = document.createElement('span');
+            nameEl.className = 'item-name';
+            nameEl.textContent = task.name;
+            content.appendChild(nameEl);
+
+            const score = state.globalPriorityCache.get(task.id);
+            if (score !== undefined && score > 0) {
+                const badge = document.createElement('span');
+                badge.className = 'mobile-priority-badge';
+                badge.textContent = `★${score.toFixed(1)}`;
+                content.appendChild(badge);
+            }
+
+            item.appendChild(content);
+            item.addEventListener('click', () => {
+                if (isMobileSelectMode) {
+                    toggleMobileSelection(task.id);
+                } else {
+                    handleSidebarItemClick(task.id);
+                }
+            });
+            listContainer.appendChild(item);
+        }
+        return;
+    }
+
+    // 순위 편집 모드: 해당 태그 작업만 tagPriorities 순으로 표시 + ▲▼
+    if (mobileReorderMode && mobileReorderTag) {
+        const tag = mobileReorderTag;
+        const tagTasks = state.tasks.filter(t =>
+            !t.isGroup && t.tags?.some(tt => tt === tag || tt.startsWith(tag + '/'))
+        );
+        tagTasks.sort((a, b) => {
+            const rA = a.tagPriorities?.[tag] ?? Infinity;
+            const rB = b.tagPriorities?.[tag] ?? Infinity;
+            return rA - rB;
+        });
+
+        tagTasks.forEach((task, index) => {
+            const item = document.createElement('div');
+            item.className = 'mobile-sidebar-item mobile-reorder-item';
+            item.dataset.taskId = task.id;
+
+            const grip = document.createElement('span');
+            grip.className = 'mobile-reorder-grip';
+            grip.textContent = '≡';
+            item.appendChild(grip);
+
+            const rankEl = document.createElement('span');
+            rankEl.className = 'mobile-reorder-rank';
+            rankEl.textContent = `#${index + 1}`;
+            item.appendChild(rankEl);
+
+            const dot = document.createElement('span');
+            dot.className = 'item-color-dot';
+            dot.style.backgroundColor = task.color || '#ccc';
+            item.appendChild(dot);
+
+            const nameEl = document.createElement('span');
+            nameEl.className = 'item-name';
+            nameEl.style.flex = '1';
+            nameEl.textContent = task.name;
+            item.appendChild(nameEl);
+
+            if (index > 0) {
+                const upBtn = document.createElement('button');
+                upBtn.className = 'mobile-reorder-arrow';
+                upBtn.textContent = '▲';
+                upBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    swapReorderTasks(tag, tagTasks, index, index - 1);
+                });
+                item.appendChild(upBtn);
+            }
+            if (index < tagTasks.length - 1) {
+                const downBtn = document.createElement('button');
+                downBtn.className = 'mobile-reorder-arrow';
+                downBtn.textContent = '▼';
+                downBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    swapReorderTasks(tag, tagTasks, index, index + 1);
+                });
+                item.appendChild(downBtn);
+            }
+
+            item.addEventListener('click', () => handleSidebarItemClick(task.id));
             listContainer.appendChild(item);
         });
         return;
@@ -1431,6 +1565,12 @@ function setupMobileTagFilter(): void {
         setMobileTagFilter(null);
     });
 
+    // 순위 편집 버튼
+    document.getElementById('mobileTagReorderBtn')?.addEventListener('click', () => {
+        if (state.isEditLocked || !mobileTagFilter) return;
+        toggleMobileReorderMode();
+    });
+
     // 태그 검색 입력
     const tagSearchInput = document.getElementById('mobileTagSearchInput') as HTMLInputElement;
     tagSearchInput?.addEventListener('input', () => {
@@ -1440,6 +1580,18 @@ function setupMobileTagFilter(): void {
             renderMobileTagSheetList();
         }, 100);
     });
+
+    // 태그 정렬 토글
+    const tagSortBtn = document.getElementById('mobileTagSortToggleBtn');
+    if (tagSortBtn) {
+        updateMobileTagSortBtn();
+        tagSortBtn.addEventListener('click', () => {
+            state.tagSortMode = state.tagSortMode === 'alpha' ? 'weight' : 'alpha';
+            localStorage.setItem(LS_KEY_TAG_SORT_MODE, state.tagSortMode);
+            updateMobileTagSortBtn();
+            renderMobileTagSheetList();
+        });
+    }
 }
 
 /* ==========================================================================
@@ -1471,6 +1623,63 @@ function setupMobileSearchAndColorFilter(): void {
         updateMobileColorFilterBanner();
         renderSidebarList();
     });
+}
+
+/* ==========================================================================
+   모바일 우선순위 정렬
+   ========================================================================== */
+
+function setupMobilePrioritySort(): void {
+    const btn = document.getElementById('mobilePrioritySortBtn');
+    btn?.addEventListener('click', () => {
+        mobilePrioritySortActive = !mobilePrioritySortActive;
+        if (mobilePrioritySortActive) recomputeGlobalPriorities();
+        updateMobilePrioritySortBtn();
+        renderSidebarList();
+    });
+}
+
+function updateMobilePrioritySortBtn(): void {
+    const btn = document.getElementById('mobilePrioritySortBtn');
+    if (!btn) return;
+    btn.classList.toggle('active', mobilePrioritySortActive);
+    btn.textContent = mobilePrioritySortActive ? '⚡✓' : '⚡';
+}
+
+/* ==========================================================================
+   모바일 태그 순위 편집 모드
+   ========================================================================== */
+
+function toggleMobileReorderMode(): void {
+    mobileReorderMode = !mobileReorderMode;
+    mobileReorderTag = mobileReorderMode ? mobileTagFilter : null;
+
+    const btn = document.getElementById('mobileTagReorderBtn');
+    if (btn) {
+        btn.classList.toggle('active', mobileReorderMode);
+        btn.textContent = mobileReorderMode ? '✓' : '≡';
+    }
+
+    renderSidebarList();
+}
+
+function exitMobileReorderMode(): void {
+    mobileReorderMode = false;
+    mobileReorderTag = null;
+    const btn = document.getElementById('mobileTagReorderBtn');
+    if (btn) {
+        btn.classList.remove('active');
+        btn.textContent = '≡';
+    }
+}
+
+function swapReorderTasks(tag: string, tasks: Task[], fromIdx: number, toIdx: number): void {
+    const temp = tasks[fromIdx];
+    tasks[fromIdx] = tasks[toIdx];
+    tasks[toIdx] = temp;
+    const orderedIds = tasks.map(t => t.id);
+    saveTagGroupReorder(tag, orderedIds);
+    renderSidebarList();
 }
 
 function openMobileColorSheet(): void {
@@ -1538,6 +1747,20 @@ function updateMobileColorFilterBanner(): void {
     } else {
         banner.style.display = 'none';
         btn?.classList.remove('active');
+    }
+}
+
+function updateMobileTagSortBtn(): void {
+    const btn = document.getElementById('mobileTagSortToggleBtn');
+    if (!btn) return;
+    if (state.tagSortMode === 'weight') {
+        btn.textContent = 'W↓';
+        btn.title = '가중치순 (탭: 알파벳순)';
+        btn.classList.add('active');
+    } else {
+        btn.textContent = 'A→Z';
+        btn.title = '알파벳순 (탭: 가중치순)';
+        btn.classList.remove('active');
     }
 }
 
@@ -1674,6 +1897,40 @@ function renderMobileTagTreeNodes(
         countEl.textContent = String(node.taskCount);
         contentEl.appendChild(countEl);
 
+        // 가중치 배지
+        const weightVal = state.tagWeights[node.fullPath] ?? 1;
+        const weightEl = document.createElement('span');
+        weightEl.className = 'mobile-tag-tree-weight';
+        weightEl.textContent = `W${weightVal}`;
+        if (weightVal > 1) weightEl.classList.add('mobile-tag-tree-weight-high');
+        weightEl.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (state.isEditLocked) return;
+            const input = document.createElement('input');
+            input.type = 'number';
+            input.inputMode = 'numeric';
+            input.min = '0';
+            input.max = '100';
+            input.value = String(weightVal);
+            input.className = 'mobile-tag-weight-input';
+            weightEl.replaceWith(input);
+            input.focus();
+            input.select();
+            const commit = () => {
+                const nw = Math.max(0, Math.min(100, parseInt(input.value) || 1));
+                state.tagWeights[node.fullPath] = nw;
+                saveTagWeightsDebounced();
+                recomputeGlobalPriorities();
+                renderMobileTagSheetList();
+            };
+            input.addEventListener('blur', commit);
+            input.addEventListener('keydown', (ke) => {
+                if (ke.key === 'Enter') { ke.preventDefault(); input.blur(); }
+                if (ke.key === 'Escape') { ke.preventDefault(); renderMobileTagSheetList(); }
+            });
+        });
+        contentEl.appendChild(weightEl);
+
         // Long-press → 해당 태그 작업 일괄 선택
         let treeLPFired = false;
         let treeLPTimer: ReturnType<typeof setTimeout> | null = null;
@@ -1713,6 +1970,7 @@ function renderMobileTagTreeNodes(
 }
 
 function setMobileTagFilter(tag: string | null): void {
+    if (mobileReorderMode) exitMobileReorderMode();
     mobileTagFilter = tag;
 
     const banner = document.getElementById('mobileTagFilterBanner');
@@ -1726,6 +1984,9 @@ function setMobileTagFilter(tag: string | null): void {
             banner.style.display = 'none';
         }
     }
+
+    const reorderBtn = document.getElementById('mobileTagReorderBtn');
+    if (reorderBtn) reorderBtn.style.display = tag ? '' : 'none';
 
     const btn = document.getElementById('mobileTagFilterBtn');
     if (btn) {

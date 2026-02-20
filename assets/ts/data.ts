@@ -16,7 +16,9 @@ import {
     lsKeyTimelineEnd,
     API_FILES_TEMPLATE,
     SAVE_DEBOUNCE_MS,
+    TAG_WEIGHT_SAVE_DEBOUNCE_MS,
 } from './constants';
+import { recomputeGlobalPriorities } from './priority';
 
 // ============================================================================
 // 데이터 관리 모듈
@@ -136,6 +138,7 @@ async function flushDirtyTasks(): Promise<void> {
                     pinToToday: task.pinToToday,
                     pinToTop: task.pinToTop,
                     tags: task.tags || [],
+                    tagPriorities: task.tagPriorities || {},
                 }),
             });
 
@@ -467,6 +470,9 @@ export async function loadTasksOrder(): Promise<void> {
 
     // 날짜 범위 칩 텍스트 동기화
     document.dispatchEvent(new CustomEvent('timeline-dates-restored'));
+
+    // 태그 가중치 로드
+    loadTagWeights();
 }
 
 /**
@@ -816,6 +822,83 @@ if (typeof window !== 'undefined') {
         getTask: (id: string) => state.tasks.find(t => t.id === id),
         refresh: () => renderGantt()
     };
+}
+
+// ============================================================================
+// 태그 가중치 API
+// ============================================================================
+
+/** 서버에서 태그 가중치 로드 */
+export async function loadTagWeights(): Promise<void> {
+    const apiUrl = getApiBaseUrl();
+    if (!apiUrl) return;
+
+    try {
+        const response = await fetch(`${apiUrl}/tag-weights`);
+        if (response.ok) {
+            const weights: Array<{ tagPath: string; weight: number }> = await response.json();
+            state.tagWeights = {};
+            for (const w of weights) {
+                state.tagWeights[w.tagPath] = w.weight;
+            }
+            recomputeGlobalPriorities();
+        }
+    } catch (error) {
+        console.error('Failed to load tag weights:', error);
+    }
+}
+
+/** 태그 가중치 디바운스 저장 */
+let tagWeightSaveTimer: ReturnType<typeof setTimeout> | null = null;
+
+export function saveTagWeightsDebounced(): void {
+    if (tagWeightSaveTimer) clearTimeout(tagWeightSaveTimer);
+    tagWeightSaveTimer = setTimeout(async () => {
+        const apiUrl = getApiBaseUrl();
+        if (!apiUrl) return;
+
+        const payload = Object.entries(state.tagWeights).map(([tagPath, weight]) => ({
+            tagPath,
+            weight,
+        }));
+
+        try {
+            await fetch(`${apiUrl}/tag-weights`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+            });
+        } catch (error) {
+            console.error('Failed to save tag weights:', error);
+        }
+    }, TAG_WEIGHT_SAVE_DEBOUNCE_MS);
+}
+
+/** 태그 그룹 내 작업 순서 저장 */
+export async function saveTagGroupReorder(tagPath: string, orderedTaskIds: string[]): Promise<void> {
+    // Optimistic local update
+    orderedTaskIds.forEach((taskId, index) => {
+        const task = state.tasks.find(t => t.id === taskId);
+        if (task) {
+            if (!task.tagPriorities) task.tagPriorities = {};
+            task.tagPriorities[tagPath] = index;
+        }
+    });
+
+    recomputeGlobalPriorities();
+
+    const apiUrl = getApiBaseUrl();
+    if (!apiUrl) return;
+
+    try {
+        await fetch(`${apiUrl}/items/reorder-tag-group`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ tagPath, orderedTaskIds }),
+        });
+    } catch (error) {
+        console.error('Tag group reorder failed:', error);
+    }
 }
 
 // ============================================================================

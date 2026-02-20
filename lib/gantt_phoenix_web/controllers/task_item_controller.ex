@@ -123,6 +123,29 @@ defmodule GanttPhoenixWeb.TaskItemController do
   end
 
   # ===========================================================================
+  # PUT /api/files/:project_id/items/reorder-tag-group
+  # ===========================================================================
+
+  def reorder_tag_group(conn, %{"project_id" => project_id, "tagPath" => tag_path, "orderedTaskIds" => task_ids}) do
+    with {:ok, project} <- fetch_project(project_id),
+         :ok <- check_authorization(conn, project) do
+      case Tasks.reorder_tag_group(project_id, tag_path, task_ids) do
+        {:ok, _} ->
+          json(conn, %{success: true})
+        {:error, reason} ->
+          conn
+          |> put_status(:unprocessable_entity)
+          |> json(%{error: "Tag group reorder failed: #{inspect(reason)}"})
+      end
+    else
+      {:error, :not_found} ->
+        conn |> put_status(:not_found) |> json(%{error: "Project not found"})
+      {:error, :unauthorized} ->
+        conn |> put_status(:forbidden) |> json(%{error: "Access denied"})
+    end
+  end
+
+  # ===========================================================================
   # DELETE /api/files/:project_id/items/:id
   # ===========================================================================
 
@@ -161,7 +184,8 @@ defmodule GanttPhoenixWeb.TaskItemController do
     "description" => :description,
     "pinToToday" => :pin_to_today,
     "pinToTop" => :pin_to_top,
-    "tags" => :tags
+    "tags" => :tags,
+    "tagPriorities" => :tag_priorities
   }
 
   defp convert_patch_params(params) do

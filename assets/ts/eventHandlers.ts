@@ -7,6 +7,8 @@ import { addTask, deleteSelectedTasks, collapseAllGroups, expandAllGroups, toggl
 import { openDefaultValueModal } from './modal';
 import { postgresApi } from './postgresApi';
 import { toggleTagSidebar } from './tagSidebar';
+import { LS_KEY_PRIORITY_SORT_MODE } from './constants';
+import type { PrioritySortMode } from './types';
 import { openBatchTagPopover, isBatchPopoverOpen, closeAllPopovers } from './batchActions';
 
 /**
@@ -321,6 +323,20 @@ export const buttonBindings: ButtonBinding[] = [
         event: 'click',
         description: '태그 사이드바 토글',
         handler: () => toggleTagSidebar(),
+    },
+    {
+        elementId: 'togglePrioritySortBtn',
+        event: 'click',
+        description: '우선순위 정렬 토글',
+        handler: () => {
+            state.prioritySortMode = state.prioritySortMode === 'priority' ? 'default' : 'priority';
+            localStorage.setItem(LS_KEY_PRIORITY_SORT_MODE, state.prioritySortMode);
+            const btn = document.getElementById('togglePrioritySortBtn');
+            if (btn) {
+                btn.textContent = state.prioritySortMode === 'priority' ? '⚡ 우선순위 ✓' : '⚡ 우선순위';
+            }
+            renderGantt();
+        },
     },
 ];
 

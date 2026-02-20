@@ -58,8 +58,13 @@ defmodule GanttPhoenixWeb.Router do
     post "/files/:project_id/items", TaskItemController, :update_all
     post "/files/:project_id/items/create", TaskItemController, :create_one
     put "/files/:project_id/items/reorder", TaskItemController, :reorder
+    put "/files/:project_id/items/reorder-tag-group", TaskItemController, :reorder_tag_group
     patch "/files/:project_id/items/:id", TaskItemController, :update_one
     delete "/files/:project_id/items/:id", TaskItemController, :delete
+
+    # Tag Weights
+    get "/files/:project_id/tag-weights", TagWeightController, :index
+    put "/files/:project_id/tag-weights", TagWeightController, :batch_update
   end
 
   # Enable LiveDashboard in development

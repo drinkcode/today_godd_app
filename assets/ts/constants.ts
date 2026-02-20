@@ -38,6 +38,11 @@ export const LS_KEY_TAG_GROUPING_ACTIVE = 'ganttTagGroupingActive';
 export const LS_KEY_SELECTED_TAG_PATH = 'ganttSelectedTagPath';
 export const LS_KEY_TAG_TREE_COLLAPSED = 'ganttTagTreeCollapsed';
 
+// ===== 우선순위 시스템 =====
+export const LS_KEY_PRIORITY_SORT_MODE = 'ganttPrioritySortMode';
+export const LS_KEY_TAG_SORT_MODE = 'ganttTagSortMode';
+export const TAG_WEIGHT_SAVE_DEBOUNCE_MS = 500;
+
 // ===== API 경로 =====
 export const API_FILES_TEMPLATE = '/api/files/{projectId}';
 export const API_POSTGRES_BASE = '/api/postgres';

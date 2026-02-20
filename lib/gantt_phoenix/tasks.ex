@@ -6,6 +6,7 @@ defmodule GanttPhoenix.Tasks do
   import Ecto.Query, warn: false
   alias GanttPhoenix.Repo
   alias GanttPhoenix.Tasks.TaskItem
+  alias GanttPhoenix.Tasks.TagWeight
 
   # ===========================================================================
   # LIST
@@ -168,7 +169,8 @@ defmodule GanttPhoenix.Tasks do
       description: item["description"] || "",
       pin_to_today: item["pinToToday"] || false,
       pin_to_top: item["pinToTop"] || false,
-      tags: item["tags"] || []
+      tags: item["tags"] || [],
+      tag_priorities: item["tagPriorities"] || %{}
     }
   end
 
@@ -186,7 +188,8 @@ defmodule GanttPhoenix.Tasks do
       "description" => item.description || "",
       "pinToToday" => item.pin_to_today || false,
       "pinToTop" => item.pin_to_top || false,
-      "tags" => item.tags || []
+      "tags" => item.tags || [],
+      "tagPriorities" => item.tag_priorities || %{}
     }
   end
 
@@ -224,6 +227,74 @@ defmodule GanttPhoenix.Tasks do
       parent -> do_build_parent_chain(project_id, parent.parent_id, [parent | acc], depth + 1)
     end
   end
+
+  # ===========================================================================
+  # TAG GROUP REORDER — update tag_priorities for tasks within a tag group
+  # ===========================================================================
+
+  @doc """
+  Batch update tag_priorities for multiple tasks within a tag group.
+  Sets each task's rank (0-based index) for the given tag_path.
+  """
+  def reorder_tag_group(_project_id, _tag_path, []), do: {:ok, 0}
+
+  def reorder_tag_group(project_id, tag_path, ordered_task_ids) when is_list(ordered_task_ids) do
+    Repo.transaction(fn ->
+      ordered_task_ids
+      |> Enum.with_index()
+      |> Enum.each(fn {task_id, rank} ->
+        case Repo.get(TaskItem, task_id) do
+          nil -> :skip
+          %TaskItem{project_id: ^project_id} = item ->
+            current = item.tag_priorities || %{}
+            updated = Map.put(current, tag_path, rank)
+
+            item
+            |> TaskItem.update_changeset(%{tag_priorities: updated})
+            |> Repo.update!()
+          _other -> :skip
+        end
+      end)
+    end)
+  end
+
+  # ===========================================================================
+  # TAG WEIGHTS — per-project tag importance
+  # ===========================================================================
+
+  @doc "List all tag weights for a project."
+  def list_tag_weights(project_id) do
+    TagWeight
+    |> where([tw], tw.project_id == ^project_id)
+    |> order_by([tw], asc: tw.tag_path)
+    |> Repo.all()
+  end
+
+  @doc "Upsert a single tag weight."
+  def upsert_tag_weight(project_id, tag_path, weight) do
+    id = "tw_#{project_id}_#{tag_path}"
+    attrs = %{id: id, project_id: project_id, tag_path: tag_path, weight: weight}
+
+    case Repo.get_by(TagWeight, project_id: project_id, tag_path: tag_path) do
+      nil ->
+        %TagWeight{} |> TagWeight.changeset(attrs) |> Repo.insert()
+      existing ->
+        existing |> TagWeight.changeset(%{weight: weight}) |> Repo.update()
+    end
+  end
+
+  @doc "Batch upsert tag weights."
+  def batch_upsert_tag_weights(project_id, weights_map) when is_map(weights_map) do
+    Repo.transaction(fn ->
+      Enum.each(weights_map, fn {tag_path, weight} ->
+        {:ok, _} = upsert_tag_weight(project_id, tag_path, weight)
+      end)
+    end)
+  end
+
+  # ===========================================================================
+  # Private helpers
+  # ===========================================================================
 
   defp normalize_parent_id(nil), do: nil
   defp normalize_parent_id("null"), do: nil

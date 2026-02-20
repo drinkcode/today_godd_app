@@ -1,7 +1,7 @@
 import type { Task } from './types';
 import { state, DAY_WIDTH, ROW_HEIGHT } from './config';
 import { formatDate, dateDiffInDays, addDaysToDate, reorderTasksForHierarchy, isTaskEffectivelyVisible, getBlockToMove, getTaskMovementBoundaries, getActualIndexInTasksArray, moveGroupAndChildren, updateAllGroupDates, collectDescendantIds } from './utils';
-import { markDirtyTask, markDirtyReorder } from './data';
+import { markDirtyTask, markDirtyReorder, saveTagGroupReorder } from './data';
 import { renderGantt, renderVisibleTasks, taskListScrollable, timelineScrollable, timelineContentWrapper } from './render';
 import { selectTask } from './tasks';
 import { broadcastTaskChange } from './syncManager';
@@ -861,5 +861,208 @@ export function enableTaskListDragAndDrop(): void {
         // 이벤트 리스너 제거
         document.removeEventListener('mousemove', onTaskListItemMove);
         document.removeEventListener('mouseup', onTaskListItemUp);
+    }
+}
+
+/* ===================================
+ * 태그 그룹 드래그 앤 드롭 섹션
+ * ===================================
+ * 태그 그룹핑 모드에서 같은 태그 그룹 내 작업 순서를 변경하여
+ * tagPriorities를 업데이트하는 기능
+ */
+
+const TAG_GROUP_PREFIX = '__tag_group_';
+
+/**
+ * 태그 그룹핑 모드에서 작업 순서 변경 드래그앤드롭 활성화
+ * 같은 태그 그룹 내에서만 이동 가능하며, drop 후 tagPriorities를 업데이트합니다.
+ */
+export function enableTagGroupDragAndDrop(): void {
+    const taskItems: NodeListOf<Element> = taskListScrollable.querySelectorAll('.task-item:not(.task-group)');
+
+    let dragItemClone: HTMLElement | null = null;
+    let originalElement: HTMLElement | null = null;
+    let originalTaskId: string | null = null;
+    let originalGroupTag: string | null = null;
+    let cloneOffsetY: number = 0;
+    let scrollInterval: number | null = null;
+    let currentDropTarget: HTMLElement | null = null;
+    let currentDropPosition: string | null = null;
+    let taskListScrollableRect: DOMRect | null = null;
+
+    const SCROLL_THRESHOLD = 50;
+    const SCROLL_SPEED = 10;
+
+    taskItems.forEach(item => {
+        item.addEventListener('mousedown', onTagGroupItemMouseDown);
+    });
+
+    function onTagGroupItemMouseDown(this: Element, e: Event): void {
+        const mouseEvent = e as MouseEvent;
+        const target = mouseEvent.target as HTMLElement;
+
+        if (target.classList.contains('group-toggle') ||
+            target.closest('.group-toggle') ||
+            target.classList.contains('task-item-action-btn') ||
+            target.closest('.task-item-action-btn')) {
+            return;
+        }
+
+        if (state.isEditLocked) return;
+
+        const taskId = (this as HTMLElement).dataset.taskId || '';
+        if (!taskId) return;
+
+        const task = state.visibleTasksCache.find(t => t.id === taskId);
+        if (!task || task.isGroup) return;
+
+        // 이 작업이 속한 태그 그룹 찾기
+        const parentId = task.parentId;
+        if (!parentId || !parentId.startsWith(TAG_GROUP_PREFIX)) return;
+
+        originalGroupTag = parentId.replace(TAG_GROUP_PREFIX, '');
+        originalTaskId = taskId;
+        originalElement = this as HTMLElement;
+
+        mouseEvent.preventDefault();
+
+        taskListScrollableRect = taskListScrollable.getBoundingClientRect();
+
+        // 클론 생성
+        dragItemClone = originalElement.cloneNode(true) as HTMLElement;
+        dragItemClone.classList.add('task-item-clone');
+        const rect = originalElement.getBoundingClientRect();
+        cloneOffsetY = mouseEvent.clientY - rect.top;
+        dragItemClone.style.left = rect.left + 'px';
+        dragItemClone.style.top = (mouseEvent.clientY - cloneOffsetY) + 'px';
+        dragItemClone.style.width = rect.width + 'px';
+        document.body.appendChild(dragItemClone);
+
+        document.addEventListener('mousemove', onTagGroupMove);
+        document.addEventListener('mouseup', onTagGroupUp);
+    }
+
+    function onTagGroupMove(e: MouseEvent): void {
+        if (!dragItemClone) return;
+        e.preventDefault();
+
+        const y = e.clientY - cloneOffsetY;
+        dragItemClone.style.top = y + 'px';
+
+        // 자동 스크롤
+        if (!taskListScrollableRect) {
+            taskListScrollableRect = taskListScrollable.getBoundingClientRect();
+        }
+        const relY = e.clientY - taskListScrollableRect.top;
+        if (scrollInterval) { clearInterval(scrollInterval); scrollInterval = null; }
+
+        if (relY < SCROLL_THRESHOLD) {
+            const speed = Math.max(1, Math.round(SCROLL_SPEED * (1 - relY / SCROLL_THRESHOLD)));
+            scrollInterval = window.setInterval(() => {
+                taskListScrollable.scrollTop = Math.max(0, taskListScrollable.scrollTop - speed);
+                timelineScrollable.scrollTop = taskListScrollable.scrollTop;
+            }, 16);
+        } else if (relY > taskListScrollableRect.height - SCROLL_THRESHOLD) {
+            const fromBottom = taskListScrollableRect.height - relY;
+            const speed = Math.max(1, Math.round(SCROLL_SPEED * (1 - fromBottom / SCROLL_THRESHOLD)));
+            scrollInterval = window.setInterval(() => {
+                const max = taskListScrollable.scrollHeight - taskListScrollable.clientHeight;
+                taskListScrollable.scrollTop = Math.min(max, taskListScrollable.scrollTop + speed);
+                timelineScrollable.scrollTop = taskListScrollable.scrollTop;
+            }, 16);
+        }
+
+        // 드롭 대상 업데이트 (같은 태그 그룹 내 작업만)
+        if (currentDropTarget && currentDropPosition) {
+            currentDropTarget.classList.remove(`drop-target-${currentDropPosition}`);
+            currentDropTarget = null;
+            currentDropPosition = null;
+        }
+
+        const groupParentId = TAG_GROUP_PREFIX + originalGroupTag;
+        const sameGroupItems = taskListScrollable.querySelectorAll(`.task-item[data-task-id]`);
+
+        for (const el of sameGroupItems) {
+            const htmlEl = el as HTMLElement;
+            const elTaskId = htmlEl.dataset.taskId || '';
+            if (elTaskId === originalTaskId) continue;
+
+            // 같은 그룹 내 작업인지 확인
+            const elTask = state.visibleTasksCache.find(t => t.id === elTaskId);
+            if (!elTask || elTask.isGroup || elTask.parentId !== groupParentId) continue;
+
+            const elRect = htmlEl.getBoundingClientRect();
+            if (e.clientY >= elRect.top && e.clientY <= elRect.bottom) {
+                const relPos = (e.clientY - elRect.top) / elRect.height;
+                currentDropPosition = relPos < 0.5 ? 'top' : 'bottom';
+                currentDropTarget = htmlEl;
+                htmlEl.classList.add(`drop-target-${currentDropPosition}`);
+                break;
+            }
+        }
+    }
+
+    function onTagGroupUp(e: MouseEvent): void {
+        if (scrollInterval) { clearInterval(scrollInterval); scrollInterval = null; }
+
+        document.removeEventListener('mousemove', onTagGroupMove);
+        document.removeEventListener('mouseup', onTagGroupUp);
+
+        if (dragItemClone) {
+            document.body.removeChild(dragItemClone);
+            dragItemClone = null;
+        }
+
+        if (!currentDropTarget || !currentDropPosition || !originalTaskId || !originalGroupTag) {
+            cleanup();
+            return;
+        }
+
+        const dropTargetId = currentDropTarget.dataset.taskId || '';
+        currentDropTarget.classList.remove(`drop-target-${currentDropPosition}`);
+
+        if (dropTargetId === originalTaskId) {
+            cleanup();
+            return;
+        }
+
+        // 같은 그룹 내 작업 ID 순서를 재계산
+        const groupParentId = TAG_GROUP_PREFIX + originalGroupTag;
+        const groupTasks = state.visibleTasksCache.filter(
+            t => !t.isGroup && t.parentId === groupParentId
+        );
+
+        // 현재 순서에서 원본 제거
+        const orderedIds = groupTasks.map(t => t.id).filter(id => id !== originalTaskId);
+
+        // 드롭 위치에 삽입
+        const dropIdx = orderedIds.indexOf(dropTargetId);
+        if (dropIdx === -1) {
+            cleanup();
+            return;
+        }
+
+        const insertIdx = currentDropPosition === 'top' ? dropIdx : dropIdx + 1;
+        orderedIds.splice(insertIdx, 0, originalTaskId);
+
+        // 저장 및 리렌더
+        saveTagGroupReorder(originalGroupTag, orderedIds);
+        renderGantt();
+
+        cleanup();
+    }
+
+    function cleanup(): void {
+        if (dragItemClone) document.body.removeChild(dragItemClone);
+        dragItemClone = null;
+        originalElement = null;
+        originalTaskId = null;
+        originalGroupTag = null;
+        currentDropTarget = null;
+        currentDropPosition = null;
+        taskListScrollableRect = null;
+        if (scrollInterval) { clearInterval(scrollInterval); scrollInterval = null; }
+        document.removeEventListener('mousemove', onTagGroupMove);
+        document.removeEventListener('mouseup', onTagGroupUp);
     }
 }

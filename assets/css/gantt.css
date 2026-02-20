@@ -4230,6 +4230,11 @@ body.gantt-layout {
         padding-bottom: 8px;
         border-bottom: 1px solid #eee;
         margin-bottom: 4px;
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
     }
 
     .mobile-tag-sheet-search {
@@ -4454,6 +4459,180 @@ body.gantt-layout {
     .mobile-tag-tree-item.selected .mobile-tag-tree-count {
         background: #bbdefb;
         color: #1565c0;
+    }
+
+    /* --- 태그 가중치 배지 --- */
+    .mobile-tag-tree-weight {
+        font-size: 11px;
+        color: #aaa;
+        margin-left: 4px;
+        flex-shrink: 0;
+        padding: 2px 8px;
+        border-radius: 10px;
+        background: rgba(0, 0, 0, 0.04);
+        min-width: 28px;
+        min-height: 28px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .mobile-tag-tree-weight-high {
+        color: #1976D2;
+        background: rgba(33, 150, 243, 0.1);
+        font-weight: 600;
+    }
+
+    .mobile-tag-weight-input {
+        width: 52px;
+        height: 36px;
+        font-size: 14px;
+        text-align: center;
+        border: 2px solid #2196F3;
+        border-radius: 8px;
+        outline: none;
+        flex-shrink: 0;
+        padding: 0 4px;
+        -moz-appearance: textfield;
+    }
+
+    .mobile-tag-weight-input::-webkit-outer-spin-button,
+    .mobile-tag-weight-input::-webkit-inner-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+    }
+
+    /* --- 태그 정렬 토글 --- */
+    .mobile-tag-sort-toggle {
+        position: absolute;
+        right: 12px;
+        top: 50%;
+        transform: translateY(-50%);
+        background: #f0f0f0;
+        border: 1px solid #ddd;
+        border-radius: 6px;
+        padding: 4px 10px;
+        font-size: 12px;
+        font-weight: 600;
+        color: #666;
+        min-height: 32px;
+        min-width: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .mobile-tag-sort-toggle.active {
+        background: rgba(33, 150, 243, 0.1);
+        color: #1976D2;
+        border-color: #90caf9;
+    }
+
+    /* --- 우선순위 정렬 버튼 --- */
+    .mobile-sidebar-header-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .mobile-priority-sort-btn {
+        background: none;
+        border: 1px solid transparent;
+        font-size: 18px;
+        padding: 4px 8px;
+        border-radius: 6px;
+        min-width: 40px;
+        min-height: 40px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .mobile-priority-sort-btn.active {
+        background: rgba(255, 152, 0, 0.12);
+        border-color: #FFB74D;
+    }
+
+    .mobile-priority-badge {
+        font-size: 11px;
+        color: #ff9800;
+        font-weight: 600;
+        margin-left: 6px;
+        flex-shrink: 0;
+    }
+
+    /* --- 태그 필터 배너 액션 --- */
+    .mobile-tag-filter-banner-actions {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .mobile-tag-reorder-btn {
+        background: none;
+        border: 1px solid transparent;
+        font-size: 18px;
+        padding: 4px 8px;
+        border-radius: 6px;
+        min-width: 36px;
+        min-height: 36px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #1565c0;
+    }
+
+    .mobile-tag-reorder-btn.active {
+        background: rgba(33, 150, 243, 0.12);
+        border-color: #90caf9;
+    }
+
+    /* --- 순위 편집 모드 --- */
+    .mobile-reorder-item {
+        display: flex !important;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 12px !important;
+        border-bottom: 1px solid #eee;
+    }
+
+    .mobile-reorder-grip {
+        font-size: 18px;
+        color: #ccc;
+        flex-shrink: 0;
+        width: 24px;
+        text-align: center;
+    }
+
+    .mobile-reorder-rank {
+        font-size: 12px;
+        font-weight: 600;
+        color: #1976D2;
+        background: rgba(33, 150, 243, 0.08);
+        padding: 2px 6px;
+        border-radius: 4px;
+        flex-shrink: 0;
+        min-width: 28px;
+        text-align: center;
+    }
+
+    .mobile-reorder-arrow {
+        background: none;
+        border: 1px solid #ddd;
+        border-radius: 6px;
+        padding: 6px 10px;
+        font-size: 12px;
+        color: #666;
+        min-width: 36px;
+        min-height: 36px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    .mobile-reorder-arrow:active {
+        background: rgba(0, 0, 0, 0.06);
     }
 
     /* --- 사이드바 태그 칩 --- */
@@ -5159,6 +5338,12 @@ body.gantt-layout {
     border-color: #2196F3;
 }
 
+.tag-sort-toggle-btn {
+    flex: 0 0 auto !important;
+    min-width: 40px;
+    font-weight: 600;
+}
+
 .tag-sidebar-tree {
     flex: 1;
     overflow-y: auto;
@@ -5224,6 +5409,49 @@ body.gantt-layout {
     font-size: 11px;
     color: #999;
     margin-left: auto;
+    flex-shrink: 0;
+}
+
+.tag-tree-weight {
+    font-size: 10px;
+    color: #aaa;
+    margin-left: 4px;
+    flex-shrink: 0;
+    cursor: pointer;
+    padding: 1px 4px;
+    border-radius: 3px;
+    background: rgba(0, 0, 0, 0.04);
+    transition: background 0.15s, color 0.15s;
+}
+
+.tag-tree-weight:hover {
+    background: rgba(33, 150, 243, 0.12);
+    color: #1976D2;
+}
+
+.tag-tree-weight-high {
+    color: #1976D2;
+    background: rgba(33, 150, 243, 0.08);
+    font-weight: 600;
+}
+
+.tag-weight-input {
+    width: 40px;
+    height: 20px;
+    font-size: 11px;
+    text-align: center;
+    border: 1px solid #2196F3;
+    border-radius: 3px;
+    outline: none;
+    flex-shrink: 0;
+    padding: 0 2px;
+}
+
+.task-priority-badge {
+    font-size: 10px;
+    color: #ff9800;
+    font-weight: 600;
+    margin-left: 4px;
     flex-shrink: 0;
 }
 

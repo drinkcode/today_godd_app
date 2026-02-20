@@ -5,7 +5,8 @@ import { renderGantt, taskListPanel } from './render';
 import { initRealtimeSync } from './syncManager';
 import { postgresApi } from './postgresApi';
 import { showPasswordModal, lockEditing, initializeEditLockButton } from './auth';
-import { LS_KEY_TASK_LIST_WIDTH } from './constants';
+import { LS_KEY_TASK_LIST_WIDTH, LS_KEY_PRIORITY_SORT_MODE } from './constants';
+import type { PrioritySortMode } from './types';
 import { initTagSidebar, loadTagSidebarState } from './tagSidebar';
 import { isMobile, initMobileEditor } from './mobileEditor';
 import { initDateRangePopover } from './dateRangePopover';
@@ -112,6 +113,16 @@ async function initializeApp(): Promise<void> {
     // 태그 사이드바 초기화
     loadTagSidebarState();
     initTagSidebar();
+
+    // 우선순위 정렬 모드 복원
+    const savedPriorityMode = localStorage.getItem(LS_KEY_PRIORITY_SORT_MODE);
+    if (savedPriorityMode === 'priority' || savedPriorityMode === 'default') {
+        state.prioritySortMode = savedPriorityMode as PrioritySortMode;
+    }
+    const priorityBtn = document.getElementById('togglePrioritySortBtn');
+    if (priorityBtn) {
+        priorityBtn.textContent = state.prioritySortMode === 'priority' ? '⚡ 우선순위 ✓' : '⚡ 우선순위';
+    }
 
     // 검색/필터 Bar 초기화
     initFilterBar();
