@@ -237,8 +237,7 @@ export const buttonBindings: ButtonBinding[] = [
         event: 'click',
         description: '루트 작업 추가',
         handler: async () => {
-            const name = prompt("새 작업의 이름을 입력하세요:", "새 작업");
-            if (name) await addTask(null, 'task', name);
+            await addTask(null, 'task');
         },
     },
     {
