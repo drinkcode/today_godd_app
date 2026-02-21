@@ -133,9 +133,22 @@ export function initTagInput(
         hideAutocomplete();
     };
 
+    let activeIndex = -1;
+
     const hideAutocomplete = () => {
         autocompleteContainer.style.display = 'none';
         autocompleteContainer.innerHTML = '';
+        activeIndex = -1;
+    };
+
+    const updateActiveItem = () => {
+        const items = autocompleteContainer.querySelectorAll('.tags-autocomplete-item');
+        items.forEach((item, i) => {
+            item.classList.toggle('active', i === activeIndex);
+        });
+        if (activeIndex >= 0 && items[activeIndex]) {
+            items[activeIndex].scrollIntoView({ block: 'nearest' });
+        }
     };
 
     const showAutocomplete = (suggestions: string[]) => {
@@ -144,6 +157,7 @@ export function initTagInput(
             return;
         }
 
+        activeIndex = -1;
         autocompleteContainer.innerHTML = '';
         suggestions.forEach(suggestion => {
             const item = document.createElement('div');
@@ -172,10 +186,28 @@ export function initTagInput(
     // 키보드 이벤트
     const onKeydown = (e: Event) => {
         const ke = e as KeyboardEvent;
-        if (ke.key === 'Enter' || ke.key === ',') {
+        const items = autocompleteContainer.querySelectorAll('.tags-autocomplete-item');
+        const isOpen = items.length > 0 && autocompleteContainer.style.display !== 'none';
+
+        if (ke.key === 'ArrowDown' && isOpen) {
             ke.preventDefault();
-            const value = inputEl.value.replace(/,/g, '');
-            addTag(value);
+            activeIndex = activeIndex < items.length - 1 ? activeIndex + 1 : 0;
+            updateActiveItem();
+        } else if (ke.key === 'ArrowUp' && isOpen) {
+            ke.preventDefault();
+            activeIndex = activeIndex > 0 ? activeIndex - 1 : items.length - 1;
+            updateActiveItem();
+        } else if (ke.key === 'Escape') {
+            ke.preventDefault();
+            hideAutocomplete();
+        } else if (ke.key === 'Enter' || ke.key === ',') {
+            ke.preventDefault();
+            if (activeIndex >= 0 && items[activeIndex]) {
+                addTag(items[activeIndex].textContent || '');
+            } else {
+                const value = inputEl.value.replace(/,/g, '');
+                addTag(value);
+            }
         } else if (ke.key === 'Backspace' && inputEl.value === '') {
             const current = getTags();
             if (current.length > 0) {

@@ -5203,8 +5203,9 @@ body.gantt-layout {
     cursor: pointer;
 }
 
-.tags-autocomplete-item:hover {
-    background: #f0f0f0;
+.tags-autocomplete-item:hover,
+.tags-autocomplete-item.active {
+    background: #e3f2fd;
 }
 
 /* 작업 목록 미니 태그 칩 */
