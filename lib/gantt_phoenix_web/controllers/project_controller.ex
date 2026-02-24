@@ -31,8 +31,13 @@ defmodule GanttPhoenixWeb.ProjectController do
       authorized = get_session(conn, :authorized_projects) || []
       authorized = [project.id | Enum.reject(authorized, &(&1 == project.id))] |> Enum.take(10)
 
+      # 생성자는 비밀번호를 알고 있으므로 password_verified에도 추가
+      pw_verified = get_session(conn, :password_verified_projects) || []
+      pw_verified = [project.id | Enum.reject(pw_verified, &(&1 == project.id))] |> Enum.take(10)
+
       conn
       |> put_session(:authorized_projects, authorized)
+      |> put_session(:password_verified_projects, pw_verified)
       |> put_status(:created)
       |> json(%{success: true, project: project})
     end
@@ -64,10 +69,15 @@ defmodule GanttPhoenixWeb.ProjectController do
         authorized = get_session(conn, :authorized_projects) || []
         authorized = [id | Enum.reject(authorized, &(&1 == id))] |> Enum.take(10)
 
+        # 비밀번호 인증 성공 → password_verified에도 추가
+        pw_verified = get_session(conn, :password_verified_projects) || []
+        pw_verified = [id | Enum.reject(pw_verified, &(&1 == id))] |> Enum.take(10)
+
         token = generate_project_token(id)
 
         conn
         |> put_session(:authorized_projects, authorized)
+        |> put_session(:password_verified_projects, pw_verified)
         |> json(%{success: true, project: project, token: token})
 
       {:error, :invalid_password} ->
@@ -85,13 +95,22 @@ defmodule GanttPhoenixWeb.ProjectController do
   def auth(conn, %{"id" => id}) do
     # No password provided, check if already authorized in session
     authorized = get_session(conn, :authorized_projects) || []
+    pw_verified = get_session(conn, :password_verified_projects) || []
 
     if id in authorized do
-      # Already authorized - allow access without password
+      # Already in general session — but check password requirement
       try do
         project = Projects.get_project!(id)
-        token = generate_project_token(id)
-        json(conn, %{success: true, project: project, token: token})
+
+        if project.require_password_for_access && id not in pw_verified do
+          # 비밀번호 필수인데 비밀번호 인증 이력 없음
+          conn
+          |> put_status(:unauthorized)
+          |> json(%{error: "비밀번호가 필요합니다.", requiresPassword: true})
+        else
+          token = generate_project_token(id)
+          json(conn, %{success: true, project: project, token: token})
+        end
       rescue
         Ecto.NoResultsError ->
           conn

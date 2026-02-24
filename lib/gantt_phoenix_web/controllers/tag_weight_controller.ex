@@ -12,10 +12,15 @@ defmodule GanttPhoenixWeb.TagWeightController do
   def index(conn, %{"project_id" => project_id}) do
     with {:ok, project} <- fetch_project(project_id),
          :ok <- check_authorization(conn, project) do
-      weights = Tasks.list_tag_weights(project_id)
-      json(conn, Enum.map(weights, fn tw ->
-        %{"tagPath" => tw.tag_path, "weight" => tw.weight}
-      end))
+      if project.e2e_enabled do
+        # E2E: 암호화된 블롭 반환
+        json(conn, %{"encrypted" => safe_base64_encode(project.encrypted_tag_weights)})
+      else
+        weights = Tasks.list_tag_weights(project_id)
+        json(conn, Enum.map(weights, fn tw ->
+          %{"tagPath" => tw.tag_path, "weight" => tw.weight}
+        end))
+      end
     else
       {:error, :not_found} ->
         conn |> put_status(:not_found) |> json(%{error: "Project not found"})
@@ -27,6 +32,30 @@ defmodule GanttPhoenixWeb.TagWeightController do
   # ===========================================================================
   # PUT /api/files/:project_id/tag-weights
   # ===========================================================================
+
+  def batch_update(conn, %{"project_id" => project_id, "encrypted" => encrypted_b64}) do
+    with {:ok, project} <- fetch_project(project_id),
+         :ok <- check_authorization(conn, project),
+         true <- (project.e2e_enabled || false) || {:error, :not_e2e} do
+      encrypted = safe_base64_decode(encrypted_b64)
+      case Projects.update_encrypted_tag_weights(project, encrypted) do
+        {:ok, _} ->
+          Broadcast.notify(project_id, "task:updated")
+          json(conn, %{success: true})
+        {:error, _} ->
+          conn
+          |> put_status(:unprocessable_entity)
+          |> json(%{error: "Update failed"})
+      end
+    else
+      {:error, :not_found} ->
+        conn |> put_status(:not_found) |> json(%{error: "Project not found"})
+      {:error, :unauthorized} ->
+        conn |> put_status(:forbidden) |> json(%{error: "Access denied"})
+      {:error, :not_e2e} ->
+        conn |> put_status(:bad_request) |> json(%{error: "E2E가 활성화되어 있지 않습니다."})
+    end
+  end
 
   def batch_update(conn, %{"project_id" => project_id, "_json" => weights}) do
     with {:ok, project} <- fetch_project(project_id),
@@ -64,14 +93,25 @@ defmodule GanttPhoenixWeb.TagWeightController do
 
   defp check_authorization(conn, project) do
     if project.require_password_for_access do
-      authorized_ids = get_session(conn, :authorized_projects) || []
-      if project.id in authorized_ids do
+      pw_verified = get_session(conn, :password_verified_projects) || []
+      if project.id in pw_verified do
         :ok
       else
         {:error, :unauthorized}
       end
     else
       :ok
+    end
+  end
+
+  defp safe_base64_encode(nil), do: nil
+  defp safe_base64_encode(binary) when is_binary(binary), do: Base.encode64(binary)
+
+  defp safe_base64_decode(nil), do: nil
+  defp safe_base64_decode(str) when is_binary(str) do
+    case Base.decode64(str) do
+      {:ok, binary} -> binary
+      :error -> nil
     end
   end
 end

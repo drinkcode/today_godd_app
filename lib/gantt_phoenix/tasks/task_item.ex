@@ -19,13 +19,20 @@ defmodule GanttPhoenix.Tasks.TaskItem do
     field :tags, {:array, :string}, default: []
     field :tag_priorities, :map, default: %{}
 
+    # E2E encrypted fields
+    field :encrypted_name, :binary
+    field :encrypted_description, :binary
+    field :encrypted_tags, :binary
+    field :encrypted_tag_priorities, :binary
+
     timestamps()
   end
 
   @required_fields [:id, :project_id, :name]
   @optional_fields [:is_group, :parent_id, :sort_order, :color, :is_collapsed,
                      :start_date, :end_date, :description, :pin_to_today, :pin_to_top,
-                     :tags, :tag_priorities]
+                     :tags, :tag_priorities, :encrypted_name, :encrypted_description,
+                     :encrypted_tags, :encrypted_tag_priorities]
 
   def changeset(task_item, attrs) do
     task_item

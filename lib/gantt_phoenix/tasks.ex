@@ -88,14 +88,14 @@ defmodule GanttPhoenix.Tasks do
   Replaces ALL items for a project. Used for backup writes and legacy bulk save.
   Deletes existing items and inserts new ones in a transaction.
   """
-  def replace_all_items(project_id, items_params) when is_list(items_params) do
+  def replace_all_items(project_id, items_params, e2e_enabled \\ false) when is_list(items_params) do
     now = NaiveDateTime.utc_now() |> NaiveDateTime.truncate(:second)
 
     entries =
       items_params
       |> Enum.with_index()
       |> Enum.map(fn {item, index} ->
-        convert_frontend_to_db(item, project_id, index)
+        convert_frontend_to_db(item, project_id, index, e2e_enabled)
         |> Map.put(:inserted_at, now)
         |> Map.put(:updated_at, now)
       end)
@@ -154,11 +154,12 @@ defmodule GanttPhoenix.Tasks do
   # ===========================================================================
 
   @doc "Convert frontend camelCase map to DB snake_case attrs."
-  def convert_frontend_to_db(item, project_id, sort_order) do
-    %{
+  def convert_frontend_to_db(item, project_id, sort_order), do: convert_frontend_to_db(item, project_id, sort_order, false)
+
+  def convert_frontend_to_db(item, project_id, sort_order, e2e_enabled) do
+    base = %{
       id: item["id"],
       project_id: project_id,
-      name: item["name"] || "",
       is_group: item["isGroup"] || false,
       parent_id: normalize_parent_id(item["parentId"]),
       sort_order: sort_order,
@@ -166,32 +167,78 @@ defmodule GanttPhoenix.Tasks do
       is_collapsed: item["isCollapsed"] || false,
       start_date: item["start"],
       end_date: item["end"],
-      description: item["description"] || "",
       pin_to_today: item["pinToToday"] || false,
       pin_to_top: item["pinToTop"] || false,
       tags: item["tags"] || [],
       tag_priorities: item["tagPriorities"] || %{}
     }
+
+    if e2e_enabled do
+      Map.merge(base, %{
+        name: "[encrypted]",
+        description: "",
+        tags: [],
+        tag_priorities: %{},
+        encrypted_name: safe_base64_decode(item["encryptedName"]),
+        encrypted_description: safe_base64_decode(item["encryptedDescription"]),
+        encrypted_tags: safe_base64_decode(item["encryptedTags"]),
+        encrypted_tag_priorities: safe_base64_decode(item["encryptedTagPriorities"])
+      })
+    else
+      Map.merge(base, %{
+        name: item["name"] || "",
+        description: item["description"] || ""
+      })
+    end
+  end
+
+  defp safe_base64_decode(nil), do: nil
+  defp safe_base64_decode(str) when is_binary(str) do
+    case Base.decode64(str) do
+      {:ok, binary} -> binary
+      :error -> nil
+    end
   end
 
   @doc "Convert DB row to frontend camelCase map."
-  def convert_db_to_frontend(%TaskItem{} = item) do
-    %{
+  def convert_db_to_frontend(%TaskItem{} = item), do: convert_db_to_frontend(item, false)
+
+  def convert_db_to_frontend(%TaskItem{} = item, e2e_enabled) do
+    base = %{
       "id" => item.id,
-      "name" => item.name,
       "isGroup" => item.is_group,
       "parentId" => item.parent_id,
       "color" => item.color,
       "isCollapsed" => item.is_collapsed,
       "start" => item.start_date,
       "end" => item.end_date,
-      "description" => item.description || "",
       "pinToToday" => item.pin_to_today || false,
       "pinToTop" => item.pin_to_top || false,
       "tags" => item.tags || [],
       "tagPriorities" => item.tag_priorities || %{}
     }
+
+    if e2e_enabled do
+      Map.merge(base, %{
+        "encryptedName" => safe_base64_encode(item.encrypted_name),
+        "encryptedDescription" => safe_base64_encode(item.encrypted_description),
+        "encryptedTags" => safe_base64_encode(item.encrypted_tags),
+        "encryptedTagPriorities" => safe_base64_encode(item.encrypted_tag_priorities),
+        "name" => "[encrypted]",
+        "description" => "",
+        "tags" => [],
+        "tagPriorities" => %{}
+      })
+    else
+      Map.merge(base, %{
+        "name" => item.name,
+        "description" => item.description || ""
+      })
+    end
   end
+
+  defp safe_base64_encode(nil), do: nil
+  defp safe_base64_encode(binary) when is_binary(binary), do: Base.encode64(binary)
 
   # ===========================================================================
   # SINGLE ITEM LOOKUP (for detail pages)

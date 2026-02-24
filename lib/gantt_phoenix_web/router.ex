@@ -48,6 +48,12 @@ defmodule GanttPhoenixWeb.Router do
     put "/projects/:id/password", ProjectController, :update_password
     post "/projects/:id/thumbnail", ProjectController, :update_thumbnail
 
+    # E2E Encryption
+    get "/projects/:id/encryption-meta", EncryptionController, :meta
+    post "/projects/:id/enable-e2e", EncryptionController, :enable
+    put "/projects/:id/encryption-keys", EncryptionController, :update_keys
+    post "/projects/:id/disable-e2e", EncryptionController, :disable
+
     # Backups
     post "/projects/:project_id/backups", BackupController, :create
     get "/projects/:project_id/backups", BackupController, :index

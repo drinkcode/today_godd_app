@@ -11,20 +11,24 @@ defmodule GanttPhoenixWeb.TaskDetailController do
     with {:ok, project} <- fetch_project(pid) do
       case check_read_access(conn, project) do
         :ok ->
-          case Tasks.get_item(pid, tid) do
-            nil ->
-              render_404(conn)
+          if project.e2e_enabled do
+            render_encrypted_notice(conn, project)
+          else
+            case Tasks.get_item(pid, tid) do
+              nil ->
+                render_404(conn)
 
-            task ->
-              expected_slug = Slug.generate(task.name)
+              task ->
+                expected_slug = Slug.generate(task.name)
 
-              if slug != expected_slug do
-                conn
-                |> put_status(301)
-                |> redirect(to: ~p"/project/#{pid}/t/#{tid}/#{expected_slug}")
-              else
-                render_task_detail(conn, project, task, pid, tid)
-              end
+                if slug != expected_slug do
+                  conn
+                  |> put_status(301)
+                  |> redirect(to: ~p"/project/#{pid}/t/#{tid}/#{expected_slug}")
+                else
+                  render_task_detail(conn, project, task, pid, tid)
+                end
+            end
           end
 
         {:error, :requires_password} ->
@@ -40,16 +44,20 @@ defmodule GanttPhoenixWeb.TaskDetailController do
     with {:ok, project} <- fetch_project(pid) do
       case check_read_access(conn, project) do
         :ok ->
-          case Tasks.get_item(pid, tid) do
-            nil ->
-              render_404(conn)
+          if project.e2e_enabled do
+            render_encrypted_notice(conn, project)
+          else
+            case Tasks.get_item(pid, tid) do
+              nil ->
+                render_404(conn)
 
-            task ->
-              slug = Slug.generate(task.name)
+              task ->
+                slug = Slug.generate(task.name)
 
-              conn
-              |> put_status(301)
-              |> redirect(to: ~p"/project/#{pid}/t/#{tid}/#{slug}")
+                conn
+                |> put_status(301)
+                |> redirect(to: ~p"/project/#{pid}/t/#{tid}/#{slug}")
+            end
           end
 
         {:error, :requires_password} ->
@@ -123,6 +131,15 @@ defmodule GanttPhoenixWeb.TaskDetailController do
     |> assign(:canonical_url, canonical_url(conn, pid, task))
     |> assign(:json_ld, json_ld)
     |> render(:show)
+  end
+
+  defp render_encrypted_notice(conn, project) do
+    conn
+    |> assign(:project, project)
+    |> assign(:page_title, "암호화된 프로젝트 - #{project.name}")
+    |> assign(:meta_description, "이 프로젝트는 E2E 암호화가 적용되어 있습니다. 프로젝트에 직접 접속하여 내용을 확인하세요.")
+    |> assign(:redirect_to, "/project/#{project.id}")
+    |> render(:encrypted_notice)
   end
 
   defp render_password_required(conn, project) do

@@ -2,7 +2,9 @@ defmodule GanttPhoenix.Projects.Project do
   use Ecto.Schema
   import Ecto.Changeset
 
-  @derive {Jason.Encoder, except: [:__meta__, :password_hash]}
+  @derive {Jason.Encoder, except: [:__meta__, :password_hash, :encrypted_dek, :dek_iv,
+    :kek_salt, :recovery_encrypted_dek, :recovery_dek_iv, :recovery_key_hash,
+    :encrypted_tag_weights]}
   @primary_key {:id, :string, autogenerate: false}
   @foreign_key_type :string
   schema "projects" do
@@ -14,6 +16,18 @@ defmodule GanttPhoenix.Projects.Project do
     field :is_premium, :boolean, default: false
     field :require_password_for_access, :boolean, default: false
     field :thumbnail_url, :string
+
+    # E2E encryption metadata
+    field :e2e_enabled, :boolean, default: false
+    field :encrypted_dek, :binary
+    field :dek_iv, :binary
+    field :kek_salt, :binary
+    field :kek_iterations, :integer, default: 100_000
+    field :recovery_encrypted_dek, :binary
+    field :recovery_dek_iv, :binary
+    field :recovery_key_hash, :string
+    field :encryption_version, :integer, default: 1
+    field :encrypted_tag_weights, :binary
 
     timestamps(type: :utc_datetime, inserted_at: :created_at, updated_at: :updated_at)
   end
@@ -43,6 +57,56 @@ defmodule GanttPhoenix.Projects.Project do
     project
     |> cast(attrs, [:name, :description, :is_public, :require_password_for_access])
     |> validate_required([:name])
+    |> auto_set_premium()
+  end
+
+  defp auto_set_premium(changeset) do
+    is_public = get_field(changeset, :is_public) || false
+    require_password = get_field(changeset, :require_password_for_access) || false
+    put_change(changeset, :is_premium, !is_public || require_password)
+  end
+
+  @e2e_fields [:e2e_enabled, :encrypted_dek, :dek_iv, :kek_salt, :kek_iterations,
+                :recovery_encrypted_dek, :recovery_dek_iv, :recovery_key_hash, :encryption_version]
+
+  def enable_e2e_changeset(project, attrs) do
+    project
+    |> cast(attrs, @e2e_fields)
+    |> validate_required([:encrypted_dek, :dek_iv, :kek_salt])
+    |> validate_e2e_eligibility()
+    |> put_change(:e2e_enabled, true)
+  end
+
+  def update_encryption_keys_changeset(project, attrs) do
+    project
+    |> cast(attrs, [:encrypted_dek, :dek_iv, :kek_salt, :kek_iterations,
+                     :recovery_encrypted_dek, :recovery_dek_iv, :recovery_key_hash])
+    |> validate_required([:encrypted_dek, :dek_iv, :kek_salt])
+  end
+
+  def disable_e2e_changeset(project) do
+    project
+    |> change(%{
+      e2e_enabled: false,
+      encrypted_dek: nil,
+      dek_iv: nil,
+      kek_salt: nil,
+      recovery_encrypted_dek: nil,
+      recovery_dek_iv: nil,
+      recovery_key_hash: nil
+    })
+  end
+
+  defp validate_e2e_eligibility(changeset) do
+    is_premium = get_field(changeset, :is_premium) || false
+    is_public = get_field(changeset, :is_public) || false
+    require_password = get_field(changeset, :require_password_for_access) || false
+
+    if is_premium && (require_password || !is_public) do
+      changeset
+    else
+      add_error(changeset, :e2e_enabled, "E2E 암호화는 프리미엄 비공개 프로젝트 또는 비밀번호 필수 프로젝트에서만 사용 가능합니다.")
+    end
   end
 
   defp validate_premium_features(changeset) do

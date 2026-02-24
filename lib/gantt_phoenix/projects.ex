@@ -28,6 +28,8 @@ defmodule GanttPhoenix.Projects do
         description: p.description,
         is_public: p.is_public,
         require_password_for_access: p.require_password_for_access,
+        is_premium: p.is_premium,
+        e2e_enabled: p.e2e_enabled,
         created_at: p.created_at,
         thumbnail_url: p.thumbnail_url
       }
@@ -162,7 +164,7 @@ defmodule GanttPhoenix.Projects do
     Repo.one!(
       from p in Project,
       where: p.id == ^id,
-      select: %{id: p.id, name: p.name, is_public: p.is_public, require_password_for_access: p.require_password_for_access}
+      select: %{id: p.id, name: p.name, is_public: p.is_public, require_password_for_access: p.require_password_for_access, is_premium: p.is_premium, e2e_enabled: p.e2e_enabled}
     )
   end
 
@@ -217,6 +219,55 @@ defmodule GanttPhoenix.Projects do
     end
   end
 
+  # ===========================================================================
+  # E2E Encryption
+  # ===========================================================================
+
+  @doc "Enable E2E encryption for a project."
+  def enable_e2e(%Project{} = project, attrs) do
+    result =
+      project
+      |> Project.enable_e2e_changeset(attrs)
+      |> Repo.update()
+
+    case result do
+      {:ok, _} -> GanttPhoenix.Cache.invalidate_project(project.id)
+      _ -> :ok
+    end
+
+    result
+  end
+
+  @doc "Update encryption keys (e.g., after password change)."
+  def update_encryption_keys(%Project{} = project, attrs) do
+    result =
+      project
+      |> Project.update_encryption_keys_changeset(attrs)
+      |> Repo.update()
+
+    case result do
+      {:ok, _} -> GanttPhoenix.Cache.invalidate_project(project.id)
+      _ -> :ok
+    end
+
+    result
+  end
+
+  @doc "Disable E2E encryption for a project."
+  def disable_e2e(%Project{} = project) do
+    result =
+      project
+      |> Project.disable_e2e_changeset()
+      |> Repo.update()
+
+    case result do
+      {:ok, _} -> GanttPhoenix.Cache.invalidate_project(project.id)
+      _ -> :ok
+    end
+
+    result
+  end
+
   @doc """
   Updates the thumbnail URL for a project.
   """
@@ -238,6 +289,13 @@ defmodule GanttPhoenix.Projects do
 
         result
     end
+  end
+
+  @doc "Update encrypted tag weights for E2E projects."
+  def update_encrypted_tag_weights(%Project{} = project, encrypted_binary) do
+    project
+    |> Ecto.Changeset.change(%{encrypted_tag_weights: encrypted_binary})
+    |> Repo.update()
   end
 
 end

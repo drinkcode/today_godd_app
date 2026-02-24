@@ -6,10 +6,12 @@
 
 import { state } from './config';
 import { loadTasksOrder } from './data';
+import { renderGantt } from './render';
 import { postgresApi } from './postgresApi';
 import { initRealtimeSync } from './syncManager';
 import { lsKeyEditUnlocked, getProjectToken } from './constants';
 import { isMobile, updateMobileSidebarButtonStates, updateMobileLockIcon, refreshMobileEditor } from './mobileEditor';
+import { fetchEncryptionMeta, initializeEncryption, isInitialized as isCryptoInitialized, persistDEKToSession, restoreDEKFromSession } from './crypto';
 
 /* ===== 비밀번호 입력 모달 기능 ===== */
 
@@ -160,6 +162,24 @@ export function lockEditing(removeFlag = true): void {
 }
 
 /**
+ * 편집 잠금 해제 (비밀번호 검증 없이)
+ * @description 이미 비밀번호로 인증된 경우 바로 잠금 해제
+ */
+export function unlockEditing(): void {
+    const projectId = postgresApi?.getCurrentProject();
+    if (!projectId) return;
+    state.isEditLocked = false;
+    localStorage.setItem(lsKeyEditUnlocked(projectId), 'true');
+    updateLockButtonUI();
+    updateEditButtonStates();
+    if (isMobile()) {
+        updateMobileLockIcon();
+        updateMobileSidebarButtonStates();
+        refreshMobileEditor();
+    }
+}
+
+/**
  * 잠금 해제 시도
  * @description 비밀번호를 입력받아 프로젝트 인증 후 잠금 해제
  */
@@ -177,7 +197,8 @@ async function attemptUnlock(): Promise<void> {
 
     try {
         await postgresApi.authenticateProject(projectId, password);
-        // 인증 성공
+        // 인증 성공 — E2E 프로젝트면 DEK를 sessionStorage에 저장
+        persistDEKToSession(projectId);
         state.isEditLocked = false;
         localStorage.setItem(lsKeyEditUnlocked(projectId), 'true');
         updateLockButtonUI();
@@ -251,6 +272,35 @@ export async function tryRestoreUnlockState(): Promise<void> {
             refreshMobileEditor();
         }
         console.log('[Auth] 이전 잠금해제 상태 복원됨');
+
+        // E2E 프로젝트: crypto 초기화 (sessionStorage 우선, 실패 시 비밀번호 입력)
+        try {
+            const meta = await fetchEncryptionMeta(projectId);
+            if (meta.e2eEnabled && !isCryptoInitialized()) {
+                // 1. sessionStorage에서 DEK 복원 시도
+                const restored = await restoreDEKFromSession(projectId, meta);
+                if (restored) {
+                    console.log('[Auth] E2E DEK sessionStorage에서 복원됨');
+                    await loadTasksOrder();
+                    renderGantt();
+                } else {
+                    // 2. 복원 실패 시에만 비밀번호 모달 표시
+                    console.log('[Auth] E2E 프로젝트 - crypto 초기화 필요');
+                    const password = await showPasswordModal(
+                        '데이터 복호화',
+                        'E2E 암호화된 프로젝트입니다. 비밀번호를 입력하세요:'
+                    );
+                    if (password) {
+                        await postgresApi.authenticateProject(projectId, password);
+                        persistDEKToSession(projectId);
+                        await loadTasksOrder();
+                        renderGantt();
+                    }
+                }
+            }
+        } catch (e) {
+            console.warn('[Auth] E2E meta 확인 실패:', e);
+        }
 
         // 세션 유효 확인 후 토큰이 갱신되었으므로 WebSocket 재연결
         const token = getProjectToken(projectId);

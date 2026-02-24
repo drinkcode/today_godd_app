@@ -4,6 +4,7 @@
  */
 
 import { API_POSTGRES_BASE } from './constants';
+import { fetchEncryptionMeta, initializeEncryption, persistDEKToSession } from './crypto';
 
 interface PostgresConfig {
     host: string;
@@ -58,6 +59,30 @@ const createPostgresApiService = () => {
          */
         getCurrentProject: (): string | null => {
             return currentProjectId;
+        },
+
+        /**
+         * 단일 프로젝트 정보 가져오기 (공개/비공개 무관)
+         */
+        getProjectInfo: async (projectId: string): Promise<any> => {
+            try {
+                const response = await fetch(`${window.location.origin}/api/projects/${projectId}/info`, {
+                    method: 'GET',
+                    credentials: 'include',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                return await response.json();
+            } catch (error) {
+                console.error('프로젝트 정보 가져오기 실패:', error);
+                throw error;
+            }
         },
 
         /**
@@ -147,6 +172,20 @@ const createPostgresApiService = () => {
                     if (result.token) {
                         localStorage.setItem(`project_token_${projectId}`, result.token);
                     }
+
+                    // E2E 암호화 초기화: 인증 성공 후 비밀번호로 DEK 언래핑
+                    if (password) {
+                        try {
+                            const meta = await fetchEncryptionMeta(projectId);
+                            if (meta.e2eEnabled) {
+                                await initializeEncryption(password, meta);
+                                persistDEKToSession(projectId);
+                                console.log('[PostgresAPI] E2E 암호화 초기화 완료');
+                            }
+                        } catch (e) {
+                            console.error('[PostgresAPI] E2E 암호화 초기화 실패:', e);
+                        }
+                    }
                 }
                 return result;
             } catch (error) {
@@ -229,11 +268,79 @@ const createPostgresApiService = () => {
                     throw new Error(error.error || `HTTP error! status: ${response.status}`);
                 }
 
-                return await response.json();
+                const result = await response.json();
+
+                // E2E 활성화된 프로젝트: 새 비밀번호로 DEK 재래핑
+                const { isE2EEnabled, isInitialized, rewrapDEKForPasswordChange } = await import('./crypto');
+                if (isE2EEnabled() && isInitialized()) {
+                    try {
+                        const newKeys = await rewrapDEKForPasswordChange(newPassword);
+                        await fetch(`${window.location.origin}/api/projects/${projectId}/encryption-keys`, {
+                            method: 'PUT',
+                            credentials: 'include',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(newKeys),
+                        });
+                        console.log('[PostgresAPI] E2E 키 재래핑 완료');
+                    } catch (e) {
+                        console.error('[PostgresAPI] E2E 키 재래핑 실패:', e);
+                    }
+                }
+
+                return result;
             } catch (error) {
                 console.error('비밀번호 변경 실패:', error);
                 throw error;
             }
+        },
+
+        /**
+         * E2E 활성화
+         */
+        enableE2E: async (projectId: string, password: string): Promise<any> => {
+            const { generateE2EKeys } = await import('./crypto');
+            const keys = await generateE2EKeys(password);
+
+            const response = await fetch(`${window.location.origin}/api/projects/${projectId}/enable-e2e`, {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    encryptedDek: keys.encryptedDek,
+                    dekIv: keys.dekIv,
+                    kekSalt: keys.kekSalt,
+                    kekIterations: keys.kekIterations,
+                    recoveryEncryptedDek: keys.recoveryEncryptedDek,
+                    recoveryDekIv: keys.recoveryDekIv,
+                    recoveryKeyHash: keys.recoveryKeyHash,
+                }),
+            });
+
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.error || `E2E 활성화 실패: ${response.status}`);
+            }
+
+            return { ...(await response.json()), recoveryKey: keys.recoveryKey };
+        },
+
+        /**
+         * E2E 비활성화
+         */
+        disableE2E: async (projectId: string): Promise<any> => {
+            const response = await fetch(`${window.location.origin}/api/projects/${projectId}/disable-e2e`, {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+            });
+
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.error || `E2E 비활성화 실패: ${response.status}`);
+            }
+
+            // clearKeys는 호출자에서 처리 (saveBulk 완료 후)
+            return response.json();
         },
 
         /**

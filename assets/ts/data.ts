@@ -19,6 +19,15 @@ import {
     TAG_WEIGHT_SAVE_DEBOUNCE_MS,
 } from './constants';
 import { recomputeGlobalPriorities } from './priority';
+import {
+    isE2EEnabled,
+    isInitialized as isCryptoInitialized,
+    encryptTask,
+    encryptPatchPayload,
+    decryptTasks,
+    encryptTagWeights,
+    decryptTagWeights,
+} from './crypto';
 
 // ============================================================================
 // 데이터 관리 모듈
@@ -118,28 +127,36 @@ async function flushDirtyTasks(): Promise<void> {
         return;
     }
 
+    const e2e = isE2EEnabled() && isCryptoInitialized();
+
     const promises = taskIds.map(async (taskId) => {
         const task = state.tasks.find(t => t.id === taskId);
         if (!task) return;
 
         try {
+            let payload: Record<string, any> = {
+                name: task.name,
+                isGroup: task.isGroup,
+                parentId: task.parentId,
+                color: task.color,
+                isCollapsed: task.isCollapsed,
+                start: task.start,
+                end: task.end,
+                description: task.description,
+                pinToToday: task.pinToToday,
+                pinToTop: task.pinToTop,
+                tags: task.tags || [],
+                tagPriorities: task.tagPriorities || {},
+            };
+
+            if (e2e) {
+                payload = await encryptPatchPayload(payload);
+            }
+
             const response = await fetch(`${apiUrl}/items/${taskId}`, {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    name: task.name,
-                    isGroup: task.isGroup,
-                    parentId: task.parentId,
-                    color: task.color,
-                    isCollapsed: task.isCollapsed,
-                    start: task.start,
-                    end: task.end,
-                    description: task.description,
-                    pinToToday: task.pinToToday,
-                    pinToTop: task.pinToTop,
-                    tags: task.tags || [],
-                    tagPriorities: task.tagPriorities || {},
-                }),
+                body: JSON.stringify(payload),
             });
 
             if (!response.ok) {
@@ -205,24 +222,31 @@ export async function createTaskOnServer(task: Task, sortOrder: number): Promise
     if (!apiUrl) return false;
 
     try {
+        let payload: Record<string, any> = {
+            id: task.id,
+            name: task.name,
+            isGroup: task.isGroup || false,
+            parentId: task.parentId || null,
+            color: task.color,
+            isCollapsed: task.isCollapsed || false,
+            start: task.start,
+            end: task.end,
+            description: task.description || '',
+            pinToToday: task.pinToToday || false,
+            pinToTop: task.pinToTop || false,
+            tags: task.tags || [],
+            sortOrder: sortOrder,
+        };
+
+        if (isE2EEnabled() && isCryptoInitialized()) {
+            const encrypted = await encryptTask(task);
+            payload = { ...encrypted, sortOrder };
+        }
+
         const response = await fetch(`${apiUrl}/items/create`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                id: task.id,
-                name: task.name,
-                isGroup: task.isGroup || false,
-                parentId: task.parentId || null,
-                color: task.color,
-                isCollapsed: task.isCollapsed || false,
-                start: task.start,
-                end: task.end,
-                description: task.description || '',
-                pinToToday: task.pinToToday || false,
-                pinToTop: task.pinToTop || false,
-                tags: task.tags || [],
-                sortOrder: sortOrder,
-            }),
+            body: JSON.stringify(payload),
         });
 
         if (!response.ok) {
@@ -265,12 +289,17 @@ export async function saveBulk(): Promise<void> {
             console.warn('No project selected. Cannot save tasks.');
             return;
         }
+        let payload: any = state.tasks;
+        if (isE2EEnabled() && isCryptoInitialized()) {
+            payload = await Promise.all(state.tasks.map(t => encryptTask(t)));
+        }
+
         const response: Response = await fetch(`${apiUrl}/items`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
             },
-            body: JSON.stringify(state.tasks),
+            body: JSON.stringify(payload),
         });
 
         if (!response.ok) {
@@ -406,7 +435,13 @@ export async function loadTasksOrder(): Promise<void> {
             const errorText: string = await response.text();
             throw new Error(`Failed to load tasks: ${response.status} ${response.statusText}. Server: ${errorText}`);
         }
-        const loadedTasks: Task[] = await response.json();
+        let loadedTasks: Task[] = await response.json();
+
+        // E2E 암호화된 프로젝트: 복호화
+        if (isE2EEnabled() && isCryptoInitialized() && Array.isArray(loadedTasks) && loadedTasks.length > 0 && (loadedTasks[0] as any).encryptedName) {
+            loadedTasks = await decryptTasks(loadedTasks);
+        }
+
         if (Array.isArray(loadedTasks)) {
             // 데이터 검증 및 정리
             const originalLength = loadedTasks.length;
@@ -831,10 +866,19 @@ export async function loadTagWeights(): Promise<void> {
     try {
         const response = await fetch(`${apiUrl}/tag-weights`);
         if (response.ok) {
-            const weights: Array<{ tagPath: string; weight: number }> = await response.json();
-            state.tagWeights = {};
-            for (const w of weights) {
-                state.tagWeights[w.tagPath] = w.weight;
+            const data = await response.json();
+
+            if (data.encrypted && isE2EEnabled() && isCryptoInitialized()) {
+                // E2E: 암호화된 블롭 복호화
+                state.tagWeights = await decryptTagWeights(data.encrypted);
+            } else if (Array.isArray(data)) {
+                // 비E2E: 기존 배열 형식
+                state.tagWeights = {};
+                for (const w of data) {
+                    state.tagWeights[w.tagPath] = w.weight;
+                }
+            } else {
+                state.tagWeights = {};
             }
             recomputeGlobalPriorities();
         }
@@ -852,17 +896,29 @@ export function saveTagWeightsDebounced(): void {
         const apiUrl = getApiBaseUrl();
         if (!apiUrl) return;
 
-        const payload = Object.entries(state.tagWeights).map(([tagPath, weight]) => ({
-            tagPath,
-            weight,
-        }));
+        const e2e = isE2EEnabled() && isCryptoInitialized();
 
         try {
-            await fetch(`${apiUrl}/tag-weights`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload),
-            });
+            if (e2e) {
+                // E2E: 암호화된 블롭으로 전송
+                const encrypted = await encryptTagWeights(state.tagWeights);
+                await fetch(`${apiUrl}/tag-weights`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ encrypted }),
+                });
+            } else {
+                // 비E2E: 기존 배열 형식
+                const payload = Object.entries(state.tagWeights).map(([tagPath, weight]) => ({
+                    tagPath,
+                    weight,
+                }));
+                await fetch(`${apiUrl}/tag-weights`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                });
+            }
         } catch (error) {
             console.error('Failed to save tag weights:', error);
         }
@@ -881,6 +937,12 @@ export async function saveTagGroupReorder(tagPath: string, orderedTaskIds: strin
     });
 
     recomputeGlobalPriorities();
+
+    // E2E: 서버에서 tag_priorities 직접 수정 불가 → dirty task로 PATCH
+    if (isE2EEnabled() && isCryptoInitialized()) {
+        orderedTaskIds.forEach(taskId => markDirtyTask(taskId));
+        return;
+    }
 
     const apiUrl = getApiBaseUrl();
     if (!apiUrl) return;

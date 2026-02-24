@@ -1,0 +1,524 @@
+/**
+ * E2E 암호화 모듈 (KEK/DEK 2계층 키 구조)
+ *
+ * - DEK (Data Encryption Key): 랜덤 생성, 실제 데이터 암호화
+ * - KEK (Key Encryption Key): 비밀번호에서 PBKDF2로 파생, DEK를 감싸는 용도
+ * - 모든 암호화: AES-256-GCM (WebCrypto API)
+ * - 암호화 대상: name, description (2개 필드만)
+ */
+
+import type { Task } from './types';
+
+// ============================================================================
+// 타입 정의
+// ============================================================================
+
+export interface EncryptionMeta {
+    e2eEnabled: boolean;
+    encryptedDek: string | null;   // base64
+    dekIv: string | null;          // base64
+    kekSalt: string | null;        // base64
+    kekIterations: number;
+    encryptionVersion: number;
+    hasRecoveryKey: boolean;
+}
+
+export interface EncryptedTaskPayload {
+    id: string;
+    encryptedName: string;         // base64(IV + ciphertext + tag)
+    encryptedDescription: string;  // base64(IV + ciphertext + tag)
+    // 평문 유지 필드
+    isGroup: boolean;
+    parentId: string | null;
+    color: string;
+    isCollapsed?: boolean;
+    start?: string;
+    end?: string;
+    pinToToday?: boolean;
+    pinToTop?: boolean;
+    tags?: string[];
+    tagPriorities?: Record<string, number>;
+}
+
+interface KeySet {
+    kek: CryptoKey;
+    dek: CryptoKey;
+    rawDek: ArrayBuffer;
+}
+
+// ============================================================================
+// 모듈 상태 (메모리에만 보유, 절대 persist 안 함)
+// ============================================================================
+
+let currentKeys: KeySet | null = null;
+let currentMeta: EncryptionMeta | null = null;
+
+// ============================================================================
+// 키 파생 및 관리
+// ============================================================================
+
+/** 비밀번호에서 KEK를 PBKDF2로 파생 */
+async function deriveKEK(password: string, salt: Uint8Array, iterations: number): Promise<CryptoKey> {
+    const encoder = new TextEncoder();
+    const keyMaterial = await crypto.subtle.importKey(
+        'raw',
+        encoder.encode(password),
+        'PBKDF2',
+        false,
+        ['deriveKey']
+    );
+
+    return crypto.subtle.deriveKey(
+        { name: 'PBKDF2', salt: salt as BufferSource, iterations, hash: 'SHA-256' },
+        keyMaterial,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['encrypt', 'decrypt']
+    );
+}
+
+/** 새 DEK (256-bit AES-GCM 키) 생성 */
+async function generateDEK(): Promise<{ key: CryptoKey; raw: ArrayBuffer }> {
+    const key = await crypto.subtle.generateKey(
+        { name: 'AES-GCM', length: 256 },
+        true,  // extractable (raw bytes 추출 필요)
+        ['encrypt', 'decrypt']
+    );
+    const raw = await crypto.subtle.exportKey('raw', key);
+    return { key, raw };
+}
+
+/** DEK를 KEK로 감싸기 (AES-GCM encrypt) */
+async function wrapDEK(rawDek: ArrayBuffer, kek: CryptoKey): Promise<{ encrypted: ArrayBuffer; iv: Uint8Array }> {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const encrypted = await crypto.subtle.encrypt(
+        { name: 'AES-GCM', iv: iv as BufferSource },
+        kek,
+        rawDek
+    );
+    return { encrypted, iv };
+}
+
+/** 감싸진 DEK를 KEK로 풀기 (AES-GCM decrypt) */
+async function unwrapDEK(encryptedDek: ArrayBuffer, iv: Uint8Array, kek: CryptoKey): Promise<{ key: CryptoKey; raw: ArrayBuffer }> {
+    const raw = await crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv: iv as BufferSource },
+        kek,
+        encryptedDek
+    );
+
+    // non-extractable로 import하여 메모리 안전성 확보
+    const key = await crypto.subtle.importKey(
+        'raw',
+        raw,
+        { name: 'AES-GCM', length: 256 },
+        false,  // non-extractable
+        ['encrypt', 'decrypt']
+    );
+
+    return { key, raw };
+}
+
+// ============================================================================
+// 필드 암호화/복호화
+// ============================================================================
+
+/** 단일 문자열 필드 암호화 → ArrayBuffer (IV + ciphertext + GCM tag) */
+async function encryptField(plaintext: string, dek: CryptoKey): Promise<ArrayBuffer> {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const encoder = new TextEncoder();
+    const ciphertext = await crypto.subtle.encrypt(
+        { name: 'AES-GCM', iv },
+        dek,
+        encoder.encode(plaintext)
+    );
+
+    // IV(12) + ciphertext(N) + GCM tag(16, included in ciphertext by WebCrypto)
+    const result = new Uint8Array(12 + ciphertext.byteLength);
+    result.set(iv, 0);
+    result.set(new Uint8Array(ciphertext), 12);
+    return result.buffer;
+}
+
+/** 암호화된 필드 복호화 → 문자열 */
+async function decryptField(data: ArrayBuffer, dek: CryptoKey): Promise<string> {
+    const arr = new Uint8Array(data);
+    const iv = arr.slice(0, 12);
+    const ciphertext = arr.slice(12);
+
+    const plaintext = await crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv },
+        dek,
+        ciphertext
+    );
+
+    return new TextDecoder().decode(plaintext);
+}
+
+// ============================================================================
+// Base64 유틸
+// ============================================================================
+
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+    const bytes = new Uint8Array(buffer);
+    let binary = '';
+    for (let i = 0; i < bytes.byteLength; i++) {
+        binary += String.fromCharCode(bytes[i]);
+    }
+    return btoa(binary);
+}
+
+function base64ToArrayBuffer(base64: string): ArrayBuffer {
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+    }
+    return bytes.buffer;
+}
+
+// ============================================================================
+// 태스크 레벨 암호화/복호화
+// ============================================================================
+
+/** 태스크의 name, description, tags, tagPriorities를 암호화하여 전송용 페이로드 생성 */
+export async function encryptTask(task: Task): Promise<Record<string, any>> {
+    if (!currentKeys) throw new Error('Encryption not initialized');
+
+    const [encName, encDesc, encTags, encTagPri] = await Promise.all([
+        encryptField(task.name || '', currentKeys.dek),
+        encryptField(task.description || '', currentKeys.dek),
+        encryptField(JSON.stringify(task.tags || []), currentKeys.dek),
+        encryptField(JSON.stringify(task.tagPriorities || {}), currentKeys.dek),
+    ]);
+
+    return {
+        id: task.id,
+        encryptedName: arrayBufferToBase64(encName),
+        encryptedDescription: arrayBufferToBase64(encDesc),
+        encryptedTags: arrayBufferToBase64(encTags),
+        encryptedTagPriorities: arrayBufferToBase64(encTagPri),
+        isGroup: task.isGroup,
+        parentId: task.parentId,
+        color: task.color,
+        isCollapsed: task.isCollapsed,
+        start: task.start,
+        end: task.end,
+        pinToToday: task.pinToToday,
+        pinToTop: task.pinToTop,
+    };
+}
+
+/** 서버에서 받은 암호화된 페이로드를 복호화하여 Task로 변환 */
+export async function decryptTask(payload: any): Promise<Task> {
+    if (!currentKeys) throw new Error('Encryption not initialized');
+
+    let name = payload.name || '';
+    let description = payload.description || '';
+
+    if (payload.encryptedName) {
+        try {
+            name = await decryptField(base64ToArrayBuffer(payload.encryptedName), currentKeys.dek);
+        } catch (e) {
+            console.error(`[Crypto] Failed to decrypt name for task ${payload.id}:`, e);
+            name = '[복호화 실패]';
+        }
+    }
+
+    if (payload.encryptedDescription) {
+        try {
+            description = await decryptField(base64ToArrayBuffer(payload.encryptedDescription), currentKeys.dek);
+        } catch (e) {
+            console.error(`[Crypto] Failed to decrypt description for task ${payload.id}:`, e);
+            description = '';
+        }
+    }
+
+    let tags: string[] = payload.tags || [];
+    let tagPriorities: Record<string, number> = payload.tagPriorities || {};
+
+    if (payload.encryptedTags) {
+        try {
+            const decrypted = await decryptField(base64ToArrayBuffer(payload.encryptedTags), currentKeys.dek);
+            tags = JSON.parse(decrypted);
+        } catch (e) {
+            console.error(`[Crypto] Failed to decrypt tags for task ${payload.id}:`, e);
+            tags = [];
+        }
+    }
+
+    if (payload.encryptedTagPriorities) {
+        try {
+            const decrypted = await decryptField(base64ToArrayBuffer(payload.encryptedTagPriorities), currentKeys.dek);
+            tagPriorities = JSON.parse(decrypted);
+        } catch (e) {
+            console.error(`[Crypto] Failed to decrypt tagPriorities for task ${payload.id}:`, e);
+            tagPriorities = {};
+        }
+    }
+
+    return {
+        id: payload.id,
+        name,
+        description,
+        isGroup: payload.isGroup,
+        parentId: payload.parentId,
+        color: payload.color,
+        isCollapsed: payload.isCollapsed,
+        start: payload.start,
+        end: payload.end,
+        pinToToday: payload.pinToToday,
+        pinToTop: payload.pinToTop,
+        tags,
+        tagPriorities,
+    };
+}
+
+/** 태스크 배열 일괄 복호화 */
+export async function decryptTasks(payloads: any[]): Promise<Task[]> {
+    return Promise.all(payloads.map(p => decryptTask(p)));
+}
+
+/** PATCH용: name/description/tags/tagPriorities 암호화한 부분 페이로드 생성 */
+export async function encryptPatchPayload(fields: Record<string, any>): Promise<Record<string, any>> {
+    if (!currentKeys) throw new Error('Encryption not initialized');
+
+    const result: Record<string, any> = { ...fields };
+
+    if ('name' in fields) {
+        result.encryptedName = arrayBufferToBase64(
+            await encryptField(fields.name || '', currentKeys.dek)
+        );
+        delete result.name;
+    }
+
+    if ('description' in fields) {
+        result.encryptedDescription = arrayBufferToBase64(
+            await encryptField(fields.description || '', currentKeys.dek)
+        );
+        delete result.description;
+    }
+
+    if ('tags' in fields) {
+        result.encryptedTags = arrayBufferToBase64(
+            await encryptField(JSON.stringify(fields.tags || []), currentKeys.dek)
+        );
+        delete result.tags;
+    }
+
+    if ('tagPriorities' in fields) {
+        result.encryptedTagPriorities = arrayBufferToBase64(
+            await encryptField(JSON.stringify(fields.tagPriorities || {}), currentKeys.dek)
+        );
+        delete result.tagPriorities;
+    }
+
+    return result;
+}
+
+// ============================================================================
+// 태그 가중치 암호화/복호화
+// ============================================================================
+
+/** 태그 가중치 맵을 암호화하여 base64 문자열로 반환 */
+export async function encryptTagWeights(weights: Record<string, number>): Promise<string> {
+    if (!currentKeys) throw new Error('Encryption not initialized');
+    const encrypted = await encryptField(JSON.stringify(weights), currentKeys.dek);
+    return arrayBufferToBase64(encrypted);
+}
+
+/** 암호화된 태그 가중치를 복호화하여 맵으로 반환 */
+export async function decryptTagWeights(encryptedBase64: string): Promise<Record<string, number>> {
+    if (!currentKeys) throw new Error('Encryption not initialized');
+    const decrypted = await decryptField(base64ToArrayBuffer(encryptedBase64), currentKeys.dek);
+    return JSON.parse(decrypted);
+}
+
+// ============================================================================
+// 초기화 / 정리
+// ============================================================================
+
+/** 서버에서 암호화 메타 로드 + 비밀번호로 KEK 파생 + DEK 언래핑 */
+export async function initializeEncryption(password: string, meta: EncryptionMeta): Promise<void> {
+    if (!meta.e2eEnabled || !meta.encryptedDek || !meta.dekIv || !meta.kekSalt) {
+        throw new Error('Invalid encryption metadata');
+    }
+
+    const salt = new Uint8Array(base64ToArrayBuffer(meta.kekSalt));
+    const kek = await deriveKEK(password, salt, meta.kekIterations);
+
+    const encDek = base64ToArrayBuffer(meta.encryptedDek);
+    const dekIv = new Uint8Array(base64ToArrayBuffer(meta.dekIv));
+
+    const { key: dek, raw: rawDek } = await unwrapDEK(encDek, dekIv, kek);
+
+    currentKeys = { kek, dek, rawDek };
+    currentMeta = meta;
+
+    console.log('[Crypto] E2E 암호화 초기화 완료');
+}
+
+/** 키 메모리 정리 (프로젝트 전환, 로그아웃 시 호출) */
+export function clearKeys(): void {
+    currentKeys = null;
+    currentMeta = null;
+    console.log('[Crypto] 키 정리 완료');
+}
+
+/** E2E 메타만 정리 (키는 유지 — saveBulk에서 평문 전송 가능하도록) */
+export function markE2EDisabled(): void {
+    currentMeta = null;
+}
+
+/** 초기화 여부 확인 */
+export function isInitialized(): boolean {
+    return currentKeys !== null;
+}
+
+/** 현재 E2E 활성화 여부 */
+export function isE2EEnabled(): boolean {
+    return currentMeta?.e2eEnabled === true;
+}
+
+// ============================================================================
+// DEK sessionStorage 저장/복원 (새로고침 시 비밀번호 재입력 방지)
+// ============================================================================
+
+/** DEK를 sessionStorage에 저장 (새로고침 시 복원용, 탭 닫으면 자동 삭제) */
+export function persistDEKToSession(projectId: string): void {
+    if (!currentKeys) return;
+    sessionStorage.setItem(`e2e_dek_${projectId}`, arrayBufferToBase64(currentKeys.rawDek));
+    console.log('[Crypto] DEK sessionStorage에 저장됨');
+}
+
+/** sessionStorage에서 DEK를 복원 (비밀번호 불필요) */
+export async function restoreDEKFromSession(projectId: string, meta: EncryptionMeta): Promise<boolean> {
+    const stored = sessionStorage.getItem(`e2e_dek_${projectId}`);
+    if (!stored) return false;
+
+    try {
+        const rawDek = base64ToArrayBuffer(stored);
+        const dek = await crypto.subtle.importKey(
+            'raw', rawDek,
+            { name: 'AES-GCM', length: 256 },
+            false, ['encrypt', 'decrypt']
+        );
+        currentKeys = { kek: null as any, dek, rawDek };
+        currentMeta = meta;
+        console.log('[Crypto] DEK sessionStorage에서 복원됨');
+        return true;
+    } catch (e) {
+        console.warn('[Crypto] DEK sessionStorage 복원 실패:', e);
+        sessionStorage.removeItem(`e2e_dek_${projectId}`);
+        return false;
+    }
+}
+
+/** sessionStorage에서 DEK 삭제 */
+export function clearDEKFromSession(projectId: string): void {
+    sessionStorage.removeItem(`e2e_dek_${projectId}`);
+}
+
+// ============================================================================
+// E2E 활성화 (기존 프로젝트에 처음 E2E 적용)
+// ============================================================================
+
+/** 새 E2E 키 세트 생성 (활성화 시 호출) */
+export async function generateE2EKeys(password: string): Promise<{
+    encryptedDek: string;
+    dekIv: string;
+    kekSalt: string;
+    kekIterations: number;
+    recoveryKey: string;
+    recoveryEncryptedDek: string;
+    recoveryDekIv: string;
+    recoveryKeyHash: string;
+}> {
+    // 1. DEK 생성
+    const { key: dek, raw: rawDek } = await generateDEK();
+
+    // 2. KEK 파생 (비밀번호 → PBKDF2)
+    const kekSalt = crypto.getRandomValues(new Uint8Array(32));
+    const kekIterations = 100_000;
+    const kek = await deriveKEK(password, kekSalt, kekIterations);
+
+    // 3. DEK를 KEK로 감싸기
+    const { encrypted: encDek, iv: dekIv } = await wrapDEK(rawDek, kek);
+
+    // 4. 복구키 생성
+    const recoveryKeyBytes = crypto.getRandomValues(new Uint8Array(32));
+    const recoveryKey = arrayBufferToBase64(recoveryKeyBytes.buffer);
+
+    // 5. 복구키에서 KEK 파생 (고정 salt 사용)
+    const recoveryKek = await deriveKEK(recoveryKey, new Uint8Array(32), kekIterations);
+    const { encrypted: recoveryEncDek, iv: recoveryDekIv } = await wrapDEK(rawDek, recoveryKek);
+
+    // 6. 복구키 해시 (서버 검증용)
+    const recoveryHashBuffer = await crypto.subtle.digest('SHA-256', recoveryKeyBytes);
+    const recoveryKeyHash = arrayBufferToBase64(recoveryHashBuffer);
+
+    // 7. 현재 키 세트 저장
+    currentKeys = { kek, dek, rawDek };
+    currentMeta = {
+        e2eEnabled: true,
+        encryptedDek: arrayBufferToBase64(encDek),
+        dekIv: arrayBufferToBase64(dekIv.buffer as ArrayBuffer),
+        kekSalt: arrayBufferToBase64(kekSalt.buffer as ArrayBuffer),
+        kekIterations,
+        encryptionVersion: 1,
+        hasRecoveryKey: true,
+    };
+
+    return {
+        encryptedDek: arrayBufferToBase64(encDek),
+        dekIv: arrayBufferToBase64(dekIv.buffer as ArrayBuffer),
+        kekSalt: arrayBufferToBase64(kekSalt.buffer as ArrayBuffer),
+        kekIterations,
+        recoveryKey,
+        recoveryEncryptedDek: arrayBufferToBase64(recoveryEncDek),
+        recoveryDekIv: arrayBufferToBase64(recoveryDekIv.buffer as ArrayBuffer),
+        recoveryKeyHash,
+    };
+}
+
+// ============================================================================
+// 비밀번호 변경 (DEK는 불변, KEK만 교체)
+// ============================================================================
+
+/** 비밀번호 변경: 기존 DEK를 새 비밀번호의 KEK로 다시 감싸기 */
+export async function rewrapDEKForPasswordChange(newPassword: string): Promise<{
+    encryptedDek: string;
+    dekIv: string;
+    kekSalt: string;
+    kekIterations: number;
+}> {
+    if (!currentKeys) throw new Error('Encryption not initialized');
+
+    const kekSalt = crypto.getRandomValues(new Uint8Array(32));
+    const kekIterations = currentMeta?.kekIterations || 100_000;
+    const newKek = await deriveKEK(newPassword, kekSalt, kekIterations);
+    const { encrypted: encDek, iv: dekIv } = await wrapDEK(currentKeys.rawDek, newKek);
+
+    // 현재 KEK 업데이트
+    currentKeys.kek = newKek;
+
+    return {
+        encryptedDek: arrayBufferToBase64(encDek),
+        dekIv: arrayBufferToBase64(dekIv.buffer as ArrayBuffer),
+        kekSalt: arrayBufferToBase64(kekSalt.buffer as ArrayBuffer),
+        kekIterations,
+    };
+}
+
+// ============================================================================
+// 암호화 메타 API 헬퍼
+// ============================================================================
+
+/** 서버에서 암호화 메타데이터 가져오기 */
+export async function fetchEncryptionMeta(projectId: string): Promise<EncryptionMeta> {
+    const response = await fetch(`/api/projects/${projectId}/encryption-meta`, {
+        credentials: 'include',
+    });
+    if (!response.ok) throw new Error(`Failed to fetch encryption meta: ${response.status}`);
+    return response.json();
+}

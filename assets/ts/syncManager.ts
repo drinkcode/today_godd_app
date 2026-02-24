@@ -2,6 +2,7 @@ import { phoenixSocket } from './phoenix_socket';
 import { loadTasksOrder } from './data';
 import { renderGantt } from './render';
 import { state } from './config';
+import { isE2EEnabled, isInitialized as isCryptoInitialized, decryptTask } from './crypto';
 
 /**
  * Gantt 작업 간의 데이터 동기화를 관리하는 모듈
@@ -112,19 +113,27 @@ function reloadTasksFromServer(): void {
  * 서버에서 받은 delta payload를 state.tasks에 직접 반영
  * GET 라운드트립 없이 즉시 UI 갱신
  */
-function applyTaskDelta(type: 'created' | 'updated' | 'deleted', payload: any): void {
+async function applyTaskDelta(type: 'created' | 'updated' | 'deleted', payload: any): Promise<void> {
     if (!state.tasks) return;
+
+    const e2e = isE2EEnabled() && isCryptoInitialized();
 
     switch (type) {
         case 'created': {
-            const task = payload.task;
+            let task = payload.task;
+            if (e2e && task.encryptedName) {
+                task = await decryptTask(task);
+            }
             if (!state.tasks.find(t => t.id === task.id)) {
                 state.tasks.push(task);
             }
             break;
         }
         case 'updated': {
-            const task = payload.task;
+            let task = payload.task;
+            if (e2e && task.encryptedName) {
+                task = await decryptTask(task);
+            }
             const idx = state.tasks.findIndex(t => t.id === task.id);
             if (idx !== -1) {
                 state.tasks[idx] = { ...state.tasks[idx], ...task };

@@ -1,7 +1,19 @@
 import { postgresApi } from './postgresApi';
-import { loadTasksOrder } from './data';
+import { loadTasksOrder, saveBulk, saveTagWeightsDebounced } from './data';
 import { renderGantt } from './render';
-import { showPasswordModal as showPasswordModalGlobal, lockEditing, tryRestoreUnlockState } from './auth';
+import { showPasswordModal as showPasswordModalGlobal, lockEditing, unlockEditing, tryRestoreUnlockState } from './auth';
+import { state } from './config';
+import {
+    fetchEncryptionMeta,
+    initializeEncryption,
+    isInitialized as isCryptoInitialized,
+    isE2EEnabled,
+    clearKeys,
+    markE2EDisabled,
+    persistDEKToSession,
+    restoreDEKFromSession,
+    clearDEKFromSession,
+} from './crypto';
 
 /**
  * 프로젝트 관리 UI 컴포넌트
@@ -13,6 +25,9 @@ interface Project {
     name: string;
     description?: string;
     is_public: boolean;
+    is_premium?: boolean;
+    require_password_for_access?: boolean;
+    e2e_enabled?: boolean;
     created_at: string;
 }
 
@@ -26,6 +41,7 @@ const createProjectManager = () => {
     let modalElement: HTMLElement | null = null;
     let passwordModalElement: HTMLElement | null = null;
     let currentProjects: Project[] = [];
+    let currentProjectE2E: boolean = false; // E2E 활성 상태 추적
 
     /* ===== Private 함수들 ===== */
 
@@ -82,9 +98,11 @@ const createProjectManager = () => {
         const mobileDisplay = document.getElementById('current-project-display-mobile');
 
         const currentProjectId = postgresApi.getCurrentProject();
-        const projectText = currentProjectId
+        const projectName = currentProjectId
             ? (currentProjects.find(p => p.id === currentProjectId)?.name || '프로젝트 미선택')
             : '프로젝트 미선택';
+
+        const projectText = currentProjectE2E ? `\uD83D\uDD10 ${projectName}` : projectName;
 
         if (display) {
             display.textContent = projectText;
@@ -369,6 +387,18 @@ const createProjectManager = () => {
                     </div>
                 </div>
 
+                <!-- E2E 암호화 설정 -->
+                <div class="settings-section" id="e2e-section">
+                    <h4>E2E 암호화 <span class="premium-badge-inline">Premium</span></h4>
+                    <p style="color: #666; font-size: 13px; margin-bottom: 15px;">
+                        활성화하면 태스크 이름과 설명이 암호화되어 서버에서도 읽을 수 없습니다.<br>
+                        비밀번호를 분실하면 데이터를 복구할 수 없으므로 복구키를 반드시 보관하세요.
+                    </p>
+                    <div id="e2e-status">
+                        <!-- 동적 렌더링 -->
+                    </div>
+                </div>
+
                 <!-- 위험 구역 -->
                 <div class="settings-section danger-zone">
                     <h4>위험 구역</h4>
@@ -520,10 +550,8 @@ const createProjectManager = () => {
         if (!currentProjectId) return;
 
         try {
-            // 현재 프로젝트 정보 가져오기
-            const project = currentProjects.find(p => p.id === currentProjectId);
-            const projectInfo = project || await postgresApi.getProjects()
-                .then((projects: Project[]) => projects.find(p => p.id === currentProjectId));
+            // 현재 프로젝트 정보 가져오기 (서버에서 직접 조회 — 공개/비공개 무관)
+            const projectInfo = await postgresApi.getProjectInfo(currentProjectId);
 
             if (projectInfo) {
                 // 프로젝트 정보 폼 채우기
@@ -582,6 +610,9 @@ const createProjectManager = () => {
             // 비밀번호 관리 UI 렌더링
             renderPasswordManagement();
 
+            // E2E 암호화 설정 렌더링
+            renderE2ESettings(projectInfo);
+
             // 이벤트 리스너 설정
             setupSettingsEventListeners();
         } catch (error) {
@@ -615,6 +646,271 @@ const createProjectManager = () => {
                 </form>
             </div>
         `;
+    };
+
+    /**
+     * E2E 암호화 설정 UI 렌더링
+     */
+    const renderE2ESettings = async (projectInfo?: any): Promise<void> => {
+        const container = document.getElementById('e2e-status');
+        const section = document.getElementById('e2e-section');
+        if (!container || !section) return;
+
+        const currentProjectId = postgresApi.getCurrentProject();
+        if (!currentProjectId) return;
+
+        // 현재 프로젝트 정보 확인 (전달받은 projectInfo 우선, 없으면 currentProjects에서 조회)
+        const project = projectInfo || currentProjects.find(p => p.id === currentProjectId);
+        const isPublic = project?.is_public ?? true;
+        const requirePassword = project?.require_password_for_access || false;
+
+        // E2E 자격 조건: 비공개 또는 비밀번호 필요 설정
+        const eligible = !isPublic || requirePassword;
+
+        if (!eligible) {
+            container.innerHTML = `
+                <p style="color: #999; font-size: 13px;">
+                    E2E 암호화를 사용하려면 비공개 또는 비밀번호 필요 설정이 필요합니다.
+                </p>
+            `;
+            return;
+        }
+
+        // 서버에서 E2E 상태 확인
+        try {
+            const meta = await fetchEncryptionMeta(currentProjectId);
+            if (meta.e2eEnabled) {
+                container.innerHTML = `
+                    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 15px;">
+                        <span style="font-size: 24px;">🔐</span>
+                        <div>
+                            <strong style="color: #2e7d32;">E2E 암호화 활성</strong>
+                            <p style="color: #666; font-size: 12px; margin: 2px 0 0;">
+                                태스크 이름과 설명이 암호화되어 저장됩니다.
+                            </p>
+                        </div>
+                    </div>
+                    <button type="button" id="disable-e2e-btn" class="btn btn-danger" style="font-size: 13px;">
+                        E2E 암호화 비활성화
+                    </button>
+                    <p style="color: #999; font-size: 11px; margin-top: 8px;">
+                        비활성화 시 모든 데이터가 평문으로 전환됩니다.
+                    </p>
+                `;
+
+                document.getElementById('disable-e2e-btn')?.addEventListener('click', handleDisableE2E);
+            } else {
+                container.innerHTML = `
+                    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 15px;">
+                        <span style="font-size: 24px;">🔓</span>
+                        <div>
+                            <strong>E2E 암호화 비활성</strong>
+                            <p style="color: #666; font-size: 12px; margin: 2px 0 0;">
+                                데이터가 서버에 평문으로 저장됩니다.
+                            </p>
+                        </div>
+                    </div>
+                    <button type="button" id="enable-e2e-btn" class="btn btn-primary" style="font-size: 13px;">
+                        E2E 암호화 활성화
+                    </button>
+                `;
+
+                document.getElementById('enable-e2e-btn')?.addEventListener('click', handleEnableE2E);
+            }
+        } catch (error) {
+            container.innerHTML = '<p style="color: #999;">E2E 상태를 확인할 수 없습니다.</p>';
+        }
+    };
+
+    /**
+     * E2E 암호화 활성화 처리
+     */
+    const handleEnableE2E = async (): Promise<void> => {
+        const currentProjectId = postgresApi.getCurrentProject();
+        if (!currentProjectId) return;
+
+        const password = await showPasswordModal(currentProjectId);
+        if (!password) return;
+
+        const btn = document.getElementById('enable-e2e-btn') as HTMLButtonElement;
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = '활성화 중...';
+        }
+
+        try {
+            // 1. E2E 키 생성 + 서버 저장
+            const result = await postgresApi.enableE2E(currentProjectId, password);
+
+            // 2. 복구키 표시 (반드시 확인 후 진행)
+            if (result.recoveryKey) {
+                await showRecoveryKeyModal(result.recoveryKey);
+            }
+
+            // 3. 기존 태스크 벌크 암호화
+            if (state.tasks.length > 0) {
+                if (btn) btn.textContent = '데이터 암호화 중...';
+                await saveBulk();
+            }
+
+            // 4. 태그 가중치도 암호화 형식으로 저장
+            saveTagWeightsDebounced();
+
+            alert('E2E 암호화가 활성화되었습니다.');
+            currentProjectE2E = true;
+
+            // 4. 페이지 새로고침으로 깨끗한 상태 보장
+            window.location.reload();
+        } catch (error: any) {
+            alert(`E2E 활성화 실패: ${error.message}`);
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = 'E2E 암호화 활성화';
+            }
+        }
+    };
+
+    /**
+     * E2E 암호화 비활성화 처리
+     */
+    const handleDisableE2E = async (): Promise<void> => {
+        const currentProjectId = postgresApi.getCurrentProject();
+        if (!currentProjectId) return;
+
+        if (!confirm('E2E 암호화를 비활성화하시겠습니까?\n\n모든 데이터가 서버에 평문으로 저장됩니다.')) {
+            return;
+        }
+
+        const password = await showPasswordModal(currentProjectId);
+        if (!password) return;
+
+        const btn = document.getElementById('disable-e2e-btn') as HTMLButtonElement;
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = '비활성화 중...';
+        }
+
+        try {
+            // 1. 안전장치: state.tasks에 평문 데이터가 있는지 확인
+            const hasEncryptedNames = state.tasks.some(t =>
+                t.name === '[encrypted]' || t.name === '[복호화 실패]'
+            );
+
+            if (hasEncryptedNames) {
+                // state.tasks가 복호화되지 않은 상태 — 서버에서 재로드 + 복호화 시도
+                if (isCryptoInitialized()) {
+                    if (btn) btn.textContent = '데이터 복호화 중...';
+                    await loadTasksOrder();
+                }
+
+                // 재확인 — 여전히 [encrypted]이면 중단 (데이터 보호)
+                if (state.tasks.some(t => t.name === '[encrypted]' || t.name === '[복호화 실패]')) {
+                    throw new Error('태스크 데이터를 복호화할 수 없습니다. 비밀번호를 확인하고 다시 시도하세요.');
+                }
+            }
+
+            // 2. 서버에서 E2E 비활성화 (플래그만 변경, 키는 클라이언트에 유지)
+            await postgresApi.disableE2E(currentProjectId);
+
+            // 3. 클라이언트 E2E 상태 비활성으로 전환 (키는 유지)
+            //    → isE2EEnabled() = false → saveBulk에서 평문 전송
+            markE2EDisabled();
+
+            // 4. 평문 데이터를 서버에 저장
+            if (state.tasks.length > 0) {
+                if (btn) btn.textContent = '데이터 저장 중...';
+                await saveBulk();
+            }
+
+            // 4b. 태그 가중치도 평문 형식으로 저장
+            saveTagWeightsDebounced();
+
+            // 5. 정리: 키 + sessionStorage DEK 삭제
+            clearKeys();
+            clearDEKFromSession(currentProjectId);
+
+            alert('E2E 암호화가 비활성화되었습니다.');
+            currentProjectE2E = false;
+
+            // 6. 페이지 새로고침
+            window.location.reload();
+        } catch (error: any) {
+            alert(`E2E 비활성화 실패: ${error.message}`);
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = 'E2E 암호화 비활성화';
+            }
+        }
+    };
+
+    /**
+     * 복구키 표시 모달
+     */
+    const showRecoveryKeyModal = (recoveryKey: string): Promise<void> => {
+        return new Promise((resolve) => {
+            const overlay = document.createElement('div');
+            overlay.style.cssText = `
+                position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+                background: rgba(0,0,0,0.8); display: flex; justify-content: center;
+                align-items: center; z-index: 10002;
+            `;
+
+            const modal = document.createElement('div');
+            modal.style.cssText = `
+                background: white; border-radius: 8px; padding: 24px; width: 480px;
+                max-width: 90%;
+            `;
+
+            modal.innerHTML = `
+                <h3 style="margin-top: 0; color: #d32f2f;">복구키를 안전하게 보관하세요</h3>
+                <p style="color: #666; font-size: 13px; margin-bottom: 16px;">
+                    비밀번호를 분실한 경우 이 복구키로만 데이터를 복구할 수 있습니다.<br>
+                    <strong style="color: #d32f2f;">이 키는 다시 표시되지 않습니다.</strong>
+                </p>
+                <div style="
+                    background: #f5f5f5; border: 2px solid #e0e0e0; border-radius: 4px;
+                    padding: 12px; font-family: monospace; font-size: 14px;
+                    word-break: break-all; margin-bottom: 16px; user-select: all;
+                " id="recovery-key-display">${recoveryKey}</div>
+                <button type="button" id="copy-recovery-key" class="btn btn-primary" style="margin-bottom: 12px; width: 100%;">
+                    클립보드에 복사
+                </button>
+                <label style="display: flex; align-items: center; gap: 8px; margin-bottom: 16px; cursor: pointer;">
+                    <input type="checkbox" id="recovery-key-confirm">
+                    <span style="font-size: 13px;">복구키를 안전하게 보관했습니다</span>
+                </label>
+                <button type="button" id="recovery-key-done" class="btn btn-primary" style="width: 100%;" disabled>
+                    확인
+                </button>
+            `;
+
+            overlay.appendChild(modal);
+            document.body.appendChild(overlay);
+
+            // 복사 버튼
+            document.getElementById('copy-recovery-key')?.addEventListener('click', async () => {
+                try {
+                    await navigator.clipboard.writeText(recoveryKey);
+                    const btn = document.getElementById('copy-recovery-key');
+                    if (btn) btn.textContent = '복사됨!';
+                } catch {
+                    prompt('복구키를 복사하세요:', recoveryKey);
+                }
+            });
+
+            // 체크박스 → 확인 버튼 활성화
+            const checkbox = document.getElementById('recovery-key-confirm') as HTMLInputElement;
+            const doneBtn = document.getElementById('recovery-key-done') as HTMLButtonElement;
+            checkbox?.addEventListener('change', () => {
+                if (doneBtn) doneBtn.disabled = !checkbox.checked;
+            });
+
+            // 확인 버튼
+            doneBtn?.addEventListener('click', () => {
+                overlay.remove();
+                resolve();
+            });
+        });
     };
 
     /**
@@ -934,22 +1230,67 @@ const createProjectManager = () => {
     };
 
     /**
+     * E2E 프로젝트 crypto 초기화 확인
+     * E2E 활성화된 프로젝트에서 crypto가 초기화되지 않았으면 비밀번호를 요구
+     * @returns true: 진행 가능, false: 취소됨
+     */
+    const ensureCryptoInitialized = async (projectId: string): Promise<boolean> => {
+        try {
+            const meta = await fetchEncryptionMeta(projectId);
+            currentProjectE2E = meta.e2eEnabled;
+            if (meta.e2eEnabled && !isCryptoInitialized()) {
+                // 1. sessionStorage에서 DEK 복원 시도
+                const restored = await restoreDEKFromSession(projectId, meta);
+                if (restored) return true;
+
+                // 2. 복원 실패 시 비밀번호 입력 요구
+                const pwd = await showPasswordModal(projectId);
+                if (pwd) {
+                    await postgresApi.authenticateProject(projectId, pwd);
+                    persistDEKToSession(projectId);
+                    return true;
+                } else {
+                    return false;
+                }
+            }
+            return true;
+        } catch (e) {
+            console.warn('[ProjectManager] E2E meta 확인 실패:', e);
+            return true; // 메타 확인 실패 시 비E2E로 진행
+        }
+    };
+
+    /**
      * 프로젝트 선택
      */
     const selectProject = async (projectId: string, skipUrlUpdate: boolean = false): Promise<void> => {
+        // 이전 프로젝트의 E2E 키 정리 (프로젝트 전환 시 키 충돌 방지)
+        clearKeys();
+
         try {
             // 프로젝트 인증 시도
             const result = await postgresApi.authenticateProject(projectId);
 
             if (result.success) {
-                // 프로젝트 정보를 currentProjects에 추가 (없는 경우)
+                // 프로젝트 정보를 currentProjects에 추가 또는 업데이트
                 const projectName = result.project?.name || currentProjects.find(p => p.id === projectId)?.name || '이름 없음';
-                if (!currentProjects.find(p => p.id === projectId) && result.project) {
+                const existingIdx = currentProjects.findIndex(p => p.id === projectId);
+                if (existingIdx >= 0 && result.project) {
+                    Object.assign(currentProjects[existingIdx], {
+                        name: projectName,
+                        is_premium: result.project.is_premium || false,
+                        require_password_for_access: result.project.require_password_for_access || false,
+                        e2e_enabled: result.project.e2e_enabled || false,
+                    });
+                } else if (result.project) {
                     currentProjects.push({
                         id: projectId,
                         name: projectName,
                         description: result.project?.description || '',
                         is_public: result.project?.is_public || false,
+                        is_premium: result.project?.is_premium || false,
+                        require_password_for_access: result.project?.require_password_for_access || false,
+                        e2e_enabled: result.project?.e2e_enabled || false,
                         created_at: result.project?.created_at || new Date().toISOString()
                     });
                 }
@@ -984,6 +1325,11 @@ const createProjectManager = () => {
                     window.history.pushState({ projectId }, '', newUrl);
                 }
 
+                // E2E crypto 초기화 확인 (비밀번호 없이 인증 성공한 경우)
+                if (!await ensureCryptoInitialized(projectId)) {
+                    return; // 사용자가 비밀번호 입력 취소
+                }
+
                 // 데이터 다시 로드
                 await loadTasksOrder();
                 lockEditing(false);
@@ -999,14 +1345,25 @@ const createProjectManager = () => {
                     try {
                         const result = await postgresApi.authenticateProject(projectId, password);
                         if (result.success) {
-                            // 프로젝트 정보를 currentProjects에 추가 (없는 경우)
+                            // 프로젝트 정보를 currentProjects에 추가 또는 업데이트
                             const projectName = result.project?.name || currentProjects.find(p => p.id === projectId)?.name || '이름 없음';
-                            if (!currentProjects.find(p => p.id === projectId)) {
+                            const existingIdx2 = currentProjects.findIndex(p => p.id === projectId);
+                            if (existingIdx2 >= 0 && result.project) {
+                                Object.assign(currentProjects[existingIdx2], {
+                                    name: projectName,
+                                    is_premium: result.project.is_premium || false,
+                                    require_password_for_access: result.project.require_password_for_access || false,
+                                    e2e_enabled: result.project.e2e_enabled || false,
+                                });
+                            } else if (result.project) {
                                 currentProjects.push({
                                     id: projectId,
                                     name: projectName,
                                     description: result.project?.description || '',
                                     is_public: result.project?.is_public || false,
+                                    is_premium: result.project?.is_premium || false,
+                                    require_password_for_access: result.project?.require_password_for_access || false,
+                                    e2e_enabled: result.project?.e2e_enabled || false,
                                     created_at: result.project?.created_at || new Date().toISOString()
                                 });
                             }
@@ -1036,10 +1393,12 @@ const createProjectManager = () => {
                                 window.history.pushState({ projectId }, '', newUrl);
                             }
 
+                            // E2E 상태 업데이트 (비밀번호로 인증 시 crypto는 이미 초기화됨)
+                            currentProjectE2E = isE2EEnabled();
+
                             // 데이터 다시 로드
                             await loadTasksOrder();
-                            lockEditing(false);
-                            await tryRestoreUnlockState();
+                            unlockEditing();  // 비밀번호로 인증했으므로 바로 잠금 해제
                             renderGantt();
                         }
                     } catch (authError: any) {
