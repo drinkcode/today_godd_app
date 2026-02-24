@@ -1188,6 +1188,13 @@ export function loadTaskInEditor(taskId: string): void {
     if (nameInput) nameInput.disabled = isLocked;
     if (descTextarea) descTextarea.disabled = isLocked;
 
+    // 잠금 시 편집 전용 툴바 버튼 숨기기
+    const editToolbarBtns = ['mobileImageUploadBtn', 'mobileTagWrapBtn', 'mobileMarkdownToggleBtn'];
+    editToolbarBtns.forEach(id => {
+        const btn = document.getElementById(id);
+        if (btn) btn.style.display = isLocked ? 'none' : '';
+    });
+
     // Property Chip Row 렌더링
     renderPropChips(task);
 
@@ -1201,8 +1208,12 @@ export function loadTaskInEditor(taskId: string): void {
         isGroupCb.disabled = state.isEditLocked;
     }
 
-    // 마크다운 미리보기 초기화
-    resetMarkdownPreview();
+    // 마크다운 미리보기 초기화 (잠금 시 자동 Preview)
+    if (isLocked) {
+        activateMarkdownPreview();
+    } else {
+        resetMarkdownPreview();
+    }
 
     // 사이드바 선택 상태 업데이트
     updateSidebarSelection();
@@ -1384,6 +1395,26 @@ function resetMarkdownPreview(): void {
     if (descTextarea) descTextarea.style.display = 'block';
     if (preview) preview.style.display = 'none';
     toggleBtn?.classList.remove('active');
+}
+
+function activateMarkdownPreview(): void {
+    const descTextarea = document.getElementById('mobileEditTaskDescription') as HTMLTextAreaElement;
+    const preview = document.getElementById('mobileEditDescriptionPreview') as HTMLElement;
+    const toggleBtn = document.getElementById('mobileMarkdownToggleBtn');
+
+    if (descTextarea && preview) {
+        let content = descTextarea.value || '';
+        content = convertYouTubeLinks(content);
+        if (typeof marked !== 'undefined') {
+            preview.innerHTML = marked.parse(content);
+        } else {
+            preview.textContent = content;
+        }
+        descTextarea.style.display = 'none';
+        preview.style.display = 'block';
+        isMarkdownPreviewActive = true;
+        toggleBtn?.classList.add('active');
+    }
 }
 
 /* ==========================================================================

@@ -3938,6 +3938,8 @@ body.gantt-layout {
 
     .mobile-prop-sheet-body {
         padding: 0 4px;
+        overflow-y: auto;
+        max-height: calc(60vh - 86px);
     }
 
     /* Date sheet */
@@ -4184,6 +4186,19 @@ body.gantt-layout {
 
     .mobile-prop-tag-current-chip .remove-tag:hover {
         color: #f44336;
+    }
+
+    #mobileTagAddSheet .tags-autocomplete {
+        top: auto;
+        bottom: 100%;
+        border-top: 1px solid #ddd;
+        border-bottom: none;
+        border-radius: 4px 4px 0 0;
+        box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.1);
+    }
+
+    #mobileTagAddSheet .mobile-prop-sheet-body {
+        overflow: visible;
     }
 
     /* --- 태그 필터 배너 --- */
