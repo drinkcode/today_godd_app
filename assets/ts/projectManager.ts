@@ -729,8 +729,9 @@ const createProjectManager = () => {
         const currentProjectId = postgresApi.getCurrentProject();
         if (!currentProjectId) return;
 
-        const password = await showPasswordModal(currentProjectId);
-        if (!password) return;
+        const authResult = await showPasswordModal(currentProjectId);
+        if (!authResult) return;
+        const password = authResult.password;
 
         const btn = document.getElementById('enable-e2e-btn') as HTMLButtonElement;
         if (btn) {
@@ -781,8 +782,9 @@ const createProjectManager = () => {
             return;
         }
 
-        const password = await showPasswordModal(currentProjectId);
-        if (!password) return;
+        const authResult = await showPasswordModal(currentProjectId);
+        if (!authResult) return;
+        const password = authResult.password;
 
         const btn = document.getElementById('disable-e2e-btn') as HTMLButtonElement;
         if (btn) {
@@ -1243,10 +1245,9 @@ const createProjectManager = () => {
                 const restored = await restoreDEKFromSession(projectId, meta);
                 if (restored) return true;
 
-                // 2. 복원 실패 시 비밀번호 입력 요구
-                const pwd = await showPasswordModal(projectId);
-                if (pwd) {
-                    await postgresApi.authenticateProject(projectId, pwd);
+                // 2. 복원 실패 시 비밀번호 입력 요구 (모달 내부에서 인증+crypto 초기화 처리)
+                const authResult = await showPasswordModal(projectId);
+                if (authResult) {
                     persistDEKToSession(projectId);
                     return true;
                 } else {
@@ -1339,78 +1340,66 @@ const createProjectManager = () => {
         } catch (error: any) {
             // 비밀번호가 필요한 경우
             if (error.message.includes('비밀번호')) {
-                // 커스텀 비밀번호 모달 표시
-                const password = await showPasswordModal(projectId);
-                if (password) {
-                    try {
-                        const result = await postgresApi.authenticateProject(projectId, password);
-                        if (result.success) {
-                            // 프로젝트 정보를 currentProjects에 추가 또는 업데이트
-                            const projectName = result.project?.name || currentProjects.find(p => p.id === projectId)?.name || '이름 없음';
-                            const existingIdx2 = currentProjects.findIndex(p => p.id === projectId);
-                            if (existingIdx2 >= 0 && result.project) {
-                                Object.assign(currentProjects[existingIdx2], {
-                                    name: projectName,
-                                    is_premium: result.project.is_premium || false,
-                                    require_password_for_access: result.project.require_password_for_access || false,
-                                    e2e_enabled: result.project.e2e_enabled || false,
-                                });
-                            } else if (result.project) {
-                                currentProjects.push({
-                                    id: projectId,
-                                    name: projectName,
-                                    description: result.project?.description || '',
-                                    is_public: result.project?.is_public || false,
-                                    is_premium: result.project?.is_premium || false,
-                                    require_password_for_access: result.project?.require_password_for_access || false,
-                                    e2e_enabled: result.project?.e2e_enabled || false,
-                                    created_at: result.project?.created_at || new Date().toISOString()
-                                });
-                            }
-
-                            // 최근 사용한 프로젝트 목록 업데이트 (이름 포함)
-                            let recentProjects = JSON.parse(localStorage.getItem('recentProjectsWithNames') || '[]');
-                            const projectInfo = {
+                // 커스텀 비밀번호 모달 표시 (모달 내부에서 인증+재시도 처리)
+                const authResult = await showPasswordModal(projectId);
+                if (authResult) {
+                    const { result } = authResult;
+                    if (result.success) {
+                        // 프로젝트 정보를 currentProjects에 추가 또는 업데이트
+                        const projectName = result.project?.name || currentProjects.find(p => p.id === projectId)?.name || '이름 없음';
+                        const existingIdx2 = currentProjects.findIndex(p => p.id === projectId);
+                        if (existingIdx2 >= 0 && result.project) {
+                            Object.assign(currentProjects[existingIdx2], {
+                                name: projectName,
+                                is_premium: result.project.is_premium || false,
+                                require_password_for_access: result.project.require_password_for_access || false,
+                                e2e_enabled: result.project.e2e_enabled || false,
+                            });
+                        } else if (result.project) {
+                            currentProjects.push({
                                 id: projectId,
                                 name: projectName,
-                                lastAccessed: new Date().toISOString()
-                            };
-                            recentProjects = [projectInfo, ...recentProjects.filter((p: any) => p.id !== projectId)].slice(0, 5);
-                            localStorage.setItem('recentProjectsWithNames', JSON.stringify(recentProjects));
-
-                            // 모달 닫기
-                            if (modalElement) {
-                                modalElement.remove();
-                                modalElement = null;
-                            }
-
-                            // 프로젝트 표시 업데이트
-                            updateProjectDisplay();
-
-                            // URL 업데이트 (페이지 새로고침 없이)
-                            if (!skipUrlUpdate) {
-                                const newUrl = `${window.location.origin}/project/${projectId}`;
-                                window.history.pushState({ projectId }, '', newUrl);
-                            }
-
-                            // E2E 상태 업데이트 (비밀번호로 인증 시 crypto는 이미 초기화됨)
-                            currentProjectE2E = isE2EEnabled();
-
-                            // 데이터 다시 로드
-                            await loadTasksOrder();
-                            unlockEditing();  // 비밀번호로 인증했으므로 바로 잠금 해제
-                            renderGantt();
+                                description: result.project?.description || '',
+                                is_public: result.project?.is_public || false,
+                                is_premium: result.project?.is_premium || false,
+                                require_password_for_access: result.project?.require_password_for_access || false,
+                                e2e_enabled: result.project?.e2e_enabled || false,
+                                created_at: result.project?.created_at || new Date().toISOString()
+                            });
                         }
-                    } catch (authError: any) {
-                        // 남은 시도 횟수 표시
-                        const attemptsRemaining = authError.attemptsRemaining;
-                        if (attemptsRemaining !== undefined) {
-                            alert(`비밀번호가 올바르지 않습니다. (남은 시도: ${attemptsRemaining}회)`);
-                        } else if (authError.message && authError.message.includes('너무 많은 시도')) {
-                            alert(authError.message);
-                        } else {
-                            alert('비밀번호가 올바르지 않습니다.');
+
+                        // 최근 사용한 프로젝트 목록 업데이트 (이름 포함)
+                        let recentProjects = JSON.parse(localStorage.getItem('recentProjectsWithNames') || '[]');
+                        const projectInfo = {
+                            id: projectId,
+                            name: projectName,
+                            lastAccessed: new Date().toISOString()
+                        };
+                        recentProjects = [projectInfo, ...recentProjects.filter((p: any) => p.id !== projectId)].slice(0, 5);
+                        localStorage.setItem('recentProjectsWithNames', JSON.stringify(recentProjects));
+
+                        // 모달 닫기
+                        if (modalElement) {
+                            modalElement.remove();
+                            modalElement = null;
                         }
+
+                        // 프로젝트 표시 업데이트
+                        updateProjectDisplay();
+
+                        // URL 업데이트 (페이지 새로고침 없이)
+                        if (!skipUrlUpdate) {
+                            const newUrl = `${window.location.origin}/project/${projectId}`;
+                            window.history.pushState({ projectId }, '', newUrl);
+                        }
+
+                        // E2E 상태 업데이트 (비밀번호로 인증 시 crypto는 이미 초기화됨)
+                        currentProjectE2E = isE2EEnabled();
+
+                        // 데이터 다시 로드
+                        await loadTasksOrder();
+                        unlockEditing();  // 비밀번호로 인증했으므로 바로 잠금 해제
+                        renderGantt();
                     }
                 }
             } else {
@@ -1498,7 +1487,7 @@ const createProjectManager = () => {
     /**
      * 비밀번호 입력 모달 표시
      */
-    const showPasswordModal = async (projectId: string): Promise<string | null> => {
+    const showPasswordModal = async (projectId: string): Promise<{ result: any; password: string } | null> => {
         return new Promise((resolve) => {
             // 기존 모달이 있으면 제거
             if (passwordModalElement) {
@@ -1539,7 +1528,7 @@ const createProjectManager = () => {
                 <p style="color: #666; margin-bottom: 20px;">
                     프로젝트 "<strong>${projectName}</strong>"에 접근하려면 비밀번호가 필요합니다.
                 </p>
-                <div style="position: relative; margin-bottom: 20px;">
+                <div style="position: relative; margin-bottom: 8px;">
                     <input type="password" id="password-input" placeholder="비밀번호 입력"
                         style="width: 100%; padding: 10px 40px 10px 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; box-sizing: border-box;"
                         autofocus>
@@ -1562,6 +1551,7 @@ const createProjectManager = () => {
                         </svg>
                     </button>
                 </div>
+                <div id="password-error" style="color: #d32f2f; margin-bottom: 12px; font-size: 13px; min-height: 20px;"></div>
                 <div style="display: flex; gap: 10px; justify-content: flex-end;">
                     <button id="password-cancel-btn" style="
                         padding: 8px 16px;
@@ -1589,7 +1579,69 @@ const createProjectManager = () => {
             const toggleBtn = document.getElementById('toggle-password-visibility');
             const eyeIcon = document.getElementById('pwd-eye-icon');
             const cancelBtn = document.getElementById('password-cancel-btn');
-            const confirmBtn = document.getElementById('password-confirm-btn');
+            const confirmBtn = document.getElementById('password-confirm-btn') as HTMLButtonElement;
+            const errorDiv = document.getElementById('password-error') as HTMLDivElement;
+
+            let lockoutTimer: ReturnType<typeof setInterval> | null = null;
+
+            // 잠금 카운트다운
+            const startLockoutCountdown = (seconds: number) => {
+                if (lockoutTimer) clearInterval(lockoutTimer);
+                let remaining = seconds;
+                passwordInput.disabled = true;
+                confirmBtn.disabled = true;
+                errorDiv.textContent = `너무 많은 시도가 있었습니다. (${remaining}초 후 재시도 가능)`;
+
+                lockoutTimer = setInterval(() => {
+                    remaining--;
+                    if (remaining <= 0) {
+                        clearInterval(lockoutTimer!);
+                        lockoutTimer = null;
+                        errorDiv.textContent = '';
+                        passwordInput.disabled = false;
+                        confirmBtn.disabled = false;
+                        passwordInput.value = '';
+                        passwordInput.focus();
+                    } else {
+                        errorDiv.textContent = `너무 많은 시도가 있었습니다. (${remaining}초 후 재시도 가능)`;
+                    }
+                }, 1000);
+            };
+
+            // 인증 시도
+            const attemptAuth = async () => {
+                const password = passwordInput.value.trim();
+                if (!password) return;
+
+                confirmBtn.disabled = true;
+                confirmBtn.textContent = '확인 중...';
+                errorDiv.textContent = '';
+
+                try {
+                    const result = await postgresApi.authenticateProject(projectId, password);
+                    // 성공 → 모달 닫기
+                    if (lockoutTimer) clearInterval(lockoutTimer);
+                    if (passwordModalElement) {
+                        passwordModalElement.remove();
+                        passwordModalElement = null;
+                    }
+                    resolve({ result, password });
+                } catch (err: any) {
+                    confirmBtn.textContent = '확인';
+
+                    if (err.lockedUntilSeconds) {
+                        startLockoutCountdown(err.lockedUntilSeconds);
+                    } else if (err.attemptsRemaining !== undefined) {
+                        confirmBtn.disabled = false;
+                        errorDiv.textContent = `비밀번호가 올바르지 않습니다. (남은 시도: ${err.attemptsRemaining}회)`;
+                        passwordInput.value = '';
+                        passwordInput.focus();
+                    } else {
+                        confirmBtn.disabled = false;
+                        errorDiv.textContent = err.message || '인증에 실패했습니다.';
+                    }
+                }
+            };
 
             // 비밀번호 표시/숨기기 토글
             toggleBtn?.addEventListener('click', () => {
@@ -1598,7 +1650,7 @@ const createProjectManager = () => {
 
                 if (eyeIcon) {
                     if (isPassword) {
-                        // 눈 뜰 아이콘
+                        // 눈 뜬 아이콘
                         eyeIcon.innerHTML = `
                             <path d="M10 4.5C5 4.5 1 10 1 10s4 5.5 9 5.5 9-5.5 9-5.5-4-5.5-9-5.5zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/>
                             <path d="M10 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/>
@@ -1616,6 +1668,7 @@ const createProjectManager = () => {
 
             // 취소 버튼
             cancelBtn?.addEventListener('click', () => {
+                if (lockoutTimer) clearInterval(lockoutTimer);
                 if (passwordModalElement) {
                     passwordModalElement.remove();
                     passwordModalElement = null;
@@ -1624,25 +1677,11 @@ const createProjectManager = () => {
             });
 
             // 확인 버튼
-            confirmBtn?.addEventListener('click', () => {
-                const password = passwordInput.value.trim();
-                if (passwordModalElement) {
-                    passwordModalElement.remove();
-                    passwordModalElement = null;
-                }
-                resolve(password);
-            });
+            confirmBtn?.addEventListener('click', () => attemptAuth());
 
             // 엔터 키로 확인
             passwordInput.addEventListener('keypress', (e) => {
-                if (e.key === 'Enter') {
-                    const password = passwordInput.value.trim();
-                    if (passwordModalElement) {
-                        passwordModalElement.remove();
-                        passwordModalElement = null;
-                    }
-                    resolve(password);
-                }
+                if (e.key === 'Enter') attemptAuth();
             });
 
             // 포커스

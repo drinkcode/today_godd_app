@@ -3,6 +3,7 @@ defmodule GanttPhoenixWeb.ProjectController do
 
   alias GanttPhoenix.Projects
   alias GanttPhoenix.Projects.Project
+  alias GanttPhoenix.RateLimiter
 
   action_fallback GanttPhoenixWeb.FallbackController
 
@@ -62,33 +63,54 @@ defmodule GanttPhoenixWeb.ProjectController do
   end
 
   def auth(conn, %{"id" => id, "password" => password}) do
-    password = String.trim(password)
-    case Projects.authenticate_project(id, password) do
-      {:ok, project} ->
-        # Store project ID in session (최대 10개, 중복 제거)
-        authorized = get_session(conn, :authorized_projects) || []
-        authorized = [id | Enum.reject(authorized, &(&1 == id))] |> Enum.take(10)
+    client_ip = get_client_ip(conn)
 
-        # 비밀번호 인증 성공 → password_verified에도 추가
-        pw_verified = get_session(conn, :password_verified_projects) || []
-        pw_verified = [id | Enum.reject(pw_verified, &(&1 == id))] |> Enum.take(10)
-
-        token = generate_project_token(id)
-
+    case RateLimiter.check_rate_limit(id, client_ip) do
+      {:locked, remaining_seconds} ->
         conn
-        |> put_session(:authorized_projects, authorized)
-        |> put_session(:password_verified_projects, pw_verified)
-        |> json(%{success: true, project: project, token: token})
+        |> put_status(:too_many_requests)
+        |> json(%{error: "너무 많은 시도가 있었습니다. #{remaining_seconds}초 후에 다시 시도하세요.", lockedUntilSeconds: remaining_seconds})
 
-      {:error, :invalid_password} ->
-        conn
-        |> put_status(:unauthorized)
-        |> json(%{error: "비밀번호가 올바르지 않습니다."})
+      :ok ->
+        password = String.trim(password)
+        case Projects.authenticate_project(id, password) do
+          {:ok, project} ->
+            RateLimiter.record_success(id, client_ip)
 
-      {:error, :not_found} ->
-        conn
-        |> put_status(:not_found)
-        |> json(%{error: "프로젝트를 찾을 수 없습니다."})
+            # Store project ID in session (최대 10개, 중복 제거)
+            authorized = get_session(conn, :authorized_projects) || []
+            authorized = [id | Enum.reject(authorized, &(&1 == id))] |> Enum.take(10)
+
+            # 비밀번호 인증 성공 → password_verified에도 추가
+            pw_verified = get_session(conn, :password_verified_projects) || []
+            pw_verified = [id | Enum.reject(pw_verified, &(&1 == id))] |> Enum.take(10)
+
+            token = generate_project_token(id)
+
+            conn
+            |> put_session(:authorized_projects, authorized)
+            |> put_session(:password_verified_projects, pw_verified)
+            |> json(%{success: true, project: project, token: token})
+
+          {:error, :invalid_password} ->
+            case RateLimiter.record_failed_attempt(id, client_ip) do
+              {:locked, remaining_seconds} ->
+                conn
+                |> put_status(:too_many_requests)
+                |> json(%{error: "너무 많은 시도가 있었습니다. #{remaining_seconds}초 후에 다시 시도하세요.", lockedUntilSeconds: remaining_seconds})
+
+              {:failed, attempts_remaining} ->
+                conn
+                |> put_status(:unauthorized)
+                |> json(%{error: "비밀번호가 올바르지 않습니다.", attemptsRemaining: attempts_remaining})
+            end
+
+          {:error, :not_found} ->
+            RateLimiter.record_failed_attempt(id, client_ip)
+            conn
+            |> put_status(:not_found)
+            |> json(%{error: "프로젝트를 찾을 수 없습니다."})
+        end
     end
   end
 
@@ -204,31 +226,50 @@ defmodule GanttPhoenixWeb.ProjectController do
     authorized = get_session(conn, :authorized_projects) || []
 
     if id in authorized do
-      current_password = String.trim(current_password)
-      new_password = String.trim(new_password)
-      case Projects.update_project_password(id, current_password, new_password) do
-        {:ok, _project} ->
-          json(conn, %{success: true, message: "비밀번호가 변경되었습니다."})
+      client_ip = get_client_ip(conn)
 
-        {:error, :not_found} ->
+      case RateLimiter.check_rate_limit(id, client_ip) do
+        {:locked, remaining_seconds} ->
           conn
-          |> put_status(:not_found)
-          |> json(%{error: "프로젝트를 찾을 수 없습니다."})
+          |> put_status(:too_many_requests)
+          |> json(%{error: "너무 많은 시도가 있었습니다. #{remaining_seconds}초 후에 다시 시도하세요.", lockedUntilSeconds: remaining_seconds})
 
-        {:error, :invalid_password} ->
-          conn
-          |> put_status(:unauthorized)
-          |> json(%{error: "현재 비밀번호가 올바르지 않습니다."})
+        :ok ->
+          current_password = String.trim(current_password)
+          new_password = String.trim(new_password)
+          case Projects.update_project_password(id, current_password, new_password) do
+            {:ok, _project} ->
+              RateLimiter.record_success(id, client_ip)
+              json(conn, %{success: true, message: "비밀번호가 변경되었습니다."})
 
-        {:error, :no_password_set} ->
-          conn
-          |> put_status(:bad_request)
-          |> json(%{error: "비밀번호가 설정되어 있지 않습니다."})
+            {:error, :not_found} ->
+              conn
+              |> put_status(:not_found)
+              |> json(%{error: "프로젝트를 찾을 수 없습니다."})
 
-        {:error, _} ->
-          conn
-          |> put_status(:bad_request)
-          |> json(%{error: "비밀번호 변경에 실패했습니다."})
+            {:error, :invalid_password} ->
+              case RateLimiter.record_failed_attempt(id, client_ip) do
+                {:locked, remaining_seconds} ->
+                  conn
+                  |> put_status(:too_many_requests)
+                  |> json(%{error: "너무 많은 시도가 있었습니다. #{remaining_seconds}초 후에 다시 시도하세요.", lockedUntilSeconds: remaining_seconds})
+
+                {:failed, attempts_remaining} ->
+                  conn
+                  |> put_status(:unauthorized)
+                  |> json(%{error: "현재 비밀번호가 올바르지 않습니다.", attemptsRemaining: attempts_remaining})
+              end
+
+            {:error, :no_password_set} ->
+              conn
+              |> put_status(:bad_request)
+              |> json(%{error: "비밀번호가 설정되어 있지 않습니다."})
+
+            {:error, _} ->
+              conn
+              |> put_status(:bad_request)
+              |> json(%{error: "비밀번호 변경에 실패했습니다."})
+          end
       end
     else
       conn
@@ -323,5 +364,15 @@ defmodule GanttPhoenixWeb.ProjectController do
 
   defp generate_project_token(project_id) do
     Phoenix.Token.sign(GanttPhoenixWeb.Endpoint, "project_auth", project_id)
+  end
+
+  defp get_client_ip(conn) do
+    case Plug.Conn.get_req_header(conn, "x-forwarded-for") do
+      [forwarded | _] ->
+        forwarded |> String.split(",") |> List.first() |> String.trim()
+
+      [] ->
+        conn.remote_ip |> :inet.ntoa() |> to_string()
+    end
   end
 end

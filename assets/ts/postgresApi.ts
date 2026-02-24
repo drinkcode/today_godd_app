@@ -161,8 +161,12 @@ const createPostgresApiService = () => {
                 });
 
                 if (!response.ok) {
-                    const error = await response.json();
-                    throw new Error(error.error || `HTTP error! status: ${response.status}`);
+                    const errorData = await response.json();
+                    const err: any = new Error(errorData.error || `HTTP error! status: ${response.status}`);
+                    err.attemptsRemaining = errorData.attemptsRemaining;
+                    err.lockedUntilSeconds = errorData.lockedUntilSeconds;
+                    err.requiresPassword = errorData.requiresPassword;
+                    throw err;
                 }
 
                 const result = await response.json();

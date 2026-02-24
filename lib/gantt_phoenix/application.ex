@@ -14,6 +14,7 @@ defmodule GanttPhoenix.Application do
       {Phoenix.PubSub, name: GanttPhoenix.PubSub},
       {Task.Supervisor, name: GanttPhoenix.TaskSupervisor},
       GanttPhoenix.Cache,
+      GanttPhoenix.RateLimiter,
       # Start to serve requests, typically the last entry
       GanttPhoenixWeb.Endpoint
     ]
