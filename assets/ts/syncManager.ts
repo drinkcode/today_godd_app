@@ -1,5 +1,5 @@
 import { phoenixSocket } from './phoenix_socket';
-import { loadTasksOrder } from './data';
+import { loadTasksOrder, isRecentlySaved } from './data';
 import { renderGantt } from './render';
 import { state } from './config';
 import { isE2EEnabled, isInitialized as isCryptoInitialized, decryptTask } from './crypto';
@@ -131,6 +131,11 @@ async function applyTaskDelta(type: 'created' | 'updated' | 'deleted', payload: 
         }
         case 'updated': {
             let task = payload.task;
+            // 자기 에코 방지: 최근 이 클라이언트에서 저장한 태스크는 건너뜀
+            if (isRecentlySaved(task.id)) {
+                console.log('[SyncManager] 자기 에코 건너뜀:', task.id);
+                return;
+            }
             if (e2e && task.encryptedName) {
                 task = await decryptTask(task);
             }

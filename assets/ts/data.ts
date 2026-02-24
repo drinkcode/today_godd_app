@@ -85,6 +85,25 @@ let saveTaskTimer: ReturnType<typeof setTimeout> | null = null;
 let reorderTimer: ReturnType<typeof setTimeout> | null = null;
 let previousOrder: Map<string, { sortOrder: number; parentId: string | null }> = new Map();
 
+// 자기 에코 방지: 최근 PATCH한 태스크 ID (TTL 기반)
+const recentlySavedTaskIds = new Map<string, number>(); // taskId → expiry timestamp
+const SELF_ECHO_GUARD_MS = 3000;
+
+/** 최근 이 클라이언트에서 저장했거나 저장 대기 중인 태스크인지 확인 (자기 에코 방지) */
+export function isRecentlySaved(taskId: string): boolean {
+    // 현재 dirty 상태 (저장 대기 중 — 로컬이 최신)
+    if (dirtyTasks.has(taskId)) return true;
+
+    // 최근 PATCH 완료 (에코 대기 중)
+    const expiry = recentlySavedTaskIds.get(taskId);
+    if (!expiry) return false;
+    if (Date.now() > expiry) {
+        recentlySavedTaskIds.delete(taskId);
+        return false;
+    }
+    return true;
+}
+
 /** 현재 작업 순서의 스냅샷을 저장합니다. */
 export function snapshotOrder(): void {
     previousOrder.clear();
@@ -121,6 +140,9 @@ async function flushDirtyTasks(): Promise<void> {
 
     const taskIds = Array.from(dirtyTasks);
     dirtyTasks.clear();
+
+    // fetch 전에 가드 설정 (broadcast가 응답보다 먼저 올 수 있으므로)
+    taskIds.forEach(id => recentlySavedTaskIds.set(id, Date.now() + SELF_ECHO_GUARD_MS));
 
     if (taskIds.length > 10) {
         await saveBulk();
@@ -161,6 +183,7 @@ async function flushDirtyTasks(): Promise<void> {
 
             if (!response.ok) {
                 console.error(`PATCH failed for ${taskId}: ${response.status}`);
+                recentlySavedTaskIds.delete(taskId);
                 dirtyTasks.add(taskId);
             }
         } catch (error) {
