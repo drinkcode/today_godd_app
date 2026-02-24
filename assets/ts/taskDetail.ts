@@ -12,6 +12,7 @@ declare const marked: {
 
 import { registerInlineTagExtension } from './inlineTagSyntax';
 import { registerColorExtensions } from './colorMarkdown';
+import { decryptRenderedImages } from './imageDecrypt';
 
 declare const hljs: {
   highlight: (code: string, options: { language: string }) => { value: string };
@@ -45,6 +46,7 @@ function renderMarkdownContent(): void {
 
     const processed = convertYouTubeLinks(raw);
     el.innerHTML = marked.parse(processed);
+    decryptRenderedImages(el);
   }
 }
 

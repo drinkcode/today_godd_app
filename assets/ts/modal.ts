@@ -13,6 +13,7 @@ import { registerInlineTagExtension, extractInlineTags, wrapSelectionWithTagSynt
 import { renderTagSidebar } from './tagSidebar';
 import { registerColorExtensions } from './colorMarkdown';
 import { MonacoEditorAdapter, loadMonaco, shouldUseMonaco } from './monacoAdapter';
+import { decryptRenderedImages } from './imageDecrypt';
 
 /* ==========================================================================
    CDN 라이브러리 타입 선언
@@ -735,6 +736,7 @@ function renderMarkdownPreview(element: HTMLElement, rawContent: string): void {
         return result;
     });
     element.innerHTML = marked ? marked.parse(content) : content;
+    decryptRenderedImages(element);
     if (typeof hljs !== 'undefined') {
         element.querySelectorAll('pre code').forEach((block) => {
             hljs.highlightElement(block as HTMLElement);

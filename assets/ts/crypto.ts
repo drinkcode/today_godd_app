@@ -522,3 +522,33 @@ export async function fetchEncryptionMeta(projectId: string): Promise<Encryption
     if (!response.ok) throw new Error(`Failed to fetch encryption meta: ${response.status}`);
     return response.json();
 }
+
+// ============================================================================
+// 이미지 파일 암호화/복호화 (파일별 독립 키 — 프로젝트 DEK와 무관)
+// ============================================================================
+
+/** 이미지 파일을 랜덤 AES-256-GCM 키로 암호화 */
+export async function encryptImageFile(data: ArrayBuffer): Promise<{ encrypted: ArrayBuffer; key: string }> {
+    const key = await crypto.subtle.generateKey(
+        { name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']
+    );
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, data);
+    const combined = new Uint8Array(iv.length + encrypted.byteLength);
+    combined.set(iv, 0);
+    combined.set(new Uint8Array(encrypted), iv.length);
+    const rawKey = await crypto.subtle.exportKey('raw', key);
+    return { encrypted: combined.buffer, key: arrayBufferToBase64(rawKey) };
+}
+
+/** 암호화된 이미지 파일을 키로 복호화 */
+export async function decryptImageFile(combined: ArrayBuffer, keyBase64: string): Promise<ArrayBuffer> {
+    const data = new Uint8Array(combined);
+    const iv = data.slice(0, 12);
+    const encrypted = data.slice(12);
+    const rawKey = base64ToArrayBuffer(keyBase64);
+    const key = await crypto.subtle.importKey(
+        'raw', rawKey, { name: 'AES-GCM', length: 256 }, false, ['decrypt']
+    );
+    return crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, encrypted);
+}

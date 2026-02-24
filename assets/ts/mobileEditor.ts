@@ -16,6 +16,7 @@ import { MOBILE_BREAKPOINT, LS_KEY_TAG_SORT_MODE } from './constants';
 import { markDirtyTask, saveTagWeightsDebounced, saveTagGroupReorder } from './data';
 import { addTask, deleteSelectedTasks, getTaskIdsByTag } from './tasks';
 import { reorderTasksForHierarchy, isTaskEffectivelyVisible, getTaskDepth, convertYouTubeLinks } from './utils';
+import { decryptRenderedImages } from './imageDecrypt';
 import { initImageUpload } from './imageUpload';
 import { initTagInput, getTagLeafName } from './tagInput';
 import { colorManager } from './colorManager';
@@ -1347,6 +1348,7 @@ function setupMarkdownToggle(): void {
             content = convertYouTubeLinks(content);
             if (typeof marked !== 'undefined') {
                 preview.innerHTML = marked.parse(content);
+                decryptRenderedImages(preview);
             } else {
                 preview.textContent = content;
             }
@@ -1407,6 +1409,7 @@ function activateMarkdownPreview(): void {
         content = convertYouTubeLinks(content);
         if (typeof marked !== 'undefined') {
             preview.innerHTML = marked.parse(content);
+            decryptRenderedImages(preview);
         } else {
             preview.textContent = content;
         }

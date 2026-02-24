@@ -7,6 +7,8 @@
 
 import { MAX_FILE_SIZE } from './constants';
 import type { EditorLike } from './monacoAdapter';
+import { isE2EEnabled, encryptImageFile } from './crypto';
+import { decryptRenderedImages } from './imageDecrypt';
 
 /**
  * 업로드 응답 인터페이스
@@ -164,30 +166,47 @@ export async function handleImageUpload(file: File, editor: EditorLike, containe
         return;
     }
     
-    const progress = showUploadProgress(container, '이미지 업로드 중...', 'loading');
-    
+    const e2e = isE2EEnabled();
+    const progress = showUploadProgress(container, e2e ? '이미지 암호화 및 업로드 중...' : '이미지 업로드 중...', 'loading');
+
     try {
-        const response = await imageUploader.uploadImage(file);
-        
-        if (response.success) {
-            const imageUrl = imageUploader.getImageUrl(response.file_id);
-            const markdown = imageUploader.createMarkdownImage(response.filename, imageUrl);
-            
-            // 커서 위치에 마크다운 삽입 (각 이미지를 별도 행으로)
-            const beforeText = editor.value.substring(0, editor.selectionStart);
-            const needsNewlineBefore = beforeText.length > 0 && !beforeText.endsWith('\n');
-            insertTextAtCursor(editor, (needsNewlineBefore ? '\n' : '') + markdown + '\n');
+        let imageUrl: string;
+        const filename = file.name;
 
-            progress.remove();
-            showUploadProgress(container, '이미지 업로드 완료!', 'success');
-
-            // 마크다운 모드인 경우 미리보기 업데이트
-            const preview = container.querySelector('.markdown-preview:not([style*="display: none"])') as HTMLElement;
-            if (preview) {
-                preview.innerHTML = (window as any).marked.parse(editor.value || '');
-            }
+        if (e2e) {
+            // E2E: 클라이언트에서 암호화 후 업로드
+            const arrayBuffer = await file.arrayBuffer();
+            const { encrypted, key } = await encryptImageFile(arrayBuffer);
+            const encryptedFile = new File(
+                [encrypted],
+                `enc_${Date.now()}.bin`,
+                { type: 'application/octet-stream' }
+            );
+            const response = await imageUploader.uploadImage(encryptedFile);
+            if (!response.success) throw new Error('업로드 실패');
+            imageUrl = `${imageUploader.getImageUrl(response.file_id)}#enckey=${key}`;
         } else {
-            throw new Error('업로드 실패');
+            // 비E2E: 기존 평문 업로드
+            const response = await imageUploader.uploadImage(file);
+            if (!response.success) throw new Error('업로드 실패');
+            imageUrl = imageUploader.getImageUrl(response.file_id);
+        }
+
+        const markdown = imageUploader.createMarkdownImage(filename, imageUrl);
+
+        // 커서 위치에 마크다운 삽입 (각 이미지를 별도 행으로)
+        const beforeText = editor.value.substring(0, editor.selectionStart);
+        const needsNewlineBefore = beforeText.length > 0 && !beforeText.endsWith('\n');
+        insertTextAtCursor(editor, (needsNewlineBefore ? '\n' : '') + markdown + '\n');
+
+        progress.remove();
+        showUploadProgress(container, '이미지 업로드 완료!', 'success');
+
+        // 마크다운 모드인 경우 미리보기 업데이트
+        const preview = container.querySelector('.markdown-preview:not([style*="display: none"])') as HTMLElement;
+        if (preview) {
+            preview.innerHTML = (window as any).marked.parse(editor.value || '');
+            decryptRenderedImages(preview);
         }
     } catch (error) {
         progress.remove();
