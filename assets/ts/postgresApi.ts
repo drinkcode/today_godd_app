@@ -144,6 +144,9 @@ const createPostgresApiService = () => {
                 if (result.success) {
                     currentProjectId = projectId;
                     localStorage.setItem('currentProjectId', projectId);
+                    if (result.token) {
+                        localStorage.setItem(`project_token_${projectId}`, result.token);
+                    }
                 }
                 return result;
             } catch (error) {

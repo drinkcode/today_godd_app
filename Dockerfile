@@ -73,6 +73,7 @@ COPY --from=assets /app/assets/node_modules ./assets/node_modules
 COPY lib lib
 COPY priv priv
 COPY assets/css assets/css
+COPY assets/ts assets/ts
 COPY assets/tailwind.config.js assets/
 COPY assets/vendor assets/vendor
 

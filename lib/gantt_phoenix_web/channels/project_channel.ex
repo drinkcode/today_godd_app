@@ -1,7 +1,6 @@
 defmodule GanttPhoenixWeb.ProjectChannel do
   use GanttPhoenixWeb, :channel
 
-  @impl true
   require Logger
 
   @impl true
@@ -21,15 +20,19 @@ defmodule GanttPhoenixWeb.ProjectChannel do
       # 세션에서도 확인 시도
       authorized_projects = get_session(socket, :authorized_projects) || []
 
+      token = payload["token"] || payload[:token]
+
       is_session_authorized = client_project_id in authorized_projects or project_id in authorized_projects
       is_password_authorized = verify_password(project, password)
+      is_token_authorized = verify_token(token, client_project_id)
 
-      Logger.info("ProjectChannel: Auth Check - Session: #{is_session_authorized}, Password: #{is_password_authorized}, HasHash: #{project.password_hash != nil}")
+      Logger.info("ProjectChannel: Auth Check - Session: #{is_session_authorized}, Password: #{is_password_authorized}, Token: #{is_token_authorized}, HasHash: #{project.password_hash != nil}")
 
       is_authorized =
-        project.password_hash == nil or
+        not project.require_password_for_access or
         is_session_authorized or
-        is_password_authorized
+        is_password_authorized or
+        is_token_authorized
 
       if is_authorized do
         Logger.info("ProjectChannel: JOIN ALLOWED for #{project_id}")
@@ -42,6 +45,14 @@ defmodule GanttPhoenixWeb.ProjectChannel do
       Ecto.NoResultsError ->
         Logger.error("ProjectChannel: JOIN DENIED - Project #{client_project_id} not found")
         {:error, %{reason: "not_found"}}
+    end
+  end
+
+  defp verify_token(nil, _project_id), do: false
+  defp verify_token(token, project_id) do
+    case Phoenix.Token.verify(GanttPhoenixWeb.Endpoint, "project_auth", token, max_age: 604_800) do
+      {:ok, ^project_id} -> true
+      _ -> false
     end
   end
 
@@ -84,6 +95,14 @@ defmodule GanttPhoenixWeb.ProjectChannel do
   @impl true
   def handle_in("tasks:reorder", %{"tasks" => tasks}, socket) do
     broadcast_from!(socket, "tasks:reordered", %{tasks: tasks})
+    {:reply, :ok, socket}
+  end
+
+  # 디버깅용 ping/pong — 채널이 살아있는지 확인
+  @impl true
+  def handle_in("sync:ping", _payload, socket) do
+    Logger.info("[ProjectChannel] sync:ping received, broadcasting sync:pong")
+    broadcast!(socket, "sync:pong", %{time: DateTime.utc_now() |> to_string()})
     {:reply, :ok, socket}
   end
 

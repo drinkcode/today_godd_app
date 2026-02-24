@@ -239,23 +239,27 @@ defmodule GanttPhoenix.Tasks do
   def reorder_tag_group(_project_id, _tag_path, []), do: {:ok, 0}
 
   def reorder_tag_group(project_id, tag_path, ordered_task_ids) when is_list(ordered_task_ids) do
-    Repo.transaction(fn ->
+    # 단일 SQL로 N개 작업의 tag_priorities를 일괄 업데이트 (N+1 제거)
+    values =
       ordered_task_ids
       |> Enum.with_index()
-      |> Enum.each(fn {task_id, rank} ->
-        case Repo.get(TaskItem, task_id) do
-          nil -> :skip
-          %TaskItem{project_id: ^project_id} = item ->
-            current = item.tag_priorities || %{}
-            updated = Map.put(current, tag_path, rank)
-
-            item
-            |> TaskItem.update_changeset(%{tag_priorities: updated})
-            |> Repo.update!()
-          _other -> :skip
-        end
+      |> Enum.map(fn {id, rank} ->
+        safe_id = String.replace(id, "'", "''")
+        "('#{safe_id}', #{rank})"
       end)
-    end)
+      |> Enum.join(", ")
+
+    Repo.query("""
+    UPDATE task_items
+    SET tag_priorities = jsonb_set(
+          COALESCE(tag_priorities, '{}')::jsonb,
+          $2::text[],
+          to_jsonb(v.rank)
+        ),
+        updated_at = NOW()
+    FROM (VALUES #{values}) AS v(id, rank)
+    WHERE task_items.id = v.id AND task_items.project_id = $1
+    """, [project_id, [tag_path]])
   end
 
   # ===========================================================================
@@ -283,13 +287,33 @@ defmodule GanttPhoenix.Tasks do
     end
   end
 
-  @doc "Batch upsert tag weights."
+  @doc "Batch upsert tag weights (단일 insert_all 쿼리, N+1 제거)."
+  def batch_upsert_tag_weights(_project_id, weights_map) when map_size(weights_map) == 0, do: {:ok, 0}
+
   def batch_upsert_tag_weights(project_id, weights_map) when is_map(weights_map) do
-    Repo.transaction(fn ->
-      Enum.each(weights_map, fn {tag_path, weight} ->
-        {:ok, _} = upsert_tag_weight(project_id, tag_path, weight)
+    now = NaiveDateTime.utc_now() |> NaiveDateTime.truncate(:second)
+
+    entries =
+      Enum.map(weights_map, fn {tag_path, weight} ->
+        %{
+          id: "tw_#{project_id}_#{tag_path}",
+          project_id: project_id,
+          tag_path: tag_path,
+          weight: weight,
+          inserted_at: now,
+          updated_at: now
+        }
       end)
-    end)
+
+    {count, _} =
+      Repo.insert_all(
+        TagWeight,
+        entries,
+        on_conflict: {:replace, [:weight, :updated_at]},
+        conflict_target: [:project_id, :tag_path]
+      )
+
+    {:ok, count}
   end
 
   # ===========================================================================

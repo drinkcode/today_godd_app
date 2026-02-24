@@ -4,7 +4,7 @@ import { formatDate, addDaysToDate, getTodayDate, isDateInRange, getClosestDateI
 import { loadTasksOrder, generateUniqueId, getDefaultValues, getApiBaseUrl, createTaskOnServer, markDirtyTask, markDirtyReorder } from './data';
 import { renderGantt, renderVisibleTasks, taskListPanel, timelineGrid, timelineScrollable } from './render';
 import { openEditTaskModal } from './modal';
-import { broadcastTaskChange } from './syncManager';
+
 import { DOUBLE_TAP_DELAY_MS, HEADER_HEIGHT_BASELINE } from './constants';
 import { updateBatchToolbarVisibility, closeAllPopovers } from './batchActions';
 
@@ -884,9 +884,6 @@ export async function addTask(parentId: string | null = null, type: 'task' | 'gr
     await createTaskOnServer(newTask, state.tasks.indexOf(newTask));
     markDirtyReorder();
     renderGantt();
-
-    // 실시간 동기화: 작업 생성 이벤트 브로드캐스트
-    broadcastTaskChange('created', newTask);
 
     return newTask.id;
 }

@@ -27,7 +27,13 @@ config :esbuild,
   version: "0.25.0",
   default: [
     args:
-      ~w(js/app.bundle.js --outfile=../priv/static/assets/js/app.bundle.js --allow-overwrite --log-override:duplicate-case=silent),
+      ~w(ts/main.ts --bundle --outfile=../priv/static/assets/js/app.bundle.js --target=es2020 --format=iife --allow-overwrite --log-override:duplicate-case=silent),
+    cd: Path.expand("../assets", __DIR__),
+    env: %{"NODE_PATH" => Path.expand("../deps", __DIR__)}
+  ],
+  task_detail: [
+    args:
+      ~w(ts/taskDetail.ts --bundle --outfile=../priv/static/assets/js/task-detail.js --target=es2020 --format=iife --allow-overwrite --log-override:duplicate-case=silent),
     cd: Path.expand("../assets", __DIR__),
     env: %{"NODE_PATH" => Path.expand("../deps", __DIR__)}
   ]

@@ -48,7 +48,17 @@ defmodule GanttPhoenix.Projects do
       ** (Ecto.NoResultsError)
 
   """
-  def get_project!(id), do: Repo.get!(Project, id)
+  def get_project!(id) do
+    case GanttPhoenix.Cache.get_project(id) do
+      {:ok, project} ->
+        project
+
+      :miss ->
+        project = Repo.get!(Project, id)
+        GanttPhoenix.Cache.put_project(project)
+        project
+    end
+  end
 
   @doc """
   Creates a project.
@@ -95,9 +105,17 @@ defmodule GanttPhoenix.Projects do
         {:error, :not_found}
 
       project ->
-        project
-        |> Project.update_info_changeset(attrs)
-        |> Repo.update()
+        result =
+          project
+          |> Project.update_info_changeset(attrs)
+          |> Repo.update()
+
+        case result do
+          {:ok, _} -> GanttPhoenix.Cache.invalidate_project(id)
+          _ -> :ok
+        end
+
+        result
     end
   end
 
@@ -114,7 +132,14 @@ defmodule GanttPhoenix.Projects do
 
   """
   def delete_project(%Project{} = project) do
-    Repo.delete(project)
+    result = Repo.delete(project)
+
+    case result do
+      {:ok, _} -> GanttPhoenix.Cache.invalidate_project(project.id)
+      _ -> :ok
+    end
+
+    result
   end
 
   @doc """
@@ -175,9 +200,17 @@ defmodule GanttPhoenix.Projects do
 
       %Project{password_hash: hash} = project ->
         if Pbkdf2.verify_pass(current_password, hash) do
-          project
-          |> Project.registration_changeset(%{password: new_password})
-          |> Repo.update()
+          result =
+            project
+            |> Project.registration_changeset(%{password: new_password})
+            |> Repo.update()
+
+          case result do
+            {:ok, _} -> GanttPhoenix.Cache.invalidate_project(id)
+            _ -> :ok
+          end
+
+          result
         else
           {:error, :invalid_password}
         end
@@ -193,9 +226,17 @@ defmodule GanttPhoenix.Projects do
         {:error, :not_found}
 
       project ->
-        project
-        |> Ecto.Changeset.change(%{thumbnail_url: thumbnail_url})
-        |> Repo.update()
+        result =
+          project
+          |> Ecto.Changeset.change(%{thumbnail_url: thumbnail_url})
+          |> Repo.update()
+
+        case result do
+          {:ok, _} -> GanttPhoenix.Cache.invalidate_project(id)
+          _ -> :ok
+        end
+
+        result
     end
   end
 

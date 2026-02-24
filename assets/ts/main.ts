@@ -5,7 +5,7 @@ import { renderGantt, taskListPanel } from './render';
 import { initRealtimeSync } from './syncManager';
 import { postgresApi } from './postgresApi';
 import { showPasswordModal, lockEditing, initializeEditLockButton } from './auth';
-import { LS_KEY_TASK_LIST_WIDTH, LS_KEY_PRIORITY_SORT_MODE } from './constants';
+import { LS_KEY_TASK_LIST_WIDTH, LS_KEY_PRIORITY_SORT_MODE, getProjectToken } from './constants';
 import type { PrioritySortMode } from './types';
 import { initTagSidebar, loadTagSidebarState } from './tagSidebar';
 import { isMobile, initMobileEditor } from './mobileEditor';
@@ -74,9 +74,10 @@ async function initializeApp(): Promise<void> {
         console.log('[Main] Initializing realtime sync for project:', projectId);
 
         try {
-            // 비밀번호가 있으면 함께 전달
-            console.log('[Main] Calling initRealtimeSync with password:', password ? '***' : '(empty)');
-            await initRealtimeSync(projectId, password);
+            // 비밀번호 또는 저장된 토큰으로 실시간 동기화 초기화
+            const token = getProjectToken(projectId);
+            console.log('[Main] Calling initRealtimeSync with password:', password ? '***' : '(empty)', 'token:', token ? '***' : '(none)');
+            await initRealtimeSync(projectId, password || undefined, token);
         } catch (error) {
             // 실시간 동기화 실패 시 에러 로그만 출력 (프로젝트 잠금 해제 시 입력한 비밀번호 사용)
             console.error('[Main] Failed to initialize realtime sync:', error);

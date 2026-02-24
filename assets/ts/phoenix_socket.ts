@@ -21,6 +21,7 @@ const createPhoenixSocketManager = () => {
     let projectId: string | null = null;
     let callbacks: SocketCallbacks = {};
     let isConnecting: boolean = false;
+    let hasJoinedBefore: boolean = false;
 
     /* ===== Private 함수들 ===== */
 
@@ -57,6 +58,11 @@ const createPhoenixSocketManager = () => {
             if (callbacks.onTasksReordered) {
                 callbacks.onTasksReordered(payload);
             }
+        });
+
+        // 디버깅용 sync:pong 리스너
+        channel.on("sync:pong", (payload) => {
+            console.log("[PhoenixSocket] sync:pong received!", payload);
         });
     };
 
@@ -128,7 +134,7 @@ const createPhoenixSocketManager = () => {
         /**
          * Join a project channel
          */
-        joinProject: (pId: string, cb?: SocketCallbacks, password?: string): Promise<void> => {
+        joinProject: (pId: string, cb?: SocketCallbacks, password?: string, token?: string): Promise<void> => {
             return new Promise((resolve, reject) => {
                 if (!socket) {
                     reject(new Error("Socket not connected"));
@@ -147,9 +153,11 @@ const createPhoenixSocketManager = () => {
                 console.log(`[PhoenixSocket] Password for join:`, password ? '***' : '(empty)');
 
                 // Create and join channel
-                // 비밀번호가 있으면 payload에 포함
-                const payload = password ? { password } : {};
-                console.log(`[PhoenixSocket] Join payload:`, payload);
+                // 비밀번호/토큰이 있으면 payload에 포함
+                const payload: Record<string, string> = {};
+                if (password) payload.password = password;
+                if (token) payload.token = token;
+                console.log(`[PhoenixSocket] Join payload keys:`, Object.keys(payload));
                 channel = socket.channel(`project:${pId}`, payload);
 
                 // Set up event listeners
@@ -159,6 +167,12 @@ const createPhoenixSocketManager = () => {
                 channel.join()
                     .receive("ok", (resp) => {
                         console.log("[PhoenixSocket] Joined project channel successfully", resp);
+                        // 재접속 시에만 놓친 변경사항 동기화 (첫 접속은 제외)
+                        if (hasJoinedBefore && callbacks.onTasksReordered) {
+                            console.log("[PhoenixSocket] Rejoin detected, reloading data");
+                            callbacks.onTasksReordered({ reason: "rejoin" });
+                        }
+                        hasJoinedBefore = true;
                         resolve();
                     })
                     .receive("error", (resp) => {
@@ -294,3 +308,15 @@ const createPhoenixSocketManager = () => {
 // Create singleton instance
 const phoenixSocketInstance = createPhoenixSocketManager();
 export const phoenixSocket = phoenixSocketInstance;
+
+// 브라우저 콘솔 디버깅 헬퍼
+// 사용법: __phoenixDebug.status()  → 연결 상태 확인
+//         __phoenixDebug.ping()    → 채널 양방향 통신 테스트
+(window as any).__phoenixDebug = {
+    ping: () => phoenixSocketInstance.push("sync:ping", {}),
+    status: () => ({
+        connected: phoenixSocketInstance.isConnected(),
+        inChannel: phoenixSocketInstance.isInChannel(),
+        projectId: phoenixSocketInstance.getCurrentProjectId(),
+    }),
+};

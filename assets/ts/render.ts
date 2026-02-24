@@ -7,7 +7,7 @@ import { enableTimeLineDragAndDrop, enableTaskListDragAndDrop, enableTagGroupDra
 import { enableTaskListResizing, enableTaskBarResizing } from './resizing';
 import { LS_KEY_TASK_LIST_WIDTH } from './constants';
 import { isMobile, refreshMobileEditor } from './mobileEditor';
-import { openEditTaskModal } from './modal';
+import { openEditTaskModal, refreshEditTaskModal } from './modal';
 import { renderMiniTagChips } from './tagInput';
 import { reorderTasksForTagGrouping, isVirtualTagGroup } from './tagSidebar';
 import { highlightMatch } from './searchEngine';
@@ -304,6 +304,11 @@ export function renderGantt(): void {
         // 9. 모바일 에디터 갱신
         if (isMobile()) {
             refreshMobileEditor();
+        }
+
+        // 10. 데스크톱 편집 모달 갱신 (열려있는 경우)
+        if (!isMobile()) {
+            refreshEditTaskModal();
         }
     } finally {
         state.isRendering = false;

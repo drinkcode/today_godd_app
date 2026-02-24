@@ -12,7 +12,7 @@ import { renderGantt } from './render';
 import { getSelectedTaskIds, clearSelection, deleteSelectedTasks } from './tasks';
 import { getAllProjectTags } from './tagInput';
 import { isVirtualTagGroup } from './tagSidebar';
-import { broadcastTaskChange } from './syncManager';
+
 import { colorManager } from './colorManager';
 import { isMobile, exitMobileSelectMode, renderSidebarList } from './mobileEditor';
 
@@ -528,7 +528,6 @@ function persistBatchChanges(taskIds: string[]): void {
         saveBulk();
     }
     renderGantt();
-    broadcastTaskChange('updated');
 
     // 모바일: 사이드바 리렌더링 + 선택 모드 종료
     if (isMobile()) {

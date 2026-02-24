@@ -1,7 +1,7 @@
 import type { Task, DefaultValues } from './types';
 import { state } from './config';
 import { formatDate } from './utils';
-import { broadcastTaskChange } from './syncManager';
+
 import { renderGantt } from './render';
 import { postgresApi } from './postgresApi';
 import { validateAndCleanupTasks } from './validation';
@@ -153,7 +153,6 @@ async function flushDirtyTasks(): Promise<void> {
     });
 
     await Promise.all(promises);
-    broadcastTaskChange('updated', state.tasks);
     if (shouldCreateBackup()) {
         createBackup();
     }
@@ -198,7 +197,6 @@ async function flushReorder(): Promise<void> {
         console.error('Reorder error:', error);
         dirtyReorder = true;
     }
-    broadcastTaskChange('reordered', state.tasks);
 }
 
 /** 서버에 단일 작업을 생성합니다 (POST /items/create) */
@@ -299,9 +297,6 @@ export async function saveBulk(): Promise<void> {
         if (shouldCreateBackup()) {
             createBackup();
         }
-
-        // 실시간 동기화
-        broadcastTaskChange('reordered', state.tasks);
 
     } catch (error) {
         console.error("Error saving tasks to API (in catch block):", error);
@@ -406,7 +401,7 @@ export async function loadTasksOrder(): Promise<void> {
             state.tasks = [];
             return;
         }
-        const response: Response = await fetch(`${apiUrl}/items`);
+        const response: Response = await fetch(`${apiUrl}/items`, { cache: 'no-store' });
         if (!response.ok) {
             const errorText: string = await response.text();
             throw new Error(`Failed to load tasks: ${response.status} ${response.statusText}. Server: ${errorText}`);

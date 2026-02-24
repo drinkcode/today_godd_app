@@ -12,8 +12,8 @@ defmodule GanttPhoenix.Application do
       GanttPhoenix.Repo,
       {DNSCluster, query: Application.get_env(:gantt_phoenix, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: GanttPhoenix.PubSub},
-      # Start a worker by calling: GanttPhoenix.Worker.start_link(arg)
-      # {GanttPhoenix.Worker, arg},
+      {Task.Supervisor, name: GanttPhoenix.TaskSupervisor},
+      GanttPhoenix.Cache,
       # Start to serve requests, typically the last entry
       GanttPhoenixWeb.Endpoint
     ]

@@ -600,7 +600,9 @@ async function saveTaskChanges(): Promise<void> {
     let taskEndDate = (document.getElementById('editTaskEnd') as HTMLInputElement).value;
     // 단일 날짜 모드: 종료일 빈 경우 시작일로 채움
     if (!taskEndDate && taskStartDate) taskEndDate = taskStartDate;
-    const taskDescription = (document.getElementById('editTaskDescription') as HTMLTextAreaElement).value;
+    const taskDescription = currentDesktopAdapter
+        ? currentDesktopAdapter.value
+        : (document.getElementById('editTaskDescription') as HTMLTextAreaElement).value;
     const taskColor = (document.getElementById('editTaskColor') as HTMLInputElement).value;
     const pinToTodayCheckbox = (document.getElementById('editPinToToday') as HTMLInputElement);
     const pinToToday = pinToTodayCheckbox ? pinToTodayCheckbox.checked : false;
@@ -721,13 +723,100 @@ let currentFullscreenAdapter: MonacoEditorAdapter | null = null;
 let desktopAutoSaveTimer: ReturnType<typeof setTimeout> | null = null;
 
 /**
+ * 마크다운 텍스트를 HTML로 렌더링하여 요소에 삽입합니다.
+ * YouTube 링크 변환, 연속 빈 줄 처리, 코드 하이라이팅을 포함합니다.
+ */
+function renderMarkdownPreview(element: HTMLElement, rawContent: string): void {
+    let content = convertYouTubeLinks(rawContent);
+    content = content.replace(/\n\n(\n+)/g, (match) => {
+        const extra = match.length - 2;
+        let result = '\n\n';
+        for (let i = 0; i < extra; i++) result += '&nbsp;\n\n';
+        return result;
+    });
+    element.innerHTML = marked ? marked.parse(content) : content;
+    if (typeof hljs !== 'undefined') {
+        element.querySelectorAll('pre code').forEach((block) => {
+            hljs.highlightElement(block as HTMLElement);
+        });
+    }
+}
+
+/**
+ * 열려있는 편집 모달의 폼 필드를 state.tasks의 최신 데이터로 갱신합니다.
+ * 실시간 동기화 시 다른 사용자의 변경사항을 반영하기 위해 renderGantt()에서 호출됩니다.
+ * 현재 포커스된 필드는 건너뛰어 타이핑 중인 내용을 보호합니다.
+ */
+export function refreshEditTaskModal(): void {
+    const modal = document.getElementById('taskEditModal') as HTMLElement;
+    if (!modal || modal.style.display !== 'flex') return;
+
+    // 읽기 전용 모달이 아닌 경우만 (읽기 전용은 데이터 변경 없으므로 갱신 필요)
+    const taskId = (document.getElementById('editTaskId') as HTMLInputElement)?.value;
+    if (!taskId) return;
+
+    const task = state.tasks.find(t => t.id === taskId);
+    if (!task) {
+        // task가 삭제된 경우 모달 닫기
+        modal.style.display = 'none';
+        return;
+    }
+
+    const focused = document.activeElement as HTMLElement;
+
+    // 이름
+    const nameInput = document.getElementById('editTaskName') as HTMLInputElement;
+    if (nameInput && focused !== nameInput) nameInput.value = task.name;
+
+    // 날짜
+    const startInput = document.getElementById('editTaskStart') as HTMLInputElement;
+    if (startInput && focused !== startInput) startInput.value = task.start || '';
+
+    const endInput = document.getElementById('editTaskEnd') as HTMLInputElement;
+    if (endInput && focused !== endInput) endInput.value = task.end || '';
+
+    // 설명 (textarea + Monaco)
+    const descTextarea = document.getElementById('editTaskDescription') as HTMLTextAreaElement;
+    if (descTextarea && focused !== descTextarea) {
+        descTextarea.value = task.description || '';
+        if (currentDesktopAdapter) {
+            currentDesktopAdapter.value = task.description || '';
+        }
+    }
+
+    // 색상
+    const colorInput = document.getElementById('editTaskColor') as HTMLInputElement;
+    if (colorInput && focused !== colorInput) {
+        colorInput.value = task.color || '';
+        const colorPreview = document.getElementById('colorPreview') as HTMLElement;
+        if (colorPreview) colorPreview.style.backgroundColor = colorInput.value;
+    }
+
+    // 핀 체크박스
+    const pinToday = document.getElementById('editPinToToday') as HTMLInputElement;
+    if (pinToday) pinToday.checked = task.pinToToday || false;
+
+    const pinTop = document.getElementById('editPinToTop') as HTMLInputElement;
+    if (pinTop) pinTop.checked = task.pinToTop || false;
+
+    // 태그
+    modal.dataset.modalTagsJson = JSON.stringify(task.tags || []);
+
+    // 마크다운 미리보기가 보이는 경우 갱신
+    const preview = document.getElementById('editTaskDescriptionPreview') as HTMLElement;
+    if (preview && preview.style.display !== 'none') {
+        renderMarkdownPreview(preview, task.description || '');
+    }
+}
+
+/**
  * 데스크톱 모달 자동 저장을 스케줄합니다 (1초 디바운스).
  */
 function scheduleDesktopAutoSave(): void {
     if (desktopAutoSaveTimer) clearTimeout(desktopAutoSaveTimer);
     desktopAutoSaveTimer = setTimeout(() => {
         saveTaskChanges();
-    }, 1000);
+    }, 500);
 }
 
 /* ==========================================================================
@@ -792,19 +881,7 @@ function showNotification(message: string, type: 'success' | 'error' = 'success'
  * @param {HTMLElement} preview - 마크다운 미리보기 영역
  */
 function updateSplitPreview(textarea: HTMLTextAreaElement, preview: HTMLElement): void {
-    let content = convertYouTubeLinks(textarea.value || '');
-    content = content.replace(/\n\n(\n+)/g, (match) => {
-        const extra = match.length - 2;
-        let result = '\n\n';
-        for (let i = 0; i < extra; i++) result += '&nbsp;\n\n';
-        return result;
-    });
-    preview.innerHTML = marked ? marked.parse(content) : content;
-    if (hljs) {
-        preview.querySelectorAll('pre code').forEach((block) => {
-            hljs.highlightElement(block as HTMLElement);
-        });
-    }
+    renderMarkdownPreview(preview, textarea.value || '');
 }
 
 /**
@@ -940,31 +1017,7 @@ function initMarkdownToggle(textarea: HTMLTextAreaElement, preview: HTMLElement,
 
         if (isMarkdownMode) {
             // 마크다운 미리보기 모드로 전환
-            // YouTube 링크를 먼저 변환 (marked 파싱 전)
-            let contentWithYouTube = convertYouTubeLinks(textarea.value || '');
-
-            // 연속된 빈 줄 처리: \n\n\n 이상을 감지하여 빈 paragraph가 생성되도록 &nbsp; 삽입
-            // 예: \n\n\n → \n\n&nbsp;\n\n
-            contentWithYouTube = contentWithYouTube.replace(/\n\n(\n+)/g, function(match) {
-                // 추가 줄바꿈마다 빈 paragraph를 생성하기 위해 &nbsp; 추가
-                const extraNewlines = match.length - 2; // \n\n 를 제외한 나머지
-                let result = '\n\n';
-                for (let i = 0; i < extraNewlines; i++) {
-                    result += '&nbsp;\n\n';
-                }
-                return result;
-            });
-
-            // 그 다음 마크다운 파싱
-            let markdownHtml = marked ? marked.parse(contentWithYouTube) : contentWithYouTube;
-            preview.innerHTML = markdownHtml;
-
-            // 코드 블록에 대한 추가 하이라이팅 적용 (보험성 처리)
-            if (hljs) {
-                preview.querySelectorAll('pre code').forEach((block) => {
-                    hljs.highlightElement(block as HTMLElement);
-                });
-            }
+            renderMarkdownPreview(preview, textarea.value || '');
 
             // 에디터 숨기고 미리보기 표시
             if (activeAdapter) {
@@ -1196,29 +1249,7 @@ function initFullscreenToggle(textarea: HTMLTextAreaElement, toggleBtn: HTMLButt
             // 마크다운 모드인 경우 원본 모달의 미리보기 업데이트
             const originalPreview = document.getElementById('editTaskDescriptionPreview') as HTMLElement;
             if (isMarkdownMode && originalPreview) {
-                // YouTube 링크를 먼저 변환 (marked 파싱 전)
-                let contentWithYouTube = convertYouTubeLinks(textarea.value || '');
-
-                // 연속된 빈 줄 처리
-                contentWithYouTube = contentWithYouTube.replace(/\n\n(\n+)/g, function(match) {
-                    const extraNewlines = match.length - 2;
-                    let result = '\n\n';
-                    for (let i = 0; i < extraNewlines; i++) {
-                        result += '&nbsp;\n\n';
-                    }
-                    return result;
-                });
-
-                // 그 다음 마크다운 파싱
-                let markdownHtml = marked ? marked.parse(contentWithYouTube) : contentWithYouTube;
-                originalPreview.innerHTML = markdownHtml;
-
-                // 코드 블록에 대한 추가 하이라이팅 적용
-                if (hljs) {
-                    originalPreview.querySelectorAll('pre code').forEach((block) => {
-                        hljs.highlightElement(block as HTMLElement);
-                    });
-                }
+                renderMarkdownPreview(originalPreview, textarea.value || '');
 
                 // 텍스트 영역의 크기를 미리보기에 복사 (Monaco 시 flex가 관리)
                 if (!currentDesktopAdapter) {

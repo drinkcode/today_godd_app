@@ -4,7 +4,7 @@ import { formatDate, dateDiffInDays, addDaysToDate, reorderTasksForHierarchy, is
 import { markDirtyTask, markDirtyReorder, saveTagGroupReorder } from './data';
 import { renderGantt, renderVisibleTasks, taskListScrollable, timelineScrollable, timelineContentWrapper } from './render';
 import { selectTask } from './tasks';
-import { broadcastTaskChange } from './syncManager';
+
 import { FRAME_THROTTLE_MS, MIN_DRAG_DISTANCE } from './constants';
 
 /* ===================================

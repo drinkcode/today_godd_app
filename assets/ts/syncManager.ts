@@ -6,15 +6,22 @@ import { state } from './config';
 /**
  * Gantt 작업 간의 데이터 동기화를 관리하는 모듈
  * Phoenix WebSocket을 통한 실시간 동기화 지원
+ *
+ * 브로드캐스트는 서버 사이드에서 처리 (REST API 컨트롤러 → Endpoint.broadcast)
+ * 클라이언트는 이벤트 수신 시 delta payload로 state를 직접 갱신 (GET 라운드트립 제거)
  */
 
 // 실시간 동기화 활성화 플래그
 let realtimeSyncEnabled = false;
 
+// 리로드 디바운스 (서버에서 빠르게 연속 브로드캐스트가 올 때 한 번만 리로드)
+let reloadTimer: ReturnType<typeof setTimeout> | null = null;
+const RELOAD_DEBOUNCE_MS = 200;
+
 /**
  * Phoenix Socket을 통한 실시간 동기화 초기화
  */
-export async function initRealtimeSync(projectId: string, password?: string): Promise<void> {
+export async function initRealtimeSync(projectId: string, password?: string, token?: string): Promise<void> {
     try {
         console.log('[SyncManager] 실시간 동기화 초기화 중...', projectId);
         console.log('[SyncManager] Password provided:', password ? '***' : '(empty)');
@@ -31,31 +38,39 @@ export async function initRealtimeSync(projectId: string, password?: string): Pr
             // 작업 생성 이벤트 수신
             onTaskCreated: async (payload) => {
                 console.log('[SyncManager] 작업 생성 이벤트 수신:', payload);
-                // 서버에서 최신 데이터 가져오기
-                await reloadTasksFromServer();
+                if (payload.task) {
+                    applyTaskDelta('created', payload);
+                } else {
+                    reloadTasksFromServer();
+                }
             },
 
             // 작업 수정 이벤트 수신
             onTaskUpdated: async (payload) => {
                 console.log('[SyncManager] 작업 수정 이벤트 수신:', payload);
-                // 서버에서 최신 데이터 가져오기
-                await reloadTasksFromServer();
+                if (payload.task) {
+                    applyTaskDelta('updated', payload);
+                } else {
+                    reloadTasksFromServer();
+                }
             },
 
             // 작업 삭제 이벤트 수신
             onTaskDeleted: async (payload) => {
                 console.log('[SyncManager] 작업 삭제 이벤트 수신:', payload);
-                // 서버에서 최신 데이터 가져오기
-                await reloadTasksFromServer();
+                if (payload.taskId) {
+                    applyTaskDelta('deleted', payload);
+                } else {
+                    reloadTasksFromServer();
+                }
             },
 
-            // 작업 순서 변경 이벤트 수신
+            // 작업 순서 변경 이벤트 수신 (전체 리로드 필요)
             onTasksReordered: async (payload) => {
                 console.log('[SyncManager] 작업 순서 변경 이벤트 수신:', payload);
-                // 서버에서 최신 데이터 가져오기
-                await reloadTasksFromServer();
+                reloadTasksFromServer();
             }
-        }, password);
+        }, password, token);
 
         realtimeSyncEnabled = true;
         console.log('[SyncManager] 실시간 동기화 활성화됨');
@@ -72,60 +87,73 @@ export async function initRealtimeSync(projectId: string, password?: string): Pr
 }
 
 /**
- * 서버에서 최신 작업 데이터 다시 로드
+ * 서버에서 최신 작업 데이터 다시 로드 (500ms 디바운스)
+ *
+ * 서버에서 빠르게 연속으로 브로드캐스트가 올 때 (예: 개별 PATCH 10개)
+ * 한 번만 리로드하여 불필요한 API 호출을 방지합니다.
  */
-async function reloadTasksFromServer(): Promise<void> {
-    try {
-        console.log('[SyncManager] 서버에서 최신 데이터 로드 중...');
+function reloadTasksFromServer(): void {
+    if (reloadTimer) clearTimeout(reloadTimer);
 
-        await loadTasksOrder();
-        console.log('[SyncManager] 데이터 로드 완료, tasks 개수:', state.tasks?.length);
-        renderGantt();
-    } catch (error) {
-        console.error('[SyncManager] 서버 데이터 로드 실패:', error);
-    }
-}
-
-/**
- * 작업 변경 시 WebSocket으로 브로드캐스트
- */
-export function broadcastTaskChange(eventType: 'created' | 'updated' | 'deleted' | 'reordered', data?: any): void {
-    if (!realtimeSyncEnabled || !phoenixSocket || !phoenixSocket.isInChannel()) {
-        console.log('[SyncManager] 실시간 동기화 비활성화 또는 채널 미연결 상태');
-        return;
-    }
-
-    try {
-        switch (eventType) {
-            case 'created':
-                phoenixSocket.broadcastTaskCreated(data);
-                break;
-            case 'updated':
-                phoenixSocket.broadcastTaskUpdated(data);
-                break;
-            case 'deleted':
-                phoenixSocket.broadcastTaskDeleted(data);
-                break;
-            case 'reordered':
-                phoenixSocket.broadcastTasksReordered(data);
-                break;
+    reloadTimer = setTimeout(async () => {
+        reloadTimer = null;
+        try {
+            console.log('[SyncManager] 서버에서 최신 데이터 로드 중...');
+            await loadTasksOrder();
+            console.log('[SyncManager] 데이터 로드 완료, tasks 개수:', state.tasks?.length);
+            renderGantt();
+        } catch (error) {
+            console.error('[SyncManager] 서버 데이터 로드 실패:', error);
         }
-    } catch (error) {
-        console.error(`[SyncManager] ${eventType} 이벤트 브로드캐스트 실패:`, error);
-    }
+    }, RELOAD_DEBOUNCE_MS);
 }
 
 /**
- * 작업이 삭제될 때 처리
+ * 서버에서 받은 delta payload를 state.tasks에 직접 반영
+ * GET 라운드트립 없이 즉시 UI 갱신
  */
-export async function handleTaskDeletion(taskId: string): Promise<void> {
-    try {
-        console.log('[SyncManager] 작업 삭제 처리:', taskId);
-        // 필요한 경우 여기에 작업 삭제 시 추가 로직 작성
-        // 예: 삭제된 작업과 관련된 데이터 정리 등
-    } catch (error) {
-        console.error('[SyncManager] 작업 삭제 처리 실패:', error);
+function applyTaskDelta(type: 'created' | 'updated' | 'deleted', payload: any): void {
+    if (!state.tasks) return;
+
+    switch (type) {
+        case 'created': {
+            const task = payload.task;
+            if (!state.tasks.find(t => t.id === task.id)) {
+                state.tasks.push(task);
+            }
+            break;
+        }
+        case 'updated': {
+            const task = payload.task;
+            const idx = state.tasks.findIndex(t => t.id === task.id);
+            if (idx !== -1) {
+                state.tasks[idx] = { ...state.tasks[idx], ...task };
+            } else {
+                state.tasks.push(task);
+            }
+            break;
+        }
+        case 'deleted': {
+            const taskId = payload.taskId;
+            state.tasks = state.tasks.filter(t => t.id !== taskId);
+            break;
+        }
     }
+
+    console.log(`[SyncManager] Delta 적용: ${type}, tasks 개수:`, state.tasks.length);
+    debouncedRender();
+}
+
+// Delta 적용 후 렌더링 디바운스 (빠른 연속 이벤트 대응)
+let renderTimer: ReturnType<typeof setTimeout> | null = null;
+const RENDER_DEBOUNCE_MS = 50;
+
+function debouncedRender(): void {
+    if (renderTimer) clearTimeout(renderTimer);
+    renderTimer = setTimeout(() => {
+        renderTimer = null;
+        renderGantt();
+    }, RENDER_DEBOUNCE_MS);
 }
 
 /**

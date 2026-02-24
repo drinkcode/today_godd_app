@@ -8,7 +8,7 @@ import { state } from './config';
 import { loadTasksOrder } from './data';
 import { postgresApi } from './postgresApi';
 import { initRealtimeSync } from './syncManager';
-import { lsKeyEditUnlocked } from './constants';
+import { lsKeyEditUnlocked, getProjectToken } from './constants';
 import { isMobile, updateMobileSidebarButtonStates, updateMobileLockIcon, refreshMobileEditor } from './mobileEditor';
 
 /* ===== 비밀번호 입력 모달 기능 ===== */
@@ -188,9 +188,10 @@ async function attemptUnlock(): Promise<void> {
             refreshMobileEditor();
         }
 
-        // 실시간 동기화 재연결 (비밀번호 포함)
-        console.log('[Main] Re-initializing realtime sync with password');
-        initRealtimeSync(projectId, password).catch((error) => {
+        // 실시간 동기화 재연결 (비밀번호 + 토큰)
+        const token = getProjectToken(projectId);
+        console.log('[Main] Re-initializing realtime sync with password + token');
+        initRealtimeSync(projectId, password, token).catch((error) => {
             console.error('[Main] Failed to re-initialize realtime sync:', error);
         });
 
@@ -250,6 +251,12 @@ export async function tryRestoreUnlockState(): Promise<void> {
             refreshMobileEditor();
         }
         console.log('[Auth] 이전 잠금해제 상태 복원됨');
+
+        // 세션 유효 확인 후 토큰이 갱신되었으므로 WebSocket 재연결
+        const token = getProjectToken(projectId);
+        initRealtimeSync(projectId, undefined, token).catch((err) => {
+            console.warn('[Auth] 실시간 동기화 재연결 실패:', err);
+        });
     } catch {
         // 세션 만료 → 플래그 제거, 잠금 유지
         localStorage.removeItem(key);

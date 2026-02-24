@@ -3,6 +3,7 @@ defmodule GanttPhoenixWeb.TagWeightController do
 
   alias GanttPhoenix.Tasks
   alias GanttPhoenix.Projects
+  alias GanttPhoenixWeb.Broadcast
 
   # ===========================================================================
   # GET /api/files/:project_id/tag-weights
@@ -33,6 +34,7 @@ defmodule GanttPhoenixWeb.TagWeightController do
       weights_map = Map.new(weights, fn w -> {w["tagPath"], w["weight"]} end)
       case Tasks.batch_upsert_tag_weights(project_id, weights_map) do
         {:ok, _} ->
+          Broadcast.notify(project_id, "task:updated")
           json(conn, %{success: true})
         {:error, reason} ->
           conn

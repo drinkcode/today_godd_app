@@ -3,6 +3,7 @@ defmodule GanttPhoenixWeb.TaskItemController do
 
   alias GanttPhoenix.Tasks
   alias GanttPhoenix.Projects
+  alias GanttPhoenixWeb.Broadcast
 
   # ===========================================================================
   # GET /api/files/:project_id/items
@@ -30,6 +31,7 @@ defmodule GanttPhoenixWeb.TaskItemController do
          :ok <- check_authorization(conn, project) do
       case Tasks.replace_all_items(project_id, items_params) do
         {:ok, _} ->
+          Broadcast.notify(project_id, "task:updated")
           items = Tasks.list_items(project_id)
           json(conn, Enum.map(items, &Tasks.convert_db_to_frontend/1))
         {:error, reason} ->
@@ -56,9 +58,11 @@ defmodule GanttPhoenixWeb.TaskItemController do
 
       case Tasks.create_item(attrs) do
         {:ok, item} ->
+          frontend = Tasks.convert_db_to_frontend(item)
+          Broadcast.notify(project_id, "task:created", %{task: frontend})
           conn
           |> put_status(:created)
-          |> json(Tasks.convert_db_to_frontend(item))
+          |> json(frontend)
         {:error, changeset} ->
           conn
           |> put_status(:unprocessable_entity)
@@ -83,7 +87,9 @@ defmodule GanttPhoenixWeb.TaskItemController do
 
       case Tasks.update_item(id, attrs) do
         {:ok, item} ->
-          json(conn, Tasks.convert_db_to_frontend(item))
+          frontend = Tasks.convert_db_to_frontend(item)
+          Broadcast.notify(project_id, "task:updated", %{task: frontend})
+          json(conn, frontend)
         {:error, :not_found} ->
           conn |> put_status(:not_found) |> json(%{error: "Item not found"})
         {:error, changeset} ->
@@ -108,6 +114,7 @@ defmodule GanttPhoenixWeb.TaskItemController do
          :ok <- check_authorization(conn, project) do
       case Tasks.reorder_items(project_id, items_order) do
         {:ok, _} ->
+          Broadcast.notify(project_id, "tasks:reordered")
           json(conn, %{success: true})
         {:error, reason} ->
           conn
@@ -131,6 +138,7 @@ defmodule GanttPhoenixWeb.TaskItemController do
          :ok <- check_authorization(conn, project) do
       case Tasks.reorder_tag_group(project_id, tag_path, task_ids) do
         {:ok, _} ->
+          Broadcast.notify(project_id, "tasks:reordered")
           json(conn, %{success: true})
         {:error, reason} ->
           conn
@@ -154,6 +162,7 @@ defmodule GanttPhoenixWeb.TaskItemController do
          :ok <- check_authorization(conn, project) do
       case Tasks.delete_item_with_descendants(project_id, id) do
         {:ok, _count} ->
+          Broadcast.notify(project_id, "task:deleted", %{taskId: id})
           json(conn, %{success: true})
         {:error, :not_found} ->
           conn

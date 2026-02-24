@@ -64,9 +64,11 @@ defmodule GanttPhoenixWeb.ProjectController do
         authorized = get_session(conn, :authorized_projects) || []
         authorized = [id | Enum.reject(authorized, &(&1 == id))] |> Enum.take(10)
 
+        token = generate_project_token(id)
+
         conn
         |> put_session(:authorized_projects, authorized)
-        |> json(%{success: true, project: project})
+        |> json(%{success: true, project: project, token: token})
 
       {:error, :invalid_password} ->
         conn
@@ -88,7 +90,8 @@ defmodule GanttPhoenixWeb.ProjectController do
       # Already authorized - allow access without password
       try do
         project = Projects.get_project!(id)
-        json(conn, %{success: true, project: project})
+        token = generate_project_token(id)
+        json(conn, %{success: true, project: project, token: token})
       rescue
         Ecto.NoResultsError ->
           conn
@@ -102,10 +105,11 @@ defmodule GanttPhoenixWeb.ProjectController do
           %{require_password_for_access: false} = project ->
             # Password not required for external access - store in session and allow access
             authorized = [id | Enum.reject(authorized, &(&1 == id))] |> Enum.take(10)
+            token = generate_project_token(id)
 
             conn
             |> put_session(:authorized_projects, authorized)
-            |> json(%{success: true, project: project})
+            |> json(%{success: true, project: project, token: token})
 
           _project ->
             # Password required for external access
@@ -296,5 +300,9 @@ defmodule GanttPhoenixWeb.ProjectController do
     conn
     |> put_status(:bad_request)
     |> json(%{error: "썸네일 URL이 필요합니다."})
+  end
+
+  defp generate_project_token(project_id) do
+    Phoenix.Token.sign(GanttPhoenixWeb.Endpoint, "project_auth", project_id)
   end
 end
