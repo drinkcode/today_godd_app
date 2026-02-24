@@ -2011,6 +2011,12 @@ export function refreshMobileEditor(): void {
             currentEditingTaskId = null;
             showEmptyState();
         }
+    } else if (state.tasks.length > 0) {
+        // 데이터 로드 후 자동으로 첫 번째 작업 선택
+        const ordered = reorderTasksForHierarchy(state.tasks);
+        if (ordered.length > 0) {
+            loadTaskInEditor(ordered[0].id);
+        }
     }
 }
 

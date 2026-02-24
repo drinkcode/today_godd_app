@@ -1550,6 +1550,8 @@ const createProjectManager = () => {
     /**
      * 초기화
      */
+    let initPromise: Promise<void> | null = null;
+
     const init = (): void => {
         // 간트 차트 컨테이너가 없으면 초기화하지 않음 (프로젝트 목록이나 소개 페이지 등)
         const ganttContainer = document.getElementById('ganttContainer');
@@ -1568,7 +1570,8 @@ const createProjectManager = () => {
 
         if (projectIdFromUrl) {
             // URL에 프로젝트 ID가 있으면 해당 프로젝트로 접속 시도
-            selectProjectFromUrl(projectIdFromUrl);
+            // Promise를 저장하여 initializeApp()에서 await 가능
+            initPromise = selectProjectFromUrl(projectIdFromUrl);
         } else {
             // URL에 프로젝트 ID가 없으면 항상 프로젝트 선택 모달 표시
             showProjectModal();
@@ -1597,7 +1600,7 @@ const createProjectManager = () => {
 
     return {
         showProjectModal,
-        // 필요한 경우 다른 public 메서드도 노출 가능
+        getInitPromise: () => initPromise,
     };
 };
 

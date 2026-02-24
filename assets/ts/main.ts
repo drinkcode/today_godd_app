@@ -16,7 +16,7 @@ import { initFilterBar } from './filterBar';
 // Side-effect imports: 이벤트 바인딩, G 네임스페이스, 프로젝트 매니저 초기화
 import './registry';
 import './eventHandlers';
-import './projectManager';
+import { projectManager } from './projectManager';
 
 /**
  * 메인 진입점 모듈
@@ -32,90 +32,96 @@ import './projectManager';
  * @description 앱 시작 시 필요한 모든 초기화 작업 수행
  */
 async function initializeApp(): Promise<void> {
-    // 작업 기본 속성 설정
+    // 1. 작업 기본 속성 설정
     setDefaultTaskProperties();
 
+    // 2. ★ 모바일 이벤트 핸들러를 가장 먼저 설정 (데이터 로딩 전에도 버튼 동작)
+    if (isMobile()) {
+        initMobileEditor();
+    }
+
+    // 3. projectManager 초기화 완료 대기 (URL에서 프로젝트 인증 + 데이터 로드)
+    const initPromise = projectManager.getInitPromise?.();
+    if (initPromise) {
+        try {
+            await initPromise;
+        } catch (error) {
+            console.error('[Main] Project init failed:', error);
+        }
+    }
+
+    // 4. 데이터 로드 (projectManager가 이미 로드하지 않은 경우만)
     let password = '';
+    if (state.tasks.length === 0) {
+        try {
+            await loadTasksOrder();
+        } catch (error) {
+            console.error("Initial load error:", error);
+            if ((error as Error).message.includes('401') || (error as Error).message.includes('Unauthorized')) {
+                console.log('[Main] Authentication required for initial load');
+                password = await showPasswordModal('프로젝트 잠금 해제', '이 프로젝트는 비밀번호로 보호되어 있습니다.');
 
-    // 저장된 작업 데이터 로드
-    try {
-        await loadTasksOrder();
-    } catch (error) {
-        console.error("Initial load error:", error);
-        if ((error as Error).message.includes('401') || (error as Error).message.includes('Unauthorized')) {
-            console.log('[Main] Authentication required for initial load');
-            // 비밀번호 모달 표시
-            password = await showPasswordModal('프로젝트 잠금 해제', '이 프로젝트는 비밀번호로 보호되어 있습니다.');
-
-            if (password) {
-                try {
-                    const projectId = postgresApi?.getCurrentProject();
-                    if (projectId) {
-                        await postgresApi.authenticateProject(projectId, password);
-                        // 인증 성공 후 다시 로드 시도
-                        await loadTasksOrder();
+                if (password) {
+                    try {
+                        const projectId = postgresApi?.getCurrentProject();
+                        if (projectId) {
+                            await postgresApi.authenticateProject(projectId, password);
+                            await loadTasksOrder();
+                        }
+                    } catch (authError) {
+                        alert(`인증 실패: ${(authError as Error).message}`);
                     }
-                } catch (authError) {
-                    alert(`인증 실패: ${(authError as Error).message}`);
                 }
             }
         }
     }
 
-    // 저장된 작업 목록 너비 복원
+    // 5. 저장된 작업 목록 너비 복원
     const savedTaskListWidth: string | null = localStorage.getItem(LS_KEY_TASK_LIST_WIDTH);
     if (savedTaskListWidth) {
         (taskListPanel as HTMLElement).style.width = savedTaskListWidth;
     }
 
-    // 현재 프로젝트 ID 가져오기 및 실시간 동기화 초기화
+    // 6. 실시간 동기화 초기화
     const projectId = postgresApi?.getCurrentProject();
     if (projectId) {
         console.log('[Main] Initializing realtime sync for project:', projectId);
 
         try {
-            // 비밀번호 또는 저장된 토큰으로 실시간 동기화 초기화
             const token = getProjectToken(projectId);
             console.log('[Main] Calling initRealtimeSync with password:', password ? '***' : '(empty)', 'token:', token ? '***' : '(none)');
             await initRealtimeSync(projectId, password || undefined, token);
         } catch (error) {
-            // 실시간 동기화 실패 시 에러 로그만 출력 (프로젝트 잠금 해제 시 입력한 비밀번호 사용)
             console.error('[Main] Failed to initialize realtime sync:', error);
         }
     }
 
-    // PWA Service Worker 등록
-    // registerServiceWorker();
-
-    // 개발용 대량 데이터 버튼 (필요시 주석 해제)
-    // addMassiveDummyDataButton();
-
-    // 편집 잠금/해제 버튼 초기화
+    // 7. 편집 잠금/해제 버튼 초기화
     initializeEditLockButton();
 
-    // 키보드 단축키 도움말 초기화
+    // 8. 키보드 단축키 도움말 초기화
     initializeKeyboardShortcuts();
 
-    // 세션 유지 기능 시작
+    // 9. 세션 유지 기능 시작
     startSessionKeepAlive();
 
-    // 저장된 날짜 칸 너비 적용
+    // 10. 저장된 날짜 칸 너비 적용
     const defaultValues = getDefaultValues();
     if (defaultValues.dayWidth) {
         setDayWidth(defaultValues.dayWidth);
     }
 
-    // 날짜 범위 칩/팝오버 초기화
+    // 11. 날짜 범위 칩/팝오버 초기화
     initDateRangePopover();
 
-    // 간트 차트 렌더링
+    // 12. 간트 차트 렌더링 (모바일: refreshMobileEditor() 자동 호출)
     renderGantt();
 
-    // 태그 사이드바 초기화
+    // 13. 태그 사이드바 초기화
     loadTagSidebarState();
     initTagSidebar();
 
-    // 우선순위 정렬 모드 복원
+    // 14. 우선순위 정렬 모드 복원
     const savedPriorityMode = localStorage.getItem(LS_KEY_PRIORITY_SORT_MODE);
     if (savedPriorityMode === 'priority' || savedPriorityMode === 'default') {
         state.prioritySortMode = savedPriorityMode as PrioritySortMode;
@@ -125,16 +131,11 @@ async function initializeApp(): Promise<void> {
         priorityBtn.textContent = state.prioritySortMode === 'priority' ? '⚡ 우선순위 ✓' : '⚡ 우선순위';
     }
 
-    // 검색/필터 Bar 초기화
+    // 15. 검색/필터 Bar 초기화
     initFilterBar();
 
-    // 일괄 작업 Toolbar 초기화
+    // 16. 일괄 작업 Toolbar 초기화
     initBatchActionToolbar();
-
-    // 모바일 Obsidian 스타일 에디터 초기화
-    if (isMobile()) {
-        initMobileEditor();
-    }
 }
 
 /* ===== 키보드 단축키 도움말 기능 ===== */
