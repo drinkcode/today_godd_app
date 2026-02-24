@@ -1,8 +1,9 @@
 /**
- * 암호화된 이미지 복호화 렌더링 모듈
+ * 암호화된 미디어(이미지/영상) 복호화 렌더링 모듈
  *
- * marked.parse() 후 호출하여, #enckey= 가 포함된 <img> 태그를
- * 다운로드 → 복호화 → blob URL로 교체합니다.
+ * marked.parse() 후 호출하여:
+ * 1. <img alt="video:..."> → <video> 변환
+ * 2. #enckey= 가 포함된 <img>/<video> 태그를 복호화
  */
 
 import { decryptImageFile } from './crypto';
@@ -11,14 +12,40 @@ import { decryptImageFile } from './crypto';
 const blobUrlCache = new Map<string, string>();
 
 /**
- * 렌더링된 HTML 컨테이너 내의 암호화된 이미지를 복호화하여 표시
+ * 마크다운이 생성한 <img alt="video:..."> 을 <video controls> 로 변환
+ */
+function convertVideoElements(container: HTMLElement): void {
+    const images = container.querySelectorAll('img');
+    for (const img of images) {
+        const alt = img.getAttribute('alt') || '';
+        if (!alt.startsWith('video:')) continue;
+
+        const src = img.getAttribute('src') || '';
+        const video = document.createElement('video');
+        video.controls = true;
+        video.preload = 'metadata';
+        video.style.maxWidth = '100%';
+        video.setAttribute('src', src);
+        img.replaceWith(video);
+    }
+}
+
+/**
+ * 렌더링된 HTML 컨테이너 내의 암호화된 미디어를 복호화하여 표시
  */
 export async function decryptRenderedImages(container: HTMLElement): Promise<void> {
-    const images = container.querySelectorAll('img');
+    // 1. video: 접두어 img → video 태그 변환
+    convertVideoElements(container);
+
+    // 2. img + video 모두에서 #enckey= 처리
+    const mediaElements: (HTMLImageElement | HTMLVideoElement)[] = [
+        ...container.querySelectorAll('img'),
+        ...container.querySelectorAll('video'),
+    ];
 
     const tasks: Promise<void>[] = [];
-    for (const img of images) {
-        const src = img.getAttribute('src') || '';
+    for (const el of mediaElements) {
+        const src = el.getAttribute('src') || '';
         const hashIdx = src.indexOf('#enckey=');
         if (hashIdx === -1) continue;
 
@@ -28,15 +55,18 @@ export async function decryptRenderedImages(container: HTMLElement): Promise<voi
         // 캐시된 blob URL이 있으면 즉시 적용
         const cacheKey = `${url}:${key}`;
         if (blobUrlCache.has(cacheKey)) {
-            img.src = blobUrlCache.get(cacheKey)!;
+            el.setAttribute('src', blobUrlCache.get(cacheKey)!);
             continue;
         }
 
         // 로딩 표시
-        img.removeAttribute('src');
-        img.alt = '🔓 복호화 중...';
-        img.style.minHeight = '60px';
-        img.style.opacity = '0.5';
+        const isVideo = el.tagName === 'VIDEO';
+        if (!isVideo) {
+            (el as HTMLImageElement).removeAttribute('src');
+            (el as HTMLImageElement).alt = '🔓 복호화 중...';
+        }
+        el.style.minHeight = '60px';
+        el.style.opacity = '0.5';
 
         tasks.push(
             (async () => {
@@ -48,15 +78,15 @@ export async function decryptRenderedImages(container: HTMLElement): Promise<voi
                     const blob = new Blob([decrypted]);
                     const blobUrl = URL.createObjectURL(blob);
                     blobUrlCache.set(cacheKey, blobUrl);
-                    img.src = blobUrl;
-                    img.alt = '';
-                    img.style.minHeight = '';
-                    img.style.opacity = '';
+                    el.setAttribute('src', blobUrl);
+                    if (!isVideo) (el as HTMLImageElement).alt = '';
+                    el.style.minHeight = '';
+                    el.style.opacity = '';
                 } catch (e) {
-                    console.error('[ImageDecrypt] 이미지 복호화 실패:', e);
-                    img.alt = '이미지 복호화 실패';
-                    img.style.opacity = '1';
-                    img.style.minHeight = '';
+                    console.error('[MediaDecrypt] 복호화 실패:', e);
+                    if (!isVideo) (el as HTMLImageElement).alt = '복호화 실패';
+                    el.style.opacity = '1';
+                    el.style.minHeight = '';
                 }
             })()
         );

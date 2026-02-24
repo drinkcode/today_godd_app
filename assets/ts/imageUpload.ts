@@ -5,7 +5,7 @@
  * 파일 선택, 클립보드 붙여넣기, 드래그 앤 드롭을 통한 이미지 업로드를 지원합니다.
  */
 
-import { MAX_FILE_SIZE } from './constants';
+import { MAX_FILE_SIZE, MAX_VIDEO_FILE_SIZE } from './constants';
 import type { EditorLike } from './monacoAdapter';
 import { isE2EEnabled, encryptImageFile } from './crypto';
 import { decryptRenderedImages } from './imageDecrypt';
@@ -154,23 +154,27 @@ function showUploadProgress(container: HTMLElement, message: string, type: 'load
  * @param {HTMLElement} container - UI 컨테이너
  */
 export async function handleImageUpload(file: File, editor: EditorLike, container: HTMLElement): Promise<void> {
-    // 이미지 파일 유효성 검사
-    if (!file.type.startsWith('image/')) {
-        showUploadProgress(container, '이미지 파일만 업로드 가능합니다.', 'error');
+    const isImage = file.type.startsWith('image/');
+    const isVideo = file.type.startsWith('video/');
+
+    if (!isImage && !isVideo) {
+        showUploadProgress(container, '이미지 또는 영상 파일만 업로드 가능합니다.', 'error');
         return;
     }
-    
-    // 파일 크기 제한 검사 (10MB)
-    if (file.size > MAX_FILE_SIZE) {
-        showUploadProgress(container, '파일 크기는 10MB 이하여야 합니다.', 'error');
+
+    const sizeLimit = isVideo ? MAX_VIDEO_FILE_SIZE : MAX_FILE_SIZE;
+    if (file.size > sizeLimit) {
+        const limitMB = sizeLimit / (1024 * 1024);
+        showUploadProgress(container, `파일 크기는 ${limitMB}MB 이하여야 합니다.`, 'error');
         return;
     }
-    
+
     const e2e = isE2EEnabled();
-    const progress = showUploadProgress(container, e2e ? '이미지 암호화 및 업로드 중...' : '이미지 업로드 중...', 'loading');
+    const mediaType = isVideo ? '영상' : '이미지';
+    const progress = showUploadProgress(container, e2e ? `${mediaType} 암호화 및 업로드 중...` : `${mediaType} 업로드 중...`, 'loading');
 
     try {
-        let imageUrl: string;
+        let mediaUrl: string;
         const filename = file.name;
 
         if (e2e) {
@@ -184,23 +188,25 @@ export async function handleImageUpload(file: File, editor: EditorLike, containe
             );
             const response = await imageUploader.uploadImage(encryptedFile);
             if (!response.success) throw new Error('업로드 실패');
-            imageUrl = `${imageUploader.getImageUrl(response.file_id)}#enckey=${key}`;
+            mediaUrl = `${imageUploader.getImageUrl(response.file_id)}#enckey=${key}`;
         } else {
             // 비E2E: 기존 평문 업로드
             const response = await imageUploader.uploadImage(file);
             if (!response.success) throw new Error('업로드 실패');
-            imageUrl = imageUploader.getImageUrl(response.file_id);
+            mediaUrl = imageUploader.getImageUrl(response.file_id);
         }
 
-        const markdown = imageUploader.createMarkdownImage(filename, imageUrl);
+        // 영상: video: 접두어로 이미지와 구분
+        const altText = isVideo ? `video:${filename}` : filename;
+        const markdown = imageUploader.createMarkdownImage(altText, mediaUrl);
 
-        // 커서 위치에 마크다운 삽입 (각 이미지를 별도 행으로)
+        // 커서 위치에 마크다운 삽입
         const beforeText = editor.value.substring(0, editor.selectionStart);
         const needsNewlineBefore = beforeText.length > 0 && !beforeText.endsWith('\n');
         insertTextAtCursor(editor, (needsNewlineBefore ? '\n' : '') + markdown + '\n');
 
         progress.remove();
-        showUploadProgress(container, '이미지 업로드 완료!', 'success');
+        showUploadProgress(container, `${mediaType} 업로드 완료!`, 'success');
 
         // 마크다운 모드인 경우 미리보기 업데이트
         const preview = container.querySelector('.markdown-preview:not([style*="display: none"])') as HTMLElement;
@@ -210,7 +216,7 @@ export async function handleImageUpload(file: File, editor: EditorLike, containe
         }
     } catch (error) {
         progress.remove();
-        showUploadProgress(container, '이미지 업로드 실패: ' + (error as Error).message, 'error');
+        showUploadProgress(container, `${mediaType} 업로드 실패: ` + (error as Error).message, 'error');
     }
 }
 
@@ -234,21 +240,22 @@ export function initImageUpload(getEditor: () => EditorLike, uploadBtn: HTMLButt
         for (let i = 0; i < items.length; i++) {
             const item = items[i];
 
-            // 클립보드 항목이 이미지인지 확인
-            if (item.type.startsWith('image/')) {
+            // 클립보드 항목이 이미지 또는 영상인지 확인
+            if (item.type.startsWith('image/') || item.type.startsWith('video/')) {
                 e.preventDefault(); // 기본 붙여넣기 동작 방지
 
                 const blob = item.getAsFile();
                 if (blob) {
-                    // Blob에서 File 객체 생성
-                    const file = new File([blob], `clipboard-image-${Date.now()}.png`, {
+                    const ext = item.type.startsWith('video/') ? 'mp4' : 'png';
+                    const prefix = item.type.startsWith('video/') ? 'clipboard-video' : 'clipboard-image';
+                    const file = new File([blob], `${prefix}-${Date.now()}.${ext}`, {
                         type: blob.type,
                         lastModified: Date.now()
                     });
 
                     await handleImageUpload(file, getEditor(), container);
                 }
-                break; // 첫 번째 이미지만 처리
+                break;
             }
         }
     };
@@ -263,7 +270,7 @@ export function initImageUpload(getEditor: () => EditorLike, uploadBtn: HTMLButt
         const files = (e.target as HTMLInputElement).files;
         if (files && files.length > 0) {
             for (let i = 0; i < files.length; i++) {
-                if (files[i].type.startsWith('image/')) {
+                if (files[i].type.startsWith('image/') || files[i].type.startsWith('video/')) {
                     await handleImageUpload(files[i], getEditor(), container);
                 }
             }
@@ -306,7 +313,7 @@ export function initImageUpload(getEditor: () => EditorLike, uploadBtn: HTMLButt
         if (files && files.length > 0) {
             // 여러 파일 처리
             for (let i = 0; i < files.length; i++) {
-                if (files[i].type.startsWith('image/')) {
+                if (files[i].type.startsWith('image/') || files[i].type.startsWith('video/')) {
                     await handleImageUpload(files[i], getEditor(), container);
                 }
             }

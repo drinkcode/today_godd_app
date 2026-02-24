@@ -16,7 +16,8 @@ export const MS_PER_DAY = 24 * 60 * 60 * 1000;           // data.ts 5곳
 
 // ===== UI 상수 =====
 export const MOBILE_BREAKPOINT = 768;          // data.ts:262, modal.ts
-export const MAX_FILE_SIZE = 10 * 1024 * 1024; // imageUpload.ts:159 (10MB)
+export const MAX_FILE_SIZE = 10 * 1024 * 1024; // imageUpload.ts (10MB)
+export const MAX_VIDEO_FILE_SIZE = 1000 * 1024 * 1024; // imageUpload.ts (1000MB)
 export const MIN_DRAG_DISTANCE = 5;            // dragdrop.ts:63
 export const HEADER_HEIGHT_BASELINE = 180;     // tasks.ts:446
 
