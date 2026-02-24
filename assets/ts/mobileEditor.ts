@@ -955,7 +955,7 @@ function updateDateChipFromSheet(): void {
    ========================================================================== */
 
 function setupColorSheet(): void {
-    document.getElementById('mobileColorSheetBackdrop')?.addEventListener('click', closeColorSheet);
+    document.getElementById('mobilePropColorSheetBackdrop')?.addEventListener('click', closeColorSheet);
 
     // 프리셋 스와치 클릭
     document.querySelectorAll('#mobilePropColorGrid .mobile-prop-color-swatch').forEach(swatch => {
@@ -989,8 +989,8 @@ function openColorSheet(): void {
     updateColorSwatchSelection();
     renderMobileColorHistory();
 
-    const sheet = document.getElementById('mobileColorSheet');
-    const backdrop = document.getElementById('mobileColorSheetBackdrop');
+    const sheet = document.getElementById('mobilePropColorSheet');
+    const backdrop = document.getElementById('mobilePropColorSheetBackdrop');
     sheet?.classList.add('active');
     backdrop?.classList.add('active');
 }
@@ -1058,8 +1058,8 @@ function createMobileColorHistorySwatch(color: string, count?: number): HTMLElem
 }
 
 function closeColorSheet(): void {
-    const sheet = document.getElementById('mobileColorSheet');
-    const backdrop = document.getElementById('mobileColorSheetBackdrop');
+    const sheet = document.getElementById('mobilePropColorSheet');
+    const backdrop = document.getElementById('mobilePropColorSheetBackdrop');
     sheet?.classList.remove('active');
     backdrop?.classList.remove('active');
 }
