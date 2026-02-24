@@ -129,7 +129,7 @@ export function updateLockButtonUI(): void {
         lockButton.classList.add('locked');
         lockButton.classList.remove('unlocked');
         if (lockIcon) lockIcon.textContent = '🔒';
-        if (lockText) lockText.textContent = '잠금';
+        if (lockText) lockText.textContent = '편집';
         lockButton.title = '클릭하여 편집 모드 활성화';
     } else {
         lockButton.classList.remove('locked');
