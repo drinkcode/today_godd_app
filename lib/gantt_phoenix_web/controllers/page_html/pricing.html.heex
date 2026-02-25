@@ -158,7 +158,7 @@
                 </ul>
 
                 <div class="pricing-card-footer">
-                    <a href="/" class="pricing-btn pricing-btn-primary">Pro 시작하기</a>
+                    <button type="button" class="pricing-btn pricing-btn-primary" onclick="openCheckout('pro')">Pro 시작하기</button>
                 </div>
             </div>
 
@@ -231,7 +231,7 @@
                 </ul>
 
                 <div class="pricing-card-footer">
-                    <a href="/" class="pricing-btn pricing-btn-lifetime">평생 이용권 구매</a>
+                    <button type="button" class="pricing-btn pricing-btn-lifetime" onclick="openCheckout('lifetime')">평생 이용권 구매</button>
                 </div>
             </div>
 
@@ -360,6 +360,346 @@
     </section>
 
 </main>
+
+<!-- 체크아웃 모달 -->
+<div id="checkoutModal" class="checkout-overlay">
+    <div class="checkout-modal">
+        <!-- 플랜 헤더 -->
+        <div class="checkout-header">
+            <div class="checkout-header-left">
+                <div class="checkout-plan-badge" id="checkoutPlanBadge">Pro</div>
+                <div class="checkout-plan-info">
+                    <h3 class="checkout-plan-title" id="checkoutPlanTitle">Pro 플랜</h3>
+                    <p class="checkout-plan-price" id="checkoutPlanPrice"></p>
+                </div>
+            </div>
+            <button class="checkout-close" id="checkoutCloseBtn" type="button" aria-label="닫기">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                    <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                </svg>
+            </button>
+        </div>
+
+        <!-- 본문 -->
+        <div class="checkout-body">
+            <p class="checkout-instruction">플랜을 적용할 프로젝트를 선택하세요</p>
+
+            <!-- 내 프로젝트 -->
+            <div class="checkout-section" id="checkoutProjectsSection">
+                <h4 class="checkout-section-title">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/>
+                    </svg>
+                    내 프로젝트
+                </h4>
+                <div class="checkout-projects-loading" id="checkoutProjectsLoading">
+                    <div class="checkout-skeleton"></div>
+                    <div class="checkout-skeleton"></div>
+                </div>
+                <div class="checkout-projects-list" id="checkoutProjectsList"></div>
+                <div class="checkout-empty" id="checkoutEmpty" style="display:none;">
+                    <p>아직 프로젝트가 없습니다</p>
+                    <p class="checkout-empty-sub">아래에서 새 프로젝트를 만들어 시작하세요</p>
+                </div>
+                <div class="checkout-error" id="checkoutError" style="display:none;">
+                    <p>프로젝트를 불러올 수 없습니다</p>
+                    <button type="button" class="checkout-retry-btn" id="checkoutRetryBtn">다시 시도</button>
+                </div>
+            </div>
+
+            <!-- 구분선 -->
+            <div class="checkout-divider"><span>또는</span></div>
+
+            <!-- 새 프로젝트 만들기 -->
+            <div class="checkout-section">
+                <button class="checkout-create-toggle" id="checkoutCreateToggle" type="button">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                        <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+                    </svg>
+                    새 프로젝트 만들기
+                    <svg class="checkout-create-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                        <polyline points="6 9 12 15 18 9"/>
+                    </svg>
+                </button>
+                <div class="checkout-create-form" id="checkoutCreateForm">
+                    <div class="checkout-form-group">
+                        <label for="checkoutProjectName">프로젝트 이름 <span class="checkout-required">*</span></label>
+                        <input type="text" id="checkoutProjectName" placeholder="예: 우리팀 프로젝트" maxlength="100" autocomplete="off">
+                    </div>
+                    <div class="checkout-form-group">
+                        <label for="checkoutProjectPassword">비밀번호 <span class="checkout-required">*</span></label>
+                        <input type="password" id="checkoutProjectPassword" placeholder="프로젝트 관리용 비밀번호">
+                    </div>
+                    <div class="checkout-form-group">
+                        <label for="checkoutProjectDesc">설명 <span class="checkout-optional">(선택)</span></label>
+                        <input type="text" id="checkoutProjectDesc" placeholder="프로젝트에 대한 간단한 설명">
+                    </div>
+                    <button type="button" class="checkout-create-btn" id="checkoutCreateBtn">프로젝트 만들기</button>
+                    <p class="checkout-form-error" id="checkoutFormError"></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 푸터 -->
+        <div class="checkout-footer">
+            <div class="checkout-selection-summary" id="checkoutSelectionSummary">
+                <span id="checkoutSelectedName"></span>
+            </div>
+            <button class="checkout-pay-btn" id="checkoutPayBtn" type="button" disabled>결제하기</button>
+        </div>
+    </div>
+</div>
+
+<script>
+(function() {
+    // State
+    var state = {
+        plan: null,
+        projectId: null,
+        projectName: null,
+        projects: [],
+        createExpanded: false
+    };
+
+    // DOM
+    var modal = document.getElementById('checkoutModal');
+    var closeBtn = document.getElementById('checkoutCloseBtn');
+    var planBadge = document.getElementById('checkoutPlanBadge');
+    var planTitle = document.getElementById('checkoutPlanTitle');
+    var planPrice = document.getElementById('checkoutPlanPrice');
+    var projectsSection = document.getElementById('checkoutProjectsSection');
+    var projectsLoading = document.getElementById('checkoutProjectsLoading');
+    var projectsList = document.getElementById('checkoutProjectsList');
+    var emptyState = document.getElementById('checkoutEmpty');
+    var errorState = document.getElementById('checkoutError');
+    var retryBtn = document.getElementById('checkoutRetryBtn');
+    var createToggle = document.getElementById('checkoutCreateToggle');
+    var createForm = document.getElementById('checkoutCreateForm');
+    var createBtn = document.getElementById('checkoutCreateBtn');
+    var formError = document.getElementById('checkoutFormError');
+    var selectedName = document.getElementById('checkoutSelectedName');
+    var payBtn = document.getElementById('checkoutPayBtn');
+
+    // Open
+    window.openCheckout = function(plan) {
+        state.plan = plan;
+        state.projectId = null;
+        state.projectName = null;
+        state.createExpanded = false;
+
+        if (plan === 'pro') {
+            planBadge.textContent = 'Pro';
+            planBadge.className = 'checkout-plan-badge checkout-badge-pro';
+            planTitle.textContent = 'Pro 플랜';
+            planPrice.innerHTML = '&#8361;3,800/월';
+            payBtn.className = 'checkout-pay-btn';
+        } else {
+            planBadge.textContent = 'Lifetime';
+            planBadge.className = 'checkout-plan-badge checkout-badge-lifetime';
+            planTitle.textContent = 'Lifetime 플랜';
+            planPrice.innerHTML = '&#8361;180,000 (1회)';
+            payBtn.className = 'checkout-pay-btn checkout-pay-lifetime';
+        }
+
+        payBtn.disabled = true;
+        payBtn.textContent = '결제하기';
+        selectedName.textContent = '';
+        formError.textContent = '';
+        createForm.classList.remove('expanded');
+        createToggle.classList.remove('expanded');
+        projectsList.innerHTML = '';
+
+        modal.classList.add('active');
+        document.body.style.overflow = 'hidden';
+        fetchProjects();
+    };
+
+    // Close
+    function closeCheckout() {
+        modal.classList.remove('active');
+        document.body.style.overflow = '';
+    }
+    closeBtn.addEventListener('click', closeCheckout);
+    modal.addEventListener('click', function(e) {
+        if (e.target === modal) closeCheckout();
+    });
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' && modal.classList.contains('active')) closeCheckout();
+    });
+
+    // Fetch projects
+    function fetchProjects() {
+        projectsLoading.style.display = 'flex';
+        projectsList.style.display = 'none';
+        emptyState.style.display = 'none';
+        errorState.style.display = 'none';
+        projectsSection.style.display = 'block';
+
+        fetch('/api/projects/mine', { credentials: 'include' })
+            .then(function(r) { return r.json(); })
+            .then(function(projects) {
+                state.projects = projects;
+                projectsLoading.style.display = 'none';
+
+                if (projects.length === 0) {
+                    projectsSection.style.display = 'none';
+                    emptyState.style.display = 'block';
+                    createForm.classList.add('expanded');
+                    createToggle.classList.add('expanded');
+                    state.createExpanded = true;
+                    setTimeout(function() {
+                        document.getElementById('checkoutProjectName').focus();
+                    }, 400);
+                } else {
+                    projectsList.style.display = 'flex';
+                    renderProjects(projects);
+                }
+            })
+            .catch(function() {
+                projectsLoading.style.display = 'none';
+                errorState.style.display = 'block';
+            });
+    }
+    retryBtn.addEventListener('click', fetchProjects);
+
+    // Render project list
+    function renderProjects(projects) {
+        projectsList.innerHTML = '';
+        projects.forEach(function(p, i) {
+            var item = document.createElement('div');
+            item.className = 'checkout-project-item checkout-fade-in';
+            item.dataset.projectId = p.id;
+            item.style.animationDelay = (i * 0.05) + 's';
+
+            var desc = p.description ? '<span class="checkout-project-desc">' + escapeHtml(p.description.substring(0, 60)) + '</span>' : '';
+            item.innerHTML =
+                '<div class="checkout-project-dot"></div>' +
+                '<div class="checkout-project-info">' +
+                    '<span class="checkout-project-name">' + escapeHtml(p.name) + '</span>' +
+                    desc +
+                '</div>' +
+                '<div class="checkout-project-check">' +
+                    '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>' +
+                '</div>';
+
+            item.addEventListener('click', function() {
+                selectProject(p.id, p.name);
+            });
+            projectsList.appendChild(item);
+        });
+    }
+
+    // Select project
+    function selectProject(id, name) {
+        state.projectId = id;
+        state.projectName = name;
+
+        var items = document.querySelectorAll('.checkout-project-item');
+        for (var i = 0; i < items.length; i++) {
+            items[i].classList.toggle('selected', items[i].dataset.projectId === id);
+        }
+
+        var label = state.plan === 'pro' ? 'Pro' : 'Lifetime';
+        selectedName.textContent = '"' + name + '" 에 ' + label + ' 플랜 적용';
+        payBtn.disabled = false;
+    }
+
+    // Toggle create form
+    createToggle.addEventListener('click', function() {
+        state.createExpanded = !state.createExpanded;
+        createForm.classList.toggle('expanded', state.createExpanded);
+        createToggle.classList.toggle('expanded', state.createExpanded);
+        if (state.createExpanded) {
+            setTimeout(function() {
+                document.getElementById('checkoutProjectName').focus();
+            }, 350);
+        }
+    });
+
+    // Create project
+    createBtn.addEventListener('click', function() {
+        var name = document.getElementById('checkoutProjectName').value.trim();
+        var password = document.getElementById('checkoutProjectPassword').value.trim();
+        var desc = document.getElementById('checkoutProjectDesc').value.trim();
+
+        formError.textContent = '';
+        if (!name) { showError('프로젝트 이름을 입력하세요'); return; }
+        if (!password) { showError('비밀번호를 입력하세요'); return; }
+
+        createBtn.disabled = true;
+        createBtn.textContent = '생성 중...';
+
+        var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+        var csrf = csrfMeta ? csrfMeta.content : '';
+
+        fetch('/api/projects', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf },
+            body: JSON.stringify({
+                name: name,
+                password: password,
+                description: desc || null,
+                is_public: false,
+                is_premium: true,
+                require_password_for_access: true
+            })
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            createBtn.disabled = false;
+            createBtn.textContent = '프로젝트 만들기';
+
+            if (data.success) {
+                createForm.classList.remove('expanded');
+                createToggle.classList.remove('expanded');
+                state.createExpanded = false;
+
+                var project = data.project;
+                state.projects.unshift(project);
+
+                projectsSection.style.display = 'block';
+                emptyState.style.display = 'none';
+                projectsList.style.display = 'flex';
+                renderProjects(state.projects);
+                selectProject(project.id, project.name);
+
+                document.getElementById('checkoutProjectName').value = '';
+                document.getElementById('checkoutProjectPassword').value = '';
+                document.getElementById('checkoutProjectDesc').value = '';
+            } else {
+                showError(data.error || '프로젝트 생성에 실패했습니다');
+            }
+        })
+        .catch(function() {
+            createBtn.disabled = false;
+            createBtn.textContent = '프로젝트 만들기';
+            showError('네트워크 오류가 발생했습니다');
+        });
+    });
+
+    // Pay
+    payBtn.addEventListener('click', function() {
+        if (!state.projectId || !state.plan) return;
+        payBtn.disabled = true;
+        payBtn.innerHTML = '<span class="checkout-spinner"></span> 처리 중...';
+        window.location.href = '/api/payments/checkout?project_id=' + state.projectId + '&plan=' + state.plan;
+    });
+
+    // Helpers
+    function showError(msg) {
+        formError.textContent = msg;
+        createForm.classList.add('checkout-shake');
+        setTimeout(function() { createForm.classList.remove('checkout-shake'); }, 500);
+    }
+
+    function escapeHtml(str) {
+        var div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+    }
+})();
+</script>
 
 <!-- 푸터 -->
 <footer class="intro-footer">

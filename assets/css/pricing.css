@@ -623,3 +623,574 @@
         font-size: 1.5rem;
     }
 }
+
+/* ===== 체크아웃 모달 ===== */
+
+.checkout-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    z-index: 1100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.3s ease, visibility 0.3s ease;
+}
+
+.checkout-overlay.active {
+    opacity: 1;
+    visibility: visible;
+}
+
+.checkout-modal {
+    background: var(--color-white);
+    border-radius: 20px;
+    width: 480px;
+    max-width: calc(100vw - 2rem);
+    max-height: calc(100vh - 4rem);
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 25px 80px rgba(0, 0, 0, 0.15);
+    transform: translateY(20px) scale(0.98);
+    transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    overflow: hidden;
+}
+
+.checkout-overlay.active .checkout-modal {
+    transform: translateY(0) scale(1);
+}
+
+/* --- 헤더 --- */
+.checkout-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1.25rem 1.5rem;
+    border-bottom: 1px solid var(--color-gray-100);
+    background: var(--color-gray-50);
+    flex-shrink: 0;
+}
+
+.checkout-header-left {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.checkout-plan-badge {
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 0.25rem 0.75rem;
+    border-radius: 20px;
+    color: var(--color-white);
+    letter-spacing: 0.03em;
+}
+
+.checkout-badge-pro {
+    background: var(--theme-primary);
+}
+
+.checkout-badge-lifetime {
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+}
+
+.checkout-plan-title {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--color-gray-900);
+    margin: 0;
+}
+
+.checkout-plan-price {
+    font-size: 0.85rem;
+    color: var(--color-gray-500);
+    margin: 0;
+}
+
+.checkout-close {
+    width: 36px;
+    height: 36px;
+    border: none;
+    background: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    color: var(--color-gray-400);
+    transition: all 0.2s ease;
+}
+
+.checkout-close:hover {
+    background: var(--color-gray-100);
+    color: var(--color-gray-700);
+}
+
+/* --- 본문 --- */
+.checkout-body {
+    padding: 1.25rem 1.5rem;
+    overflow-y: auto;
+    flex: 1;
+}
+
+.checkout-instruction {
+    font-size: 0.9rem;
+    color: var(--color-gray-600);
+    margin: 0 0 1rem;
+}
+
+/* --- 섹션 --- */
+.checkout-section-title {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--color-gray-500);
+    margin: 0 0 0.6rem;
+}
+
+.checkout-section-title svg {
+    color: var(--color-gray-400);
+}
+
+/* --- 프로젝트 목록 --- */
+.checkout-projects-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.checkout-projects-loading {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.checkout-skeleton {
+    height: 52px;
+    border-radius: 12px;
+    background: linear-gradient(90deg,
+        var(--color-gray-100) 25%,
+        var(--color-gray-50) 50%,
+        var(--color-gray-100) 75%);
+    background-size: 200% 100%;
+    animation: checkoutShimmer 1.5s ease-in-out infinite;
+}
+
+@keyframes checkoutShimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+
+/* --- 프로젝트 카드 --- */
+.checkout-project-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.85rem 1rem;
+    border: 1.5px solid var(--color-gray-200);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    user-select: none;
+}
+
+.checkout-project-item:hover {
+    border-color: var(--color-gray-300);
+    background: var(--color-gray-50);
+}
+
+.checkout-project-item.selected {
+    border-color: var(--theme-primary);
+    background: var(--theme-primary-alpha-10);
+    box-shadow: 0 0 0 3px var(--theme-primary-alpha-10);
+}
+
+.checkout-project-dot {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2px solid var(--color-gray-300);
+    flex-shrink: 0;
+    transition: all 0.2s ease;
+}
+
+.checkout-project-item.selected .checkout-project-dot {
+    border-color: var(--theme-primary);
+    background: var(--theme-primary);
+}
+
+.checkout-project-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.checkout-project-name {
+    display: block;
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--color-gray-800);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.checkout-project-desc {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--color-gray-500);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.checkout-project-check {
+    flex-shrink: 0;
+    opacity: 0;
+    color: var(--theme-primary);
+    transition: opacity 0.2s ease;
+}
+
+.checkout-project-item.selected .checkout-project-check {
+    opacity: 1;
+}
+
+/* --- 빈 상태 / 에러 --- */
+.checkout-empty,
+.checkout-error {
+    text-align: center;
+    padding: 1rem 0;
+}
+
+.checkout-empty p,
+.checkout-error p {
+    font-size: 0.9rem;
+    color: var(--color-gray-500);
+    margin: 0;
+}
+
+.checkout-empty-sub {
+    font-size: 0.8rem !important;
+    color: var(--color-gray-400) !important;
+    margin-top: 0.25rem !important;
+}
+
+.checkout-retry-btn {
+    margin-top: 0.5rem;
+    padding: 0.4rem 1rem;
+    border: 1.5px solid var(--theme-primary);
+    background: none;
+    color: var(--theme-primary);
+    border-radius: 8px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.checkout-retry-btn:hover {
+    background: var(--theme-primary);
+    color: var(--color-white);
+}
+
+/* --- 구분선 --- */
+.checkout-divider {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin: 1.25rem 0;
+    color: var(--color-gray-400);
+    font-size: 0.8rem;
+}
+
+.checkout-divider::before,
+.checkout-divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--color-gray-200);
+}
+
+/* --- 새 프로젝트 토글 --- */
+.checkout-create-toggle {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+    border: 1.5px dashed var(--color-gray-300);
+    border-radius: 12px;
+    background: none;
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--color-gray-600);
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.checkout-create-toggle:hover {
+    border-color: var(--theme-primary);
+    color: var(--theme-primary);
+    background: var(--theme-primary-alpha-10);
+}
+
+.checkout-create-chevron {
+    margin-left: auto;
+    transition: transform 0.3s ease;
+}
+
+.checkout-create-toggle.expanded .checkout-create-chevron {
+    transform: rotate(180deg);
+}
+
+/* --- 생성 폼 --- */
+.checkout-create-form {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+                padding 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    padding: 0;
+}
+
+.checkout-create-form.expanded {
+    max-height: 400px;
+    padding: 1rem 0 0;
+}
+
+.checkout-form-group {
+    margin-bottom: 0.75rem;
+}
+
+.checkout-form-group label {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--color-gray-600);
+    margin-bottom: 0.3rem;
+}
+
+.checkout-required {
+    color: #dc2626;
+}
+
+.checkout-optional {
+    color: var(--color-gray-400);
+    font-weight: 400;
+}
+
+.checkout-form-group input {
+    width: 100%;
+    padding: 0.7rem 0.9rem;
+    border: 1.5px solid var(--color-gray-200);
+    border-radius: 10px;
+    font-size: 0.9rem;
+    color: var(--color-gray-800);
+    background: var(--color-white);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    box-sizing: border-box;
+}
+
+.checkout-form-group input::placeholder {
+    color: var(--color-gray-400);
+}
+
+.checkout-form-group input:focus {
+    outline: none;
+    border-color: var(--theme-primary);
+    box-shadow: 0 0 0 3px var(--theme-primary-alpha-10);
+}
+
+.checkout-create-btn {
+    width: 100%;
+    padding: 0.7rem;
+    border: none;
+    border-radius: 10px;
+    background: var(--color-gray-100);
+    color: var(--color-gray-700);
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    margin-top: 0.25rem;
+}
+
+.checkout-create-btn:hover {
+    background: var(--color-gray-200);
+    color: var(--color-gray-900);
+}
+
+.checkout-create-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.checkout-form-error {
+    font-size: 0.8rem;
+    color: #dc2626;
+    margin: 0.5rem 0 0;
+    min-height: 0;
+}
+
+/* --- 푸터 --- */
+.checkout-footer {
+    padding: 1rem 1.5rem;
+    border-top: 1px solid var(--color-gray-100);
+    flex-shrink: 0;
+}
+
+.checkout-selection-summary {
+    min-height: 1.2rem;
+    margin-bottom: 0.6rem;
+}
+
+#checkoutSelectedName {
+    font-size: 0.8rem;
+    color: var(--color-gray-500);
+}
+
+.checkout-pay-btn {
+    width: 100%;
+    padding: 0.85rem;
+    background: var(--theme-primary);
+    color: var(--color-white);
+    border: none;
+    border-radius: 12px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    box-shadow: 0 4px 16px var(--theme-primary-alpha-30);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+}
+
+.checkout-pay-btn:disabled {
+    background: var(--color-gray-200);
+    color: var(--color-gray-400);
+    box-shadow: none;
+    cursor: not-allowed;
+}
+
+.checkout-pay-btn:not(:disabled):hover {
+    background: var(--theme-primary-dark);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 24px var(--theme-primary-alpha-30);
+}
+
+.checkout-pay-lifetime {
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+}
+
+.checkout-pay-lifetime:not(:disabled):hover {
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.25);
+    transform: translateY(-2px);
+}
+
+/* --- 스피너 --- */
+.checkout-spinner {
+    width: 18px;
+    height: 18px;
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    border-top-color: var(--color-white);
+    border-radius: 50%;
+    animation: checkoutSpin 0.6s linear infinite;
+    display: inline-block;
+}
+
+@keyframes checkoutSpin {
+    to { transform: rotate(360deg); }
+}
+
+/* --- 애니메이션 --- */
+.checkout-fade-in {
+    opacity: 0;
+    transform: translateY(8px);
+    animation: checkoutFadeIn 0.3s ease forwards;
+}
+
+@keyframes checkoutFadeIn {
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.checkout-shake {
+    animation: checkoutShake 0.5s ease;
+}
+
+@keyframes checkoutShake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-6px); }
+    75% { transform: translateX(6px); }
+}
+
+/* --- 모바일 --- */
+@media (max-width: 768px) {
+    .checkout-overlay {
+        align-items: flex-end;
+    }
+
+    .checkout-modal {
+        width: 100%;
+        max-width: 100%;
+        max-height: 90vh;
+        max-height: 90dvh;
+        border-radius: 20px 20px 0 0;
+        transform: translateY(100%);
+    }
+
+    .checkout-overlay.active .checkout-modal {
+        transform: translateY(0);
+    }
+
+    .checkout-modal::before {
+        content: '';
+        display: block;
+        width: 40px;
+        height: 4px;
+        background: var(--color-gray-300);
+        border-radius: 2px;
+        margin: 8px auto 0;
+        flex-shrink: 0;
+    }
+
+    .checkout-header {
+        padding: 1rem 1.25rem;
+    }
+
+    .checkout-body {
+        padding: 1rem 1.25rem;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .checkout-project-item {
+        padding: 1rem;
+        min-height: 56px;
+    }
+
+    .checkout-form-group input {
+        min-height: 48px;
+        font-size: 16px;
+    }
+
+    .checkout-pay-btn {
+        padding: 1rem;
+        font-size: 1rem;
+        min-height: 52px;
+    }
+
+    .checkout-footer {
+        padding: 1rem 1.25rem calc(1rem + env(safe-area-inset-bottom));
+    }
+}
