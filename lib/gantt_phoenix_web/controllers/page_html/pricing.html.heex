@@ -679,11 +679,46 @@
     });
 
     // Pay
-    payBtn.addEventListener('click', function() {
+    payBtn.addEventListener('click', async function() {
         if (!state.projectId || !state.plan) return;
         payBtn.disabled = true;
         payBtn.innerHTML = '<span class="checkout-spinner"></span> 처리 중...';
-        window.location.href = '/api/payments/checkout?project_id=' + state.projectId + '&plan=' + state.plan;
+
+        var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+        var csrf = csrfMeta ? csrfMeta.content : '';
+
+        try {
+            // 1. 주문 생성
+            var resp = await fetch('/api/payments/orders', {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf },
+                body: JSON.stringify({ project_id: state.projectId, plan: state.plan })
+            });
+            var order = await resp.json();
+
+            if (!resp.ok) {
+                throw new Error(order.error || '주문 생성에 실패했습니다');
+            }
+
+            // 2. Toss SDK 결제창
+            var tossPayments = TossPayments(order.clientKey);
+            var payment = tossPayments.payment({ customerKey: state.projectId });
+
+            await payment.requestPayment({
+                method: 'CARD',
+                amount: { currency: 'KRW', value: order.amount },
+                orderId: order.orderId,
+                orderName: order.orderName,
+                successUrl: window.location.origin + '/payments/success',
+                failUrl: window.location.origin + '/payments/fail'
+            });
+        } catch (e) {
+            payBtn.disabled = false;
+            payBtn.textContent = '결제하기';
+            if (e.code === 'USER_CANCEL') return;
+            if (e.message) showError(e.message);
+        }
     });
 
     // Helpers

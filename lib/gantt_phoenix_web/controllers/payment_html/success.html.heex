@@ -1,0 +1,48 @@
+<style>
+  .payment-result { display: flex; justify-content: center; align-items: center; min-height: 80vh; padding: 24px; }
+  .payment-result-card { background: var(--color-gray-50); border-radius: 16px; padding: 48px 40px; max-width: 460px; width: 100%; text-align: center; }
+  .payment-result-icon { width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 24px; }
+  .payment-result-icon.success { background: #e8f5e9; color: #2e7d32; }
+  .payment-result-icon svg { width: 32px; height: 32px; }
+  .payment-result-title { font-size: 22px; font-weight: 700; color: var(--color-gray-900); margin-bottom: 8px; }
+  .payment-result-desc { font-size: 15px; color: var(--color-gray-500); margin-bottom: 32px; line-height: 1.5; }
+  .payment-result-info { background: var(--color-gray-100); border-radius: 10px; padding: 16px 20px; margin-bottom: 32px; text-align: left; }
+  .payment-result-info-row { display: flex; justify-content: space-between; padding: 6px 0; font-size: 14px; }
+  .payment-result-info-label { color: var(--color-gray-500); }
+  .payment-result-info-value { color: var(--color-gray-900); font-weight: 600; }
+  .payment-result-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; background: var(--theme-primary); color: #fff; border: none; border-radius: 10px; padding: 14px 32px; font-size: 15px; font-weight: 600; cursor: pointer; text-decoration: none; transition: opacity 0.15s; width: 100%; }
+  .payment-result-btn:hover { opacity: 0.9; }
+  @media (max-width: 768px) {
+    .payment-result-card { padding: 36px 24px; }
+  }
+</style>
+
+<div class="payment-result">
+  <div class="payment-result-card">
+    <div class="payment-result-icon success">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 6L9 17l-5-5"/>
+      </svg>
+    </div>
+    <div class="payment-result-title">결제가 완료되었습니다</div>
+    <div class="payment-result-desc">프리미엄 기능이 활성화되었습니다.<br/>지금 바로 사용해 보세요.</div>
+    <div class="payment-result-info">
+      <div class="payment-result-info-row">
+        <span class="payment-result-info-label">플랜</span>
+        <span class="payment-result-info-value"><%= if @payment.plan == "lifetime", do: "Lifetime", else: "Pro" %></span>
+      </div>
+      <div class="payment-result-info-row">
+        <span class="payment-result-info-label">결제 금액</span>
+        <span class="payment-result-info-value">&#8361;<%= format_krw(@payment.amount) %></span>
+      </div>
+      <div class="payment-result-info-row">
+        <span class="payment-result-info-label">주문번호</span>
+        <span class="payment-result-info-value" style="font-size:12px;"><%= @payment.order_id %></span>
+      </div>
+    </div>
+    <a href={~p"/project/#{@payment.project_id}"} class="payment-result-btn">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+      프로젝트로 이동
+    </a>
+  </div>
+</div>

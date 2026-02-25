@@ -20,6 +20,15 @@ if System.get_env("PHX_SERVER") do
   config :gantt_phoenix, GanttPhoenixWeb.Endpoint, server: true
 end
 
+# Toss Payments
+if toss_client_key = System.get_env("TOSS_CLIENT_KEY") do
+  config :gantt_phoenix, :toss_client_key, toss_client_key
+end
+
+if toss_secret_key = System.get_env("TOSS_SECRET_KEY") do
+  config :gantt_phoenix, :toss_secret_key, toss_secret_key
+end
+
 if config_env() == :prod do
   database_url =
     System.get_env("DATABASE_URL") ||

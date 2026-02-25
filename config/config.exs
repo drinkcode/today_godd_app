@@ -9,7 +9,9 @@ import Config
 
 config :gantt_phoenix,
   ecto_repos: [GanttPhoenix.Repo],
-  generators: [timestamp_type: :utc_datetime]
+  generators: [timestamp_type: :utc_datetime],
+  toss_client_key: System.get_env("TOSS_CLIENT_KEY") || "test_ck_placeholder",
+  toss_secret_key: System.get_env("TOSS_SECRET_KEY") || "test_sk_placeholder"
 
 # Configures the endpoint
 config :gantt_phoenix, GanttPhoenixWeb.Endpoint,

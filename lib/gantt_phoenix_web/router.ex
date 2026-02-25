@@ -34,6 +34,10 @@ defmodule GanttPhoenixWeb.Router do
     # Password authentication (POST)
     post "/project/:project_id/authenticate", TaskDetailController, :authenticate
 
+    # Payments
+    get "/payments/success", PaymentController, :success
+    get "/payments/fail", PaymentController, :fail
+
     # Sitemap
     get "/sitemap.xml", SitemapController, :index
   end
@@ -76,6 +80,9 @@ defmodule GanttPhoenixWeb.Router do
     # Tag Weights
     get "/files/:project_id/tag-weights", TagWeightController, :index
     put "/files/:project_id/tag-weights", TagWeightController, :batch_update
+
+    # Payments
+    post "/payments/orders", PaymentController, :create_order
   end
 
   # Enable LiveDashboard in development
