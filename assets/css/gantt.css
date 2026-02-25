@@ -2815,7 +2815,9 @@ body.gantt-layout {
 /* Mobile Styles (< 768px) */
 @media (max-width: 768px) {
     body.gantt-layout {
-        padding: 10px;
+        padding: 0;
+        height: 100dvh;
+        overflow: hidden;
     }
 
     /* Show project info panel on mobile */
@@ -3050,7 +3052,7 @@ body.gantt-layout {
 /* Small mobile devices (< 480px) */
 @media (max-width: 480px) {
     body.gantt-layout {
-        padding: 5px;
+        padding: 0;
     }
 
     .controls-panel {
@@ -3370,7 +3372,7 @@ body.gantt-layout {
         flex-direction: column;
         position: relative;
         width: 100%;
-        height: calc(100dvh - 20px);
+        height: 100dvh;
         overflow: hidden;
     }
 
@@ -6261,4 +6263,86 @@ body.gantt-layout {
 }
 .onboarding-content .btn-secondary:hover {
     background: #e0e0e0;
+}
+
+/* ===== PWA 설치 배너 ===== */
+.pwa-banner {
+    display: none;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: #fff;
+    padding: 12px 16px;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.12);
+    z-index: 2000;
+    align-items: center;
+    gap: 10px;
+    border-top: 1px solid #e5e7eb;
+}
+
+.pwa-banner.show {
+    display: flex;
+    animation: pwaSlideUp 0.3s ease forwards;
+}
+
+@keyframes pwaSlideUp {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
+}
+
+.pwa-banner-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    flex-shrink: 0;
+}
+
+.pwa-banner-text {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+}
+
+.pwa-banner-text strong {
+    font-size: 13px;
+    font-weight: 700;
+    color: #111;
+}
+
+.pwa-banner-text span {
+    font-size: 12px;
+    color: #888;
+    line-height: 1.4;
+}
+
+.pwa-banner-install {
+    background: var(--theme-primary, #FF4081);
+    color: #fff;
+    border: none;
+    padding: 7px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.pwa-banner-close {
+    background: none;
+    border: none;
+    font-size: 20px;
+    color: #aaa;
+    cursor: pointer;
+    padding: 4px;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+/* 데스크톱에서 숨김 */
+@media (min-width: 769px) {
+    .pwa-banner { display: none !important; }
 }

@@ -105,15 +105,6 @@ export const keyboardShortcuts: KeyboardShortcut[] = [
         handler: (e) => { e.preventDefault(); toggleGroupColorMode(); },
     },
     {
-        key: 't',
-        description: '선택된 작업에 태그 일괄 추가',
-        when: () => state.selectedTaskIds.size >= 1 && !state.isEditLocked,
-        handler: (e) => {
-            e.preventDefault();
-            openBatchTagPopover('add');
-        },
-    },
-    {
         key: 'Escape',
         description: 'Popover 닫기 / 선택 해제',
         when: () => isBatchPopoverOpen(),

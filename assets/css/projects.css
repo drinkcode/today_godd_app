@@ -60,6 +60,11 @@ body.intro-layout {
     color: var(--theme-primary);
 }
 
+.projects-nav-links a.active {
+    color: var(--theme-primary);
+    font-weight: 600;
+}
+
 a.projects-cta-button {
     background: var(--theme-primary);
     color: white;

@@ -55,4 +55,13 @@ defmodule GanttPhoenixWeb.PageController do
     |> assign(:meta_description, "오행시 서비스 이용약관.")
     |> render(:terms)
   end
+
+  def pricing(conn, _params) do
+    conn
+    |> put_root_layout(html: {GanttPhoenixWeb.Layouts, :introduce})
+    |> assign(:page_title, "가격 안내 - 오행시")
+    |> assign(:meta_description, "오행시 요금제를 확인하세요. 무료로 시작하고, Pro와 Lifetime으로 더 많은 기능을 사용하세요.")
+    |> assign(:json_ld, SEO.web_application_json_ld())
+    |> render(:pricing)
+  end
 end

@@ -26,6 +26,19 @@ import { projectManager } from './projectManager';
  * 애플리케이션 초기화와 개발 도구를 제공합니다.
  */
 
+/* ===== PWA beforeinstallprompt 즉시 캡처 ===== */
+let deferredPrompt: any = null;
+
+window.addEventListener('beforeinstallprompt', (e: Event) => {
+    e.preventDefault();
+    deferredPrompt = e;
+});
+
+window.addEventListener('appinstalled', () => {
+    deferredPrompt = null;
+    document.getElementById('pwaInstallBanner')?.classList.remove('show');
+});
+
 /* ===== 애플리케이션 초기화 함수 ===== */
 
 /**
@@ -142,6 +155,10 @@ async function initializeApp(): Promise<void> {
 
     // 16. 일괄 작업 Toolbar 초기화
     initBatchActionToolbar();
+
+    // 17. PWA 서비스워커 등록 + 설치 프롬프트
+    registerServiceWorker();
+    initPWAInstallPrompt();
 }
 
 /* ===== 온보딩 가이드 ===== */
@@ -287,6 +304,51 @@ function registerServiceWorker(): void {
             console.log('[PWA] Service Worker controller changed');
         });
     });
+}
+
+/* ===== PWA 설치 배너 UI ===== */
+
+function initPWAInstallPrompt(): void {
+    if (!isMobile()) return;
+    if (window.matchMedia('(display-mode: standalone)').matches) return;
+    if ((navigator as any).standalone) return;
+
+    const dismissed = localStorage.getItem('pwa-banner-dismissed');
+    if (dismissed && Date.now() - parseInt(dismissed) < 86400000) return;
+
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+    const banner = document.getElementById('pwaInstallBanner');
+    const iosGuide = document.getElementById('pwaIOSGuide');
+
+    if (isIOS) {
+        // iOS: 안내 배너 표시
+        iosGuide?.classList.add('show');
+        document.getElementById('pwaIOSDismissBtn')?.addEventListener('click', () => {
+            iosGuide?.classList.remove('show');
+            localStorage.setItem('pwa-banner-dismissed', Date.now().toString());
+        });
+    } else {
+        // Android: 설치 배너 무조건 표시 (beforeinstallprompt 무관)
+        banner?.classList.add('show');
+
+        document.getElementById('pwaInstallBtn')?.addEventListener('click', () => {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                deferredPrompt.userChoice.then(() => {
+                    deferredPrompt = null;
+                    banner?.classList.remove('show');
+                });
+            } else {
+                alert('브라우저 메뉴(⋮) → "홈 화면에 추가"를 눌러주세요');
+                banner?.classList.remove('show');
+            }
+        });
+
+        document.getElementById('pwaDismissBtn')?.addEventListener('click', () => {
+            banner?.classList.remove('show');
+            localStorage.setItem('pwa-banner-dismissed', Date.now().toString());
+        });
+    }
 }
 
 /* ===== 개발 도구 함수 ===== */

@@ -1,0 +1,625 @@
+/* ===== Pricing Page ===== */
+
+.pricing-main {
+    padding: 7rem 2rem 0;
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+/* --- 히어로 --- */
+.pricing-hero {
+    text-align: center;
+    padding: 3rem 0 2rem;
+}
+
+.pricing-title {
+    font-size: 2.75rem;
+    font-weight: 800;
+    line-height: 1.2;
+    margin-bottom: 1rem;
+    background: linear-gradient(135deg, var(--color-gray-900) 0%, var(--color-gray-700) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+.pricing-subtitle {
+    font-size: 1.2rem;
+    color: var(--color-gray-500);
+    max-width: 500px;
+    margin: 0 auto;
+}
+
+/* --- 가격 카드 그리드 --- */
+.pricing-cards-wrapper {
+    padding: 2rem 0 4rem;
+}
+
+.pricing-cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.5rem;
+    align-items: start;
+}
+
+/* --- 개별 카드 --- */
+.pricing-card {
+    position: relative;
+    background: var(--color-white);
+    border: 1px solid var(--color-gray-200);
+    border-radius: 20px;
+    padding: 2.5rem 2rem 2rem;
+    display: flex;
+    flex-direction: column;
+    transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.pricing-card:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.08);
+}
+
+/* 인기 카드 강조 */
+.pricing-card-popular {
+    border: 2px solid var(--theme-primary);
+    box-shadow: 0 8px 40px var(--theme-primary-alpha-10);
+    transform: scale(1.04);
+    z-index: 1;
+}
+
+.pricing-card-popular:hover {
+    transform: scale(1.04) translateY(-6px);
+    box-shadow: 0 20px 60px var(--theme-primary-alpha-20);
+}
+
+/* Lifetime 카드 */
+.pricing-card-lifetime {
+    border: 1px solid var(--color-gray-300);
+    background: linear-gradient(180deg, var(--color-white) 0%, var(--color-gray-50) 100%);
+}
+
+/* --- 뱃지 --- */
+.pricing-badge {
+    position: absolute;
+    top: -14px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--theme-primary);
+    color: var(--color-white);
+    font-size: 0.8rem;
+    font-weight: 700;
+    padding: 0.3rem 1.2rem;
+    border-radius: 20px;
+    letter-spacing: 0.05em;
+    box-shadow: 0 4px 12px var(--theme-primary-alpha-30);
+}
+
+.pricing-badge-lifetime {
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+/* --- 카드 헤더 --- */
+.pricing-card-header {
+    text-align: center;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid var(--color-gray-100);
+    margin-bottom: 1.5rem;
+}
+
+.pricing-plan-icon {
+    width: 52px;
+    height: 52px;
+    margin: 0 auto 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 14px;
+    background: var(--color-gray-100);
+    color: var(--color-gray-600);
+}
+
+.pricing-icon-primary {
+    background: var(--theme-primary-alpha-10);
+    color: var(--theme-primary);
+}
+
+.pricing-icon-lifetime {
+    background: #1a1a2e;
+    color: #e0d4ff;
+}
+
+.pricing-plan-name {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--color-gray-900);
+    margin-bottom: 0.75rem;
+}
+
+.pricing-price-original {
+    font-size: 1.1rem;
+    color: var(--color-gray-400);
+    text-decoration: line-through;
+    margin-bottom: 0.2rem;
+}
+
+.pricing-price {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 2px;
+    margin-bottom: 0.25rem;
+}
+
+.pricing-currency {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--color-gray-700);
+}
+
+.pricing-amount {
+    font-size: 2.75rem;
+    font-weight: 800;
+    color: var(--color-gray-900);
+    line-height: 1;
+    letter-spacing: -0.02em;
+}
+
+.pricing-period {
+    font-size: 1rem;
+    font-weight: 500;
+    color: var(--color-gray-500);
+    margin-left: 2px;
+}
+
+.pricing-period-once {
+    font-size: 0.85rem;
+    background: var(--color-gray-100);
+    padding: 0.15rem 0.6rem;
+    border-radius: 6px;
+    margin-left: 6px;
+}
+
+.pricing-price-daily {
+    font-size: 0.85rem;
+    color: var(--theme-primary);
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+}
+
+.pricing-price-equiv {
+    font-size: 0.85rem;
+    color: var(--color-gray-500);
+    margin-bottom: 0.5rem;
+}
+
+.pricing-stock {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #dc2626;
+    margin-bottom: 0.5rem;
+}
+
+.pricing-stock strong {
+    font-weight: 800;
+}
+
+.pricing-stock-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #dc2626;
+    display: inline-block;
+    animation: pricingPulse 1.5s ease-in-out infinite;
+}
+
+@keyframes pricingPulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+}
+
+.pricing-plan-desc {
+    font-size: 0.9rem;
+    color: var(--color-gray-500);
+    margin-top: 0.5rem;
+}
+
+/* --- 기능 리스트 --- */
+.pricing-features {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 2rem;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.pricing-features li {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.9rem;
+    color: var(--color-gray-700);
+    line-height: 1.4;
+}
+
+.pricing-features li.included svg {
+    color: #10b981;
+    flex-shrink: 0;
+}
+
+.pricing-features li.excluded {
+    color: var(--color-gray-400);
+}
+
+.pricing-features li.excluded svg {
+    color: var(--color-gray-300);
+    flex-shrink: 0;
+}
+
+.pricing-features li.highlight {
+    color: var(--color-gray-900);
+}
+
+/* --- 카드 푸터 / 버튼 --- */
+.pricing-card-footer {
+    margin-top: auto;
+}
+
+.pricing-btn {
+    display: block;
+    width: 100%;
+    text-align: center;
+    padding: 0.85rem 1.5rem;
+    border-radius: 12px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: all 0.3s ease;
+    cursor: pointer;
+    border: none;
+}
+
+.pricing-btn-secondary {
+    background: var(--color-gray-100);
+    color: var(--color-gray-700);
+}
+
+.pricing-btn-secondary:hover {
+    background: var(--color-gray-200);
+    color: var(--color-gray-900);
+}
+
+.pricing-btn-primary {
+    background: var(--theme-primary);
+    color: var(--color-white);
+    box-shadow: 0 4px 16px var(--theme-primary-alpha-30);
+}
+
+.pricing-btn-primary:hover {
+    background: var(--theme-primary-dark);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 24px var(--theme-primary-alpha-30);
+    color: var(--color-white);
+}
+
+.pricing-btn-lifetime {
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+    color: #e0d4ff;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+}
+
+.pricing-btn-lifetime:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.25);
+    color: #fff;
+}
+
+.pricing-btn-large {
+    padding: 1rem 2.5rem;
+    font-size: 1.05rem;
+    display: inline-block;
+    width: auto;
+}
+
+/* --- 기능 비교 테이블 --- */
+.pricing-comparison {
+    padding: 4rem 0;
+}
+
+.pricing-section-title {
+    text-align: center;
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--color-gray-900);
+    margin-bottom: 2.5rem;
+}
+
+.pricing-table-wrapper {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    border-radius: 16px;
+    border: 1px solid var(--color-gray-200);
+    background: var(--color-white);
+}
+
+.pricing-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.95rem;
+}
+
+.pricing-table thead {
+    background: var(--color-gray-50);
+}
+
+.pricing-table th {
+    padding: 1rem 1.5rem;
+    font-weight: 700;
+    color: var(--color-gray-700);
+    text-align: center;
+    border-bottom: 2px solid var(--color-gray-200);
+}
+
+.pricing-table th.pricing-table-feature {
+    text-align: left;
+    width: 40%;
+}
+
+.pricing-table-highlight {
+    background: var(--theme-primary-alpha-10) !important;
+}
+
+.pricing-table thead .pricing-table-highlight {
+    color: var(--theme-primary);
+}
+
+.pricing-table td {
+    padding: 0.9rem 1.5rem;
+    text-align: center;
+    color: var(--color-gray-700);
+    border-bottom: 1px solid var(--color-gray-100);
+}
+
+.pricing-table td:first-child {
+    text-align: left;
+    font-weight: 500;
+    color: var(--color-gray-800);
+}
+
+.pricing-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.pricing-table tbody tr:hover {
+    background: var(--color-gray-50);
+}
+
+.pricing-check {
+    color: #10b981;
+    font-weight: 700;
+    font-size: 1.1rem;
+}
+
+.pricing-cross {
+    color: var(--color-gray-300);
+    font-size: 1.1rem;
+}
+
+/* --- FAQ --- */
+.pricing-faq {
+    padding: 2rem 0 4rem;
+    max-width: 750px;
+    margin: 0 auto;
+}
+
+.pricing-faq-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.pricing-faq-item {
+    background: var(--color-white);
+    border: 1px solid var(--color-gray-200);
+    border-radius: 14px;
+    overflow: hidden;
+    transition: all 0.3s ease;
+}
+
+.pricing-faq-item:hover {
+    border-color: var(--color-gray-300);
+}
+
+.pricing-faq-item[open] {
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+}
+
+.pricing-faq-item summary {
+    padding: 1.1rem 1.5rem;
+    font-weight: 600;
+    font-size: 0.95rem;
+    color: var(--color-gray-800);
+    cursor: pointer;
+    list-style: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    user-select: none;
+}
+
+.pricing-faq-item summary::-webkit-details-marker {
+    display: none;
+}
+
+.pricing-faq-item summary::after {
+    content: '+';
+    font-size: 1.4rem;
+    font-weight: 300;
+    color: var(--color-gray-400);
+    transition: transform 0.3s ease;
+    flex-shrink: 0;
+    margin-left: 1rem;
+}
+
+.pricing-faq-item[open] summary::after {
+    content: '\2212';
+    color: var(--theme-primary);
+}
+
+.pricing-faq-item p {
+    padding: 0 1.5rem 1.25rem;
+    font-size: 0.9rem;
+    color: var(--color-gray-600);
+    line-height: 1.7;
+    margin: 0;
+}
+
+/* --- CTA --- */
+.pricing-cta {
+    text-align: center;
+    padding: 4rem 0 5rem;
+}
+
+.pricing-cta-content h2 {
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--color-gray-900);
+    margin-bottom: 0.75rem;
+}
+
+.pricing-cta-content p {
+    font-size: 1.1rem;
+    color: var(--color-gray-500);
+    margin-bottom: 2rem;
+}
+
+/* --- 네비 active 링크 --- */
+.intro-nav-links a.active {
+    color: var(--theme-primary);
+    font-weight: 600;
+}
+
+/* ===== 반응형 ===== */
+
+/* 태블릿 */
+@media (max-width: 1024px) {
+    .pricing-cards {
+        gap: 1rem;
+    }
+
+    .pricing-card {
+        padding: 2rem 1.5rem 1.5rem;
+    }
+
+    .pricing-card-popular {
+        transform: scale(1.02);
+    }
+
+    .pricing-card-popular:hover {
+        transform: scale(1.02) translateY(-6px);
+    }
+}
+
+/* 모바일 */
+@media (max-width: 768px) {
+    .pricing-main {
+        padding: 6rem 1rem 0;
+    }
+
+    .pricing-hero {
+        padding: 2rem 0 1rem;
+    }
+
+    .pricing-title {
+        font-size: 1.75rem;
+    }
+
+    .pricing-subtitle {
+        font-size: 1rem;
+    }
+
+    .pricing-cards {
+        grid-template-columns: 1fr;
+        max-width: 420px;
+        margin: 0 auto;
+        gap: 1.25rem;
+    }
+
+    /* 모바일에서 인기 카드를 맨 위로 */
+    .pricing-card-popular {
+        order: -1;
+        transform: none;
+    }
+
+    .pricing-card-popular:hover {
+        transform: translateY(-4px);
+    }
+
+    .pricing-card:hover {
+        transform: translateY(-4px);
+    }
+
+    .pricing-cards-wrapper {
+        padding: 1.5rem 0 3rem;
+    }
+
+    .pricing-section-title {
+        font-size: 1.5rem;
+    }
+
+    /* 테이블 가로 스크롤 */
+    .pricing-table-wrapper {
+        margin: 0 -1rem;
+        border-radius: 0;
+        border-left: none;
+        border-right: none;
+    }
+
+    .pricing-table th,
+    .pricing-table td {
+        padding: 0.75rem 0.75rem;
+        font-size: 0.85rem;
+    }
+
+    .pricing-table th.pricing-table-feature,
+    .pricing-table td:first-child {
+        min-width: 120px;
+        position: sticky;
+        left: 0;
+        background: var(--color-white);
+        z-index: 1;
+    }
+
+    .pricing-table thead th.pricing-table-feature {
+        background: var(--color-gray-50);
+    }
+
+    /* FAQ */
+    .pricing-faq {
+        padding: 1rem 0 3rem;
+    }
+
+    .pricing-faq-item summary {
+        padding: 1rem 1.25rem;
+        font-size: 0.9rem;
+    }
+
+    .pricing-faq-item p {
+        padding: 0 1.25rem 1rem;
+        font-size: 0.85rem;
+    }
+
+    /* CTA */
+    .pricing-cta {
+        padding: 2rem 0 3rem;
+    }
+
+    .pricing-cta-content h2 {
+        font-size: 1.5rem;
+    }
+}
