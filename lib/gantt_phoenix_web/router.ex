@@ -22,6 +22,8 @@ defmodule GanttPhoenixWeb.Router do
     get "/project/:id", PageController, :home
     get "/projects", PageController, :projects
     get "/introduce", PageController, :introduce
+    get "/privacy", PageController, :privacy
+    get "/terms", PageController, :terms
 
     # Task/Group detail pages (SEO)
     get "/project/:project_id/t/:task_id/:slug", TaskDetailController, :show

@@ -5,4 +5,4 @@ Allow: /
 Disallow: /api/
 Disallow: /dev/
 
-Sitemap: https://ohaengsi.com/sitemap.xml
+Sitemap: https://today.godd.app/sitemap.xml

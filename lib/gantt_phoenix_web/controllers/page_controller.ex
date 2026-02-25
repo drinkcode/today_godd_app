@@ -31,4 +31,20 @@ defmodule GanttPhoenixWeb.PageController do
     |> assign(:json_ld, [SEO.web_application_json_ld(), SEO.faq_json_ld()])
     |> render(:introduce)
   end
+
+  def privacy(conn, _params) do
+    conn
+    |> put_root_layout(html: {GanttPhoenixWeb.Layouts, :introduce})
+    |> assign(:page_title, "개인정보처리방침 - 오행시")
+    |> assign(:meta_description, "오행시 개인정보처리방침. 오행시는 개인정보를 수집하지 않습니다.")
+    |> render(:privacy)
+  end
+
+  def terms(conn, _params) do
+    conn
+    |> put_root_layout(html: {GanttPhoenixWeb.Layouts, :introduce})
+    |> assign(:page_title, "이용약관 - 오행시")
+    |> assign(:meta_description, "오행시 서비스 이용약관.")
+    |> render(:terms)
+  end
 end
