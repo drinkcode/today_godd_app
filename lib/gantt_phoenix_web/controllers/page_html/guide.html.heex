@@ -1,0 +1,380 @@
+<!-- 헤더 -->
+<header class="intro-header">
+    <nav class="intro-nav">
+        <a href="/introduce" class="intro-logo">
+            <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="24" cy="24" r="22" fill="currentColor" opacity="0.1"/>
+                <g stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+                    <line x1="14" y1="12" x2="26" y2="12"/>
+                    <line x1="14" y1="18" x2="30" y2="18"/>
+                    <line x1="14" y1="24" x2="34" y2="24"/>
+                    <line x1="14" y1="30" x2="28" y2="30"/>
+                    <line x1="14" y1="36" x2="24" y2="36"/>
+                </g>
+                <circle cx="11" cy="24" r="2" fill="currentColor"/>
+            </svg>
+            오행시
+        </a>
+        <div class="intro-nav-links">
+            <a href="/introduce">소개</a>
+            <a href="/projects">프로젝트</a>
+            <a href="/" class="intro-cta-button">시작하기</a>
+        </div>
+    </nav>
+</header>
+
+<!-- 본문 -->
+<main class="guide-page">
+    <div class="guide-hero">
+        <h1>사용 가이드</h1>
+        <p>8단계로 오행시 마스터하기</p>
+    </div>
+
+    <div class="guide-cards">
+
+        <!-- ① 프로젝트 만들기 -->
+        <div class="guide-card">
+            <div class="guide-card-text">
+                <span class="guide-step-num">01</span>
+                <h2>프로젝트 만들기</h2>
+                <p>이름만 입력하면 바로 시작</p>
+            </div>
+            <div class="guide-card-visual">
+                <div class="guide-mini-ui gm-create">
+                    <div class="gm-modal">
+                        <div class="gm-modal-title">새 프로젝트</div>
+                        <div class="gm-input">
+                            <span class="gm-input-text">나의 프로젝트</span>
+                            <span class="gm-cursor-blink"></span>
+                        </div>
+                        <div class="gm-btn-primary">프로젝트 생성</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ② 작업 추가 -->
+        <div class="guide-card">
+            <div class="guide-card-text">
+                <span class="guide-step-num">02</span>
+                <h2>작업 추가하기</h2>
+                <p>+ 버튼으로 작업과 그룹 추가</p>
+            </div>
+            <div class="guide-card-visual">
+                <div class="guide-mini-ui gm-add-task">
+                    <div class="gm-task-list">
+                        <div class="gm-task-row gm-group">
+                            <span class="gm-arrow">▼</span>
+                            <span class="gm-dot" style="background:#e0e0e0"></span>
+                            프로젝트 A
+                        </div>
+                        <div class="gm-task-row gm-child">
+                            <span class="gm-dot" style="background:#79bbff"></span>
+                            디자인
+                        </div>
+                        <div class="gm-task-row gm-child">
+                            <span class="gm-dot" style="background:#81c784"></span>
+                            개발
+                        </div>
+                        <div class="gm-task-row gm-child gm-new-row">
+                            <span class="gm-dot" style="background:#ffb74d"></span>
+                            테스트
+                        </div>
+                    </div>
+                    <div class="gm-add-btn">+ 작업 추가</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ③ 작업 편집 -->
+        <div class="guide-card">
+            <div class="guide-card-text">
+                <span class="guide-step-num">03</span>
+                <h2>작업 편집</h2>
+                <p>더블클릭으로 상세 편집</p>
+            </div>
+            <div class="guide-card-visual">
+                <div class="guide-mini-ui gm-edit">
+                    <div class="gm-editor">
+                        <div class="gm-editor-title">디자인 완료</div>
+                        <div class="gm-editor-chips">
+                            <span class="gm-chip gm-chip-anim" style="--delay:0">3/1 ~ 3/15</span>
+                            <span class="gm-chip gm-chip-anim" style="--delay:1">
+                                <span class="gm-chip-color" style="background:#79bbff"></span>
+                                파란색
+                            </span>
+                            <span class="gm-chip gm-chip-anim" style="--delay:2">frontend</span>
+                        </div>
+                        <div class="gm-editor-desc gm-chip-anim" style="--delay:3">
+                            <span class="gm-desc-line"></span>
+                            <span class="gm-desc-line short"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ④ 타임라인 -->
+        <div class="guide-card">
+            <div class="guide-card-text">
+                <span class="guide-step-num">04</span>
+                <h2>타임라인</h2>
+                <p>드래그로 일정 조절</p>
+            </div>
+            <div class="guide-card-visual">
+                <div class="guide-mini-ui gm-timeline">
+                    <div class="gm-gantt">
+                        <div class="gm-gantt-header">
+                            <span>3월</span><span>4월</span><span>5월</span>
+                        </div>
+                        <div class="gm-gantt-row">
+                            <span class="gm-gantt-label">디자인</span>
+                            <div class="gm-gantt-track">
+                                <div class="gm-gantt-bar gm-bar-expand" style="background:#79bbff; left:5%; width:25%">
+                                    <span class="gm-bar-handle"></span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="gm-gantt-row">
+                            <span class="gm-gantt-label">개발</span>
+                            <div class="gm-gantt-track">
+                                <div class="gm-gantt-bar" style="background:#81c784; left:30%; width:35%"></div>
+                            </div>
+                        </div>
+                        <div class="gm-gantt-row">
+                            <span class="gm-gantt-label">테스트</span>
+                            <div class="gm-gantt-track">
+                                <div class="gm-gantt-bar" style="background:#ffb74d; left:60%; width:20%"></div>
+                            </div>
+                        </div>
+                        <div class="gm-today-line">
+                            <span class="gm-today-label">오늘</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ⑤ 검색 & 필터 -->
+        <div class="guide-card">
+            <div class="guide-card-text">
+                <span class="guide-step-num">05</span>
+                <h2>검색 &amp; 필터</h2>
+                <p><kbd>Ctrl</kbd>+<kbd>F</kbd>로 즉시 검색</p>
+            </div>
+            <div class="guide-card-visual">
+                <div class="guide-mini-ui gm-search">
+                    <div class="gm-searchbar">
+                        <span class="gm-search-icon">&#128269;</span>
+                        <span class="gm-search-text gm-typing"></span>
+                    </div>
+                    <div class="gm-search-results">
+                        <div class="gm-search-row match">
+                            <span class="gm-dot" style="background:#79bbff"></span>
+                            <span><mark>디자</mark>인 리뷰</span>
+                        </div>
+                        <div class="gm-search-row match">
+                            <span class="gm-dot" style="background:#e57373"></span>
+                            <span>UI <mark>디자</mark>인</span>
+                        </div>
+                        <div class="gm-search-row dimmed">
+                            <span class="gm-dot" style="background:#81c784"></span>
+                            <span>백엔드 개발</span>
+                        </div>
+                    </div>
+                    <div class="gm-color-filters">
+                        <span class="gm-color-dot" style="background:#e57373"></span>
+                        <span class="gm-color-dot" style="background:#ffb74d"></span>
+                        <span class="gm-color-dot selected" style="background:#79bbff"></span>
+                        <span class="gm-color-dot" style="background:#81c784"></span>
+                        <span class="gm-color-dot" style="background:#ce93d8"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ⑥ 태그 -->
+        <div class="guide-card">
+            <div class="guide-card-text">
+                <span class="guide-step-num">06</span>
+                <h2>태그</h2>
+                <p><code>/</code>로 계층 구분, 여러 태그 가능</p>
+            </div>
+            <div class="guide-card-visual">
+                <div class="guide-mini-ui gm-tags">
+                    <!-- 작업에 여러 태그 달린 예시 -->
+                    <div class="gm-tag-example">
+                        <div class="gm-tag-task-card">
+                            <div class="gm-tag-task-name">
+                                <span class="gm-dot" style="background:#79bbff"></span>
+                                디자인 완료
+                            </div>
+                            <div class="gm-tag-task-chips">
+                                <span class="gm-chip gm-chip-anim" style="--delay:0">개발<span class="gm-tag-slash">/</span>프론트엔드</span>
+                                <span class="gm-chip gm-chip-anim" style="--delay:1">디자인</span>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- 결과 트리 -->
+                    <div class="gm-tag-tree">
+                        <div class="gm-tag-node root">
+                            <span class="gm-tag-arrow">▼</span>
+                            <span class="gm-tag-folder">&#128193;</span>
+                            개발 <span class="gm-tag-count">5</span>
+                        </div>
+                        <div class="gm-tag-node child highlight">
+                            <span class="gm-tag-folder">&#128193;</span>
+                            프론트엔드 <span class="gm-tag-count">3</span>
+                        </div>
+                        <div class="gm-tag-node root">
+                            <span class="gm-tag-arrow">▶</span>
+                            <span class="gm-tag-folder">&#128193;</span>
+                            디자인 <span class="gm-tag-count">1</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ⑦ 일괄 작업 -->
+        <div class="guide-card">
+            <div class="guide-card-text">
+                <span class="guide-step-num">07</span>
+                <h2>일괄 작업</h2>
+                <p>여러 작업을 한 번에</p>
+            </div>
+            <div class="guide-card-visual">
+                <div class="guide-mini-ui gm-batch">
+                    <div class="gm-batch-list">
+                        <div class="gm-batch-row checked">
+                            <span class="gm-checkbox on">&#10003;</span>
+                            <span class="gm-dot" style="background:#79bbff"></span>
+                            디자인 리뷰
+                        </div>
+                        <div class="gm-batch-row checked">
+                            <span class="gm-checkbox on">&#10003;</span>
+                            <span class="gm-dot" style="background:#e57373"></span>
+                            UI 디자인
+                        </div>
+                        <div class="gm-batch-row">
+                            <span class="gm-checkbox"></span>
+                            <span class="gm-dot" style="background:#81c784"></span>
+                            백엔드 개발
+                        </div>
+                    </div>
+                    <div class="gm-batch-toolbar">
+                        <span class="gm-toolbar-btn">&#127991; 태그</span>
+                        <span class="gm-toolbar-btn">&#127912; 색상</span>
+                        <span class="gm-toolbar-btn danger">&#128465; 삭제</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ⑧ 보안 & 단축키 -->
+        <div class="guide-card guide-card-wide">
+            <div class="guide-card-text">
+                <span class="guide-step-num">08</span>
+                <h2>보안 &amp; 단축키</h2>
+                <p>안전하게, 빠르게</p>
+            </div>
+            <div class="guide-card-visual">
+                <div class="guide-mini-ui gm-security">
+                    <!-- 보안 단계 -->
+                    <div class="gm-security-flow">
+                        <div class="gm-sec-step">
+                            <div class="gm-sec-icon">&#128275;</div>
+                            <div class="gm-sec-label">비밀번호</div>
+                        </div>
+                        <div class="gm-sec-arrow">&#8594;</div>
+                        <div class="gm-sec-step">
+                            <div class="gm-sec-icon">&#128274;</div>
+                            <div class="gm-sec-label">편집 잠금</div>
+                        </div>
+                        <div class="gm-sec-arrow">&#8594;</div>
+                        <div class="gm-sec-step">
+                            <div class="gm-sec-icon">&#128737;</div>
+                            <div class="gm-sec-label">E2E 암호화</div>
+                        </div>
+                    </div>
+                    <!-- 단축키 -->
+                    <div class="gm-shortcuts">
+                        <div class="gm-shortcut-item">
+                            <kbd>Del</kbd>
+                            <span>삭제</span>
+                        </div>
+                        <div class="gm-shortcut-item">
+                            <kbd>Ctrl+F</kbd>
+                            <span>검색</span>
+                        </div>
+                        <div class="gm-shortcut-item">
+                            <kbd>Ctrl+[</kbd>
+                            <span>접기</span>
+                        </div>
+                        <div class="gm-shortcut-item">
+                            <kbd>Ctrl+]</kbd>
+                            <span>펼치기</span>
+                        </div>
+                        <div class="gm-shortcut-item">
+                            <kbd>Esc</kbd>
+                            <span>닫기</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- CTA -->
+    <div class="guide-cta">
+        <a href="/" class="intro-primary-button">
+            오행시 시작하기
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="5" y1="12" x2="19" y2="12"/>
+                <polyline points="12 5 19 12 12 19"/>
+            </svg>
+        </a>
+    </div>
+</main>
+
+<!-- 푸터 -->
+<footer class="intro-footer">
+    <div class="intro-footer-content">
+        <div class="intro-footer-links">
+            <a href="/privacy">개인정보처리방침</a>
+            <a href="/terms">이용약관</a>
+        </div>
+        <div class="intro-footer-info">
+            <p>운영자: 김희중 | 이메일: hayannun3471@gmail.com</p>
+            <p>&copy; 2025 오행시. All rights reserved.</p>
+        </div>
+    </div>
+</footer>
+
+<script>
+// 스크롤 진입 애니메이션
+(function() {
+    var observer = new IntersectionObserver(function(entries) {
+        entries.forEach(function(entry) {
+            if (entry.isIntersecting) {
+                entry.target.classList.add('animate');
+            }
+        });
+    }, { threshold: 0.2 });
+
+    document.querySelectorAll('.guide-card').forEach(function(card) {
+        observer.observe(card);
+    });
+})();
+
+// 헤더 스크롤 그림자
+window.addEventListener('scroll', function() {
+    var header = document.querySelector('.intro-header');
+    if (header) {
+        header.style.boxShadow = window.scrollY > 10
+            ? '0 2px 20px rgba(0,0,0,0.1)'
+            : 'none';
+    }
+});
+</script>

@@ -32,6 +32,14 @@ defmodule GanttPhoenixWeb.PageController do
     |> render(:introduce)
   end
 
+  def guide(conn, _params) do
+    conn
+    |> put_root_layout(html: {GanttPhoenixWeb.Layouts, :introduce})
+    |> assign(:page_title, "사용 가이드 - 오행시")
+    |> assign(:meta_description, "오행시 간트 차트 사용법을 A부터 Z까지 알려드립니다.")
+    |> render(:guide)
+  end
+
   def privacy(conn, _params) do
     conn
     |> put_root_layout(html: {GanttPhoenixWeb.Layouts, :introduce})

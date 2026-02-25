@@ -22,6 +22,7 @@ defmodule GanttPhoenixWeb.Router do
     get "/project/:id", PageController, :home
     get "/projects", PageController, :projects
     get "/introduce", PageController, :introduce
+    get "/guide", PageController, :guide
     get "/privacy", PageController, :privacy
     get "/terms", PageController, :terms
 
