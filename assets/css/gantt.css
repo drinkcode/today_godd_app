@@ -922,6 +922,16 @@ body.gantt-layout {
     border-radius: 2px;
 }
 
+.search-match-snippet {
+    font-size: 11px;
+    line-height: 14px;
+    color: #888;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+}
+
 .timeline-header-top, .timeline-header-bottom {
     overflow: hidden;
     white-space: nowrap;

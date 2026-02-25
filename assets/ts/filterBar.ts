@@ -74,10 +74,10 @@ function executeSearch(): void {
     const query = filterBarInput.value.trim();
     state.searchQuery = query;
 
-    // 상태 표시 업데이트
-    updateStatusDisplay();
-
     renderGantt();
+
+    // 상태 표시 업데이트 (renderGantt 후 visibleTasksCache가 갱신된 상태에서)
+    updateStatusDisplay();
 
     // Phase 3: 비동기 설명 검색
     if (query) {

@@ -24,7 +24,7 @@ import { buildTagTree, filterTagTree, TagTreeNode } from './tagSidebar';
 import { registerInlineTagExtension, extractInlineTags, wrapSelectionWithTagSyntax, toggleTagSyntax } from './inlineTagSyntax';
 import { registerColorExtensions } from './colorMarkdown';
 import { updateBatchToolbarVisibility, closeAllPopovers } from './batchActions';
-import { highlightMatch } from './searchEngine';
+import { highlightMatch, getDescriptionSnippet } from './searchEngine';
 import { recomputeGlobalPriorities } from './priority';
 
 /* ==========================================================================
@@ -165,11 +165,14 @@ export function renderSidebarList(): void {
     // 선택 모드 헤더 업데이트
     updateMobileSelectHeader();
 
-    // 텍스트 검색 활성 시: 플랫 스코어순
+    // 텍스트 검색 활성 시
     if (mobileSearchQuery) {
         const engine = getSearchEngine();
         const colorFilter = mobileColorFilter.size > 0 ? mobileColorFilter : undefined;
         const results = engine.search(mobileSearchQuery, colorFilter);
+        if (mobilePrioritySortActive) {
+            results.sort((a, b) => b.score - a.score);
+        }
         results.forEach(result => {
             const task = result.task;
             const isSelected = isMobileSelectMode
@@ -192,6 +195,15 @@ export function renderSidebarList(): void {
             nameEl.className = 'item-name';
             nameEl.innerHTML = highlightMatch(task.name, mobileSearchQuery);
             content.appendChild(nameEl);
+
+            // description 매칭 스니펫 표시
+            if (task.description && task.description.toLowerCase().includes(mobileSearchQuery.toLowerCase())) {
+                const snippetEl = document.createElement('div');
+                snippetEl.className = 'search-match-snippet';
+                snippetEl.innerHTML = getDescriptionSnippet(task.description, mobileSearchQuery);
+                content.appendChild(snippetEl);
+            }
+
             item.appendChild(content);
 
             item.addEventListener('click', () => {

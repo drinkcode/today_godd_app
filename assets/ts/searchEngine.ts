@@ -68,6 +68,25 @@ export function highlightMatch(text: string, query: string): string {
         + escapeHtml(text.slice(idx + query.length));
 }
 
+/**
+ * description 매칭 시 주변 텍스트 스니펫 생성 (하이라이트 포함)
+ */
+export function getDescriptionSnippet(description: string, query: string, maxLen = 60): string {
+    if (!description || !query) return '';
+    const lower = description.toLowerCase();
+    const qLower = query.toLowerCase();
+    const idx = lower.indexOf(qLower);
+    if (idx < 0) return '';
+
+    const start = Math.max(0, idx - 20);
+    const end = Math.min(description.length, idx + query.length + maxLen - 20);
+    let snippet = description.slice(start, end).replace(/\n/g, ' ');
+    if (start > 0) snippet = '\u2026' + snippet;
+    if (end < description.length) snippet += '\u2026';
+
+    return highlightMatch(snippet, query);
+}
+
 /* ==========================================================================
    TaskSearchEngine
    ========================================================================== */
@@ -76,6 +95,7 @@ export class TaskSearchEngine {
     private nameCache = new Map<string, string>();
     private chosungCache = new Map<string, string>();
     private tagCache = new Map<string, string>();
+    private descriptionCache = new Map<string, string>();
     private colorCache = new Map<string, string>();
     private taskRef = new Map<string, Task>();
 
@@ -92,6 +112,7 @@ export class TaskSearchEngine {
         this.nameCache.clear();
         this.chosungCache.clear();
         this.tagCache.clear();
+        this.descriptionCache.clear();
         this.colorCache.clear();
         this.taskRef.clear();
         this.lastQuery = '';
@@ -113,6 +134,7 @@ export class TaskSearchEngine {
         this.nameCache.delete(taskId);
         this.chosungCache.delete(taskId);
         this.tagCache.delete(taskId);
+        this.descriptionCache.delete(taskId);
         this.colorCache.delete(taskId);
         this.taskRef.delete(taskId);
         this.lastQuery = '';
@@ -123,6 +145,7 @@ export class TaskSearchEngine {
         this.nameCache.set(task.id, task.name.toLowerCase());
         this.chosungCache.set(task.id, getChosung(task.name));
         this.tagCache.set(task.id, (task.tags || []).join(' ').toLowerCase());
+        this.descriptionCache.set(task.id, (task.description || '').toLowerCase());
         this.colorCache.set(task.id, (task.color || '').toUpperCase());
         this.taskRef.set(task.id, task);
     }
@@ -184,6 +207,15 @@ export class TaskSearchEngine {
                 if (!score || matchField === 'name') matchField = score > 70 ? 'tag' : matchField;
             }
 
+            // 설명 매칭 (이름/태그에 없을 때만)
+            if (score === 0) {
+                const desc = this.descriptionCache.get(id);
+                if (desc && desc.includes(q)) {
+                    score += 30;
+                    matchField = 'description';
+                }
+            }
+
             if (score > 0) {
                 const task = this.taskRef.get(id);
                 if (task) {
@@ -196,7 +228,7 @@ export class TaskSearchEngine {
         this.lastQuery = q;
         this.lastResultIds = new Set(results.map(r => r.taskId));
 
-        return results.sort((a, b) => b.score - a.score || a.task.name.localeCompare(b.task.name)).slice(0, limit);
+        return results.slice(0, limit);
     }
 
     /* ===== Phase 3: 비동기 설명 검색 ===== */

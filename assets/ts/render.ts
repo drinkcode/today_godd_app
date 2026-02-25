@@ -10,8 +10,14 @@ import { isMobile, refreshMobileEditor } from './mobileEditor';
 import { openEditTaskModal, refreshEditTaskModal } from './modal';
 import { renderMiniTagChips } from './tagInput';
 import { reorderTasksForTagGrouping, isVirtualTagGroup } from './tagSidebar';
-import { highlightMatch } from './searchEngine';
+import { highlightMatch, getDescriptionSnippet } from './searchEngine';
 import { recomputeGlobalPriorities } from './priority';
+
+const SEARCH_ROW_HEIGHT = 56;
+
+function getEffectiveRowHeight(): number {
+    return state.searchQuery ? SEARCH_ROW_HEIGHT : ROW_HEIGHT;
+}
 
 // ========================================
 // DOM 요소 참조
@@ -175,11 +181,14 @@ function createGridContainers(): void {
  * 검색/색상 필터를 적용하여 가시적 작업 캐시를 빌드
  */
 function buildFilteredTasksCache(allTasks: Task[], tasksMap: Map<string, Task>): Task[] {
-    // 텍스트 검색 활성 시: 플랫 스코어순 (계층 무시)
+    // 텍스트 검색 활성 시 (계층 무시)
     if (state.searchQuery && (window as any).__searchEngine) {
         const engine = (window as any).__searchEngine;
         const colorFilter = state.colorFilter.size > 0 ? state.colorFilter : undefined;
         const results = engine.search(state.searchQuery, colorFilter);
+        if (state.prioritySortMode === 'priority') {
+            results.sort((a: any, b: any) => b.score - a.score);
+        }
         return results.map((r: any) => r.task);
     }
 
@@ -259,7 +268,7 @@ export function renderGantt(): void {
 
         // 5. 가시적 작업 캐시 (검색/색상 필터 적용)
         state.visibleTasksCache = buildFilteredTasksCache(state.allTasksReordered, tasksMap);
-        const totalContentHeight = state.visibleTasksCache.length * ROW_HEIGHT;
+        const totalContentHeight = state.visibleTasksCache.length * getEffectiveRowHeight();
         timelineContentWrapper.style.height = `${totalContentHeight}px`;
 
         // 6. 뷰 모드에 따른 렌더링 분기
@@ -447,8 +456,8 @@ export function renderVisibleTasks(): void {
     const scrollHeight: number = Math.max(taskListHeight, timelineHeight);
 
     // 가시적인 작업의 인덱스 범위 계산 (버퍼 포함)
-    const startIndex: number = Math.floor(scrollTop / ROW_HEIGHT) - BUFFER_SIZE;
-    const endIndex: number = Math.ceil((scrollTop + scrollHeight) / ROW_HEIGHT) + BUFFER_SIZE;
+    const startIndex: number = Math.floor(scrollTop / getEffectiveRowHeight()) - BUFFER_SIZE;
+    const endIndex: number = Math.ceil((scrollTop + scrollHeight) / getEffectiveRowHeight()) + BUFFER_SIZE;
 
     // 인덱스 범위를 유효한 범위로 제한
     state.visibleTasksStartIndex = Math.max(0, startIndex);
@@ -513,6 +522,10 @@ function renderTaskListItems(visibleTasks: Task[], startIndex: number, endIndex:
         // 그룹 토글 + 이름 + 액션 버튼을 HTML로 구성
         const toggleHtml = task.isGroup ? `<span class="group-toggle">${task.isCollapsed ? '[+]' : '[-]'}</span>` : '';
 
+        // description 매칭 스니펫 여부 사전 판단 (lineHeight 조건부 설정용)
+        const hasSnippet = !!(state.searchQuery && task.description
+            && task.description.toLowerCase().includes(state.searchQuery.toLowerCase()));
+
         const config: ElementConfig = {
             tag: 'div',
             className: [
@@ -524,11 +537,12 @@ function renderTaskListItems(visibleTasks: Task[], startIndex: number, endIndex:
             dataset: { taskId: task.id, taskIndex: i.toString() },
             style: {
                 backgroundColor: task.isGroup ? task.color : '#fff',
-                height: ROW_HEIGHT + 'px',
-                lineHeight: ROW_HEIGHT + 'px',
+                height: getEffectiveRowHeight() + 'px',
+                lineHeight: hasSnippet ? 'normal' : getEffectiveRowHeight() + 'px',
                 paddingLeft: (10 + depth * INDENT_WIDTH) + 'px',
+                paddingTop: hasSnippet ? '4px' : '',
                 position: 'absolute',
-                top: (i * ROW_HEIGHT) + 'px',
+                top: (i * getEffectiveRowHeight()) + 'px',
                 width: '100%',
             } as any,
             children: [
@@ -556,6 +570,15 @@ function renderTaskListItems(visibleTasks: Task[], startIndex: number, endIndex:
         const actionsDiv = el.querySelector('.task-item-actions');
         if (actionsDiv) {
             actionsDiv.insertAdjacentHTML('beforebegin', `${toggleHtml}${nameHtml}${tagsHtml}${priorityHtml}`);
+        }
+
+        // 검색 시 description 매칭 스니펫
+        if (hasSnippet) {
+            const snippet = getDescriptionSnippet(task.description!, state.searchQuery);
+            if (snippet && actionsDiv) {
+                actionsDiv.insertAdjacentHTML('beforebegin',
+                    `<div class="search-match-snippet">${snippet}</div>`);
+            }
         }
 
         taskListScrollable.appendChild(el);
@@ -690,7 +713,7 @@ function renderTaskBars(visibleTasks: Task[], startIndex: number, endIndex: numb
         const containerConfig: ElementConfig = {
             tag: 'div',
             className: 'task-bar-container',
-            style: { top: `${i * ROW_HEIGHT}px`, height: ROW_HEIGHT + 'px' } as any,
+            style: { top: `${i * getEffectiveRowHeight()}px`, height: getEffectiveRowHeight() + 'px' } as any,
             dataset: { taskId: task.id, taskIndex: i.toString() },
             children: [],
         };
@@ -777,7 +800,7 @@ function renderBaselineIfExists(): void {
     timelineGrid.appendChild(createElement({
         tag: 'div',
         className: 'baseline',
-        style: { top: `${actualPosition * ROW_HEIGHT}px` } as any,
+        style: { top: `${actualPosition * getEffectiveRowHeight()}px` } as any,
     }));
 }
 

@@ -1,5 +1,5 @@
 import { phoenixSocket } from './phoenix_socket';
-import { loadTasksOrder, isRecentlySaved } from './data';
+import { loadTasksOrder, isRecentlySaved, getSearchEngine } from './data';
 import { renderGantt } from './render';
 import { state } from './config';
 import { isE2EEnabled, isInitialized as isCryptoInitialized, decryptTask } from './crypto';
@@ -127,6 +127,7 @@ async function applyTaskDelta(type: 'created' | 'updated' | 'deleted', payload: 
             if (!state.tasks.find(t => t.id === task.id)) {
                 state.tasks.push(task);
             }
+            getSearchEngine().updateTask(task);
             break;
         }
         case 'updated': {
@@ -142,14 +143,17 @@ async function applyTaskDelta(type: 'created' | 'updated' | 'deleted', payload: 
             const idx = state.tasks.findIndex(t => t.id === task.id);
             if (idx !== -1) {
                 state.tasks[idx] = { ...state.tasks[idx], ...task };
+                getSearchEngine().updateTask(state.tasks[idx]);
             } else {
                 state.tasks.push(task);
+                getSearchEngine().updateTask(task);
             }
             break;
         }
         case 'deleted': {
             const taskId = payload.taskId;
             state.tasks = state.tasks.filter(t => t.id !== taskId);
+            getSearchEngine().removeTask(taskId);
             break;
         }
     }
