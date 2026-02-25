@@ -38,6 +38,10 @@ defmodule GanttPhoenixWeb.Router do
     get "/payments/success", PaymentController, :success
     get "/payments/fail", PaymentController, :fail
 
+    # Billing (Pro 구독)
+    get "/billing/success", PaymentController, :billing_success
+    get "/billing/fail", PaymentController, :billing_fail
+
     # Sitemap
     get "/sitemap.xml", SitemapController, :index
   end
@@ -83,6 +87,11 @@ defmodule GanttPhoenixWeb.Router do
 
     # Payments
     post "/payments/orders", PaymentController, :create_order
+    post "/payments/billing-auth", PaymentController, :create_billing_auth
+
+    # Subscriptions
+    post "/subscriptions/cancel", PaymentController, :cancel_subscription
+    get "/subscriptions/:project_id", PaymentController, :get_subscription
   end
 
   # Enable LiveDashboard in development

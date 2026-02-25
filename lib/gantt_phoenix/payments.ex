@@ -60,9 +60,43 @@ defmodule GanttPhoenix.Payments do
     Repo.exists?(query)
   end
 
+  def create_billing_payment(project_id, order_id, amount, payment_key, toss_response) do
+    now = DateTime.utc_now() |> DateTime.truncate(:second)
+
+    %Payment{}
+    |> Payment.changeset(%{
+      order_id: order_id,
+      project_id: project_id,
+      plan: "pro",
+      amount: amount
+    })
+    |> Payment.confirm_changeset(%{
+      payment_key: payment_key,
+      status: "DONE",
+      method: toss_response["method"],
+      approved_at: parse_datetime(toss_response["approvedAt"]) || now,
+      toss_response: toss_response
+    })
+    |> Repo.insert()
+  end
+
+  def generate_billing_order_id(project_id) do
+    prefix = String.slice(project_id, 0, 8)
+    timestamp = System.system_time(:second)
+    "oh_pro_bill_#{prefix}_#{timestamp}"
+  end
+
   defp generate_order_id(plan, project_id) do
     prefix = String.slice(project_id, 0, 8)
     timestamp = System.system_time(:second)
     "oh_#{plan}_#{prefix}_#{timestamp}"
+  end
+
+  defp parse_datetime(nil), do: nil
+  defp parse_datetime(datetime_str) do
+    case DateTime.from_iso8601(datetime_str) do
+      {:ok, dt, _offset} -> DateTime.truncate(dt, :second)
+      _ -> nil
+    end
   end
 end

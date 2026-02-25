@@ -502,7 +502,7 @@
         }
 
         payBtn.disabled = true;
-        payBtn.textContent = '결제하기';
+        payBtn.textContent = plan === 'pro' ? '카드 등록 및 구독 시작' : '결제하기';
         selectedName.textContent = '';
         formError.textContent = '';
         createForm.classList.remove('expanded');
@@ -688,34 +688,57 @@
         var csrf = csrfMeta ? csrfMeta.content : '';
 
         try {
-            // 1. 주문 생성
-            var resp = await fetch('/api/payments/orders', {
-                method: 'POST',
-                credentials: 'include',
-                headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf },
-                body: JSON.stringify({ project_id: state.projectId, plan: state.plan })
-            });
-            var order = await resp.json();
+            if (state.plan === 'lifetime') {
+                // Lifetime: 단건 결제 (requestPayment)
+                var resp = await fetch('/api/payments/orders', {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf },
+                    body: JSON.stringify({ project_id: state.projectId, plan: state.plan })
+                });
+                var order = await resp.json();
 
-            if (!resp.ok) {
-                throw new Error(order.error || '주문 생성에 실패했습니다');
+                if (!resp.ok) {
+                    throw new Error(order.error || '주문 생성에 실패했습니다');
+                }
+
+                var tossPayments = TossPayments(order.clientKey);
+                var payment = tossPayments.payment({ customerKey: state.projectId });
+
+                await payment.requestPayment({
+                    method: 'CARD',
+                    amount: { currency: 'KRW', value: order.amount },
+                    orderId: order.orderId,
+                    orderName: order.orderName,
+                    successUrl: window.location.origin + '/payments/success',
+                    failUrl: window.location.origin + '/payments/fail'
+                });
+            } else {
+                // Pro: 빌링키 발급 (requestBillingAuth → 자동 구독)
+                var resp = await fetch('/api/payments/billing-auth', {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf },
+                    body: JSON.stringify({ project_id: state.projectId })
+                });
+                var data = await resp.json();
+
+                if (!resp.ok) {
+                    throw new Error(data.error || '인증 정보를 가져올 수 없습니다');
+                }
+
+                var tossPayments = TossPayments(data.clientKey);
+                var payment = tossPayments.payment({ customerKey: data.customerKey });
+
+                await payment.requestBillingAuth({
+                    method: 'CARD',
+                    successUrl: window.location.origin + '/billing/success',
+                    failUrl: window.location.origin + '/billing/fail'
+                });
             }
-
-            // 2. Toss SDK 결제창
-            var tossPayments = TossPayments(order.clientKey);
-            var payment = tossPayments.payment({ customerKey: state.projectId });
-
-            await payment.requestPayment({
-                method: 'CARD',
-                amount: { currency: 'KRW', value: order.amount },
-                orderId: order.orderId,
-                orderName: order.orderName,
-                successUrl: window.location.origin + '/payments/success',
-                failUrl: window.location.origin + '/payments/fail'
-            });
         } catch (e) {
             payBtn.disabled = false;
-            payBtn.textContent = '결제하기';
+            payBtn.textContent = state.plan === 'pro' ? '카드 등록 및 구독 시작' : '결제하기';
             if (e.code === 'USER_CANCEL') return;
             if (e.message) showError(e.message);
         }

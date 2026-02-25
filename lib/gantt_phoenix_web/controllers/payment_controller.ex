@@ -3,6 +3,7 @@ defmodule GanttPhoenixWeb.PaymentController do
 
   alias GanttPhoenix.Payments
   alias GanttPhoenix.Projects
+  alias GanttPhoenix.Subscriptions
   alias GanttPhoenix.TossPayments
 
   def create_order(conn, %{"project_id" => project_id, "plan" => plan}) do
@@ -83,8 +84,8 @@ defmodule GanttPhoenixWeb.PaymentController do
                 toss_response: toss_response
               })
 
-            # 프로젝트 프리미엄 활성화
-            activate_premium(payment.project_id)
+            # Lifetime 프리미엄 활성화
+            Projects.activate_premium(payment.project_id, "lifetime")
 
             conn
             |> put_root_layout(html: {GanttPhoenixWeb.Layouts, :introduce})
@@ -116,10 +117,135 @@ defmodule GanttPhoenixWeb.PaymentController do
     |> render(:fail, error_message: message)
   end
 
-  defp activate_premium(project_id) do
-    project = Projects.get_project!(project_id)
-    Projects.update_project(project, %{is_premium: true})
+  # ===========================================================================
+  # Billing (Pro 구독)
+  # ===========================================================================
+
+  def create_billing_auth(conn, %{"project_id" => project_id}) do
+    authorized = get_session(conn, :authorized_projects) || []
+
+    if project_id not in authorized do
+      conn |> put_status(403) |> json(%{error: "프로젝트 접근 권한이 없습니다."})
+    else
+      json(conn, %{
+        clientKey: TossPayments.client_key(),
+        customerKey: project_id
+      })
+    end
   end
+
+  def billing_success(conn, %{"authKey" => auth_key, "customerKey" => customer_key}) do
+    project_id = customer_key
+
+    with {:ok, billing_response} <- TossPayments.issue_billing_key(auth_key, customer_key),
+         billing_key <- billing_response["billingKey"],
+         order_id <- Payments.generate_billing_order_id(project_id),
+         amount <- Payments.plan_amount("pro"),
+         order_name <- Payments.plan_name("pro"),
+         {:ok, charge_response} <- TossPayments.charge_billing_key(billing_key, customer_key, amount, order_id, order_name) do
+
+      now = DateTime.utc_now() |> DateTime.truncate(:second)
+      period_end = DateTime.add(now, 30, :day) |> DateTime.truncate(:second)
+
+      # 구독 생성
+      {:ok, _subscription} =
+        Subscriptions.create_subscription(%{
+          project_id: project_id,
+          billing_key: billing_key,
+          customer_key: customer_key,
+          card_company: billing_response["card"]["company"],
+          card_number: billing_response["card"]["number"],
+          status: "active",
+          current_period_start: now,
+          current_period_end: period_end,
+          next_charge_at: period_end,
+          last_charged_at: now,
+          toss_response: billing_response
+        })
+
+      # 결제 기록 생성
+      payment_key = charge_response["paymentKey"]
+      {:ok, _payment} = Payments.create_billing_payment(project_id, order_id, amount, payment_key, charge_response)
+
+      # 프리미엄 활성화
+      Projects.activate_premium(project_id, "pro", period_end)
+
+      conn
+      |> put_root_layout(html: {GanttPhoenixWeb.Layouts, :introduce})
+      |> assign(:page_title, "구독 시작 - 오행시")
+      |> render(:billing_success,
+        project_id: project_id,
+        amount: amount,
+        card_company: billing_response["card"]["company"],
+        card_number: billing_response["card"]["number"],
+        period_end: period_end
+      )
+    else
+      {:error, %{body: body}} ->
+        conn
+        |> put_root_layout(html: {GanttPhoenixWeb.Layouts, :introduce})
+        |> assign(:page_title, "구독 실패 - 오행시")
+        |> render(:fail, error_message: body["message"] || "구독 등록에 실패했습니다.")
+    end
+  end
+
+  def billing_fail(conn, params) do
+    message = params["message"] || "카드 등록이 취소되었습니다."
+
+    conn
+    |> put_root_layout(html: {GanttPhoenixWeb.Layouts, :introduce})
+    |> assign(:page_title, "구독 실패 - 오행시")
+    |> render(:fail, error_message: message)
+  end
+
+  # ===========================================================================
+  # Subscription 관리
+  # ===========================================================================
+
+  def cancel_subscription(conn, %{"project_id" => project_id}) do
+    authorized = get_session(conn, :authorized_projects) || []
+
+    if project_id not in authorized do
+      conn |> put_status(403) |> json(%{error: "프로젝트 접근 권한이 없습니다."})
+    else
+      case Subscriptions.get_active_subscription(project_id) do
+        nil ->
+          conn |> put_status(404) |> json(%{error: "활성 구독이 없습니다."})
+
+        subscription ->
+          {:ok, updated} = Subscriptions.cancel_subscription(subscription)
+
+          json(conn, %{
+            status: "cancelled",
+            premium_until: updated.current_period_end && DateTime.to_iso8601(updated.current_period_end)
+          })
+      end
+    end
+  end
+
+  def get_subscription(conn, %{"project_id" => project_id}) do
+    case Subscriptions.get_subscription_by_project(project_id) do
+      nil ->
+        json(conn, %{subscription: nil})
+
+      subscription ->
+        json(conn, %{
+          subscription: %{
+            status: subscription.status,
+            card_company: subscription.card_company,
+            card_number: subscription.card_number,
+            current_period_start: subscription.current_period_start && DateTime.to_iso8601(subscription.current_period_start),
+            current_period_end: subscription.current_period_end && DateTime.to_iso8601(subscription.current_period_end),
+            next_charge_at: subscription.next_charge_at && DateTime.to_iso8601(subscription.next_charge_at),
+            cancelled_at: subscription.cancelled_at && DateTime.to_iso8601(subscription.cancelled_at)
+          }
+        })
+    end
+  end
+
+  # ===========================================================================
+  # Private
+  # ===========================================================================
 
   defp parse_datetime(nil), do: nil
 

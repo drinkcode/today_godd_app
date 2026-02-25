@@ -321,4 +321,74 @@ defmodule GanttPhoenix.Projects do
     |> Repo.update()
   end
 
+  # ===========================================================================
+  # Premium Management
+  # ===========================================================================
+
+  @doc "Activate premium with plan and optional expiration."
+  def activate_premium(project_id, plan, premium_until \\ nil) do
+    case Repo.get(Project, project_id) do
+      nil ->
+        {:error, :not_found}
+
+      project ->
+        result =
+          project
+          |> Project.changeset(%{is_premium: true, premium_plan: plan, premium_until: premium_until})
+          |> Repo.update()
+
+        case result do
+          {:ok, _} -> GanttPhoenix.Cache.invalidate_project(project_id)
+          _ -> :ok
+        end
+
+        result
+    end
+  end
+
+  @doc "Deactivate premium (when subscription expires)."
+  def deactivate_premium(project_id) do
+    case Repo.get(Project, project_id) do
+      nil ->
+        {:error, :not_found}
+
+      project ->
+        result =
+          project
+          |> Project.changeset(%{is_premium: false, premium_plan: nil, premium_until: nil})
+          |> Repo.update()
+
+        case result do
+          {:ok, _} -> GanttPhoenix.Cache.invalidate_project(project_id)
+          _ -> :ok
+        end
+
+        result
+    end
+  end
+
+  @doc "Deactivate projects whose Pro subscription has expired with no active subscription."
+  def deactivate_expired_pro do
+    now = DateTime.utc_now()
+
+    from(p in Project,
+      where:
+        p.is_premium == true and
+        p.premium_plan == "pro" and
+        not is_nil(p.premium_until) and
+        p.premium_until < ^now,
+      left_join: s in GanttPhoenix.Subscriptions.Subscription,
+        on: s.project_id == p.id and s.status == "active",
+      where: is_nil(s.id)
+    )
+    |> Repo.all()
+    |> Enum.each(fn project ->
+      project
+      |> Project.changeset(%{is_premium: false, premium_plan: nil, premium_until: nil})
+      |> Repo.update()
+
+      GanttPhoenix.Cache.invalidate_project(project.id)
+    end)
+  end
+
 end

@@ -16,6 +16,7 @@ defmodule GanttPhoenix.Application do
       GanttPhoenix.Cache,
       GanttPhoenix.RateLimiter,
       {Finch, name: GanttPhoenix.Finch},
+      GanttPhoenix.BillingScheduler,
       # Start to serve requests, typically the last entry
       GanttPhoenixWeb.Endpoint
     ]
