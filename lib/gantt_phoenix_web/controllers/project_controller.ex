@@ -12,6 +12,12 @@ defmodule GanttPhoenixWeb.ProjectController do
     json(conn, projects)
   end
 
+  def mine(conn, _params) do
+    authorized = get_session(conn, :authorized_projects) || []
+    projects = Projects.list_projects_by_ids(authorized)
+    json(conn, projects)
+  end
+
   def create(conn, %{"name" => name} = params) do
     name = String.trim(name)
     password = Map.get(params, "password")

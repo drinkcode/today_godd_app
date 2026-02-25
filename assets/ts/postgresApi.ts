@@ -108,6 +108,27 @@ const createPostgresApiService = () => {
                 throw error;
             }
         },
+
+        /**
+         * 내 프로젝트 목록 가져오기 (세션 기반)
+         */
+        getMyProjects: async (): Promise<any[]> => {
+            try {
+                const response = await fetch(`${window.location.origin}/api/projects/mine`, {
+                    method: 'GET',
+                    credentials: 'include',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                });
+
+                if (!response.ok) return [];
+                return await response.json();
+            } catch (error) {
+                console.error('내 프로젝트 목록 가져오기 실패:', error);
+                return [];
+            }
+        },
     
         /**
          * 프로젝트 생성

@@ -12,6 +12,7 @@ import { isMobile, initMobileEditor } from './mobileEditor';
 import { initDateRangePopover } from './dateRangePopover';
 import { initBatchActionToolbar } from './batchActions';
 import { initFilterBar } from './filterBar';
+import { addTask } from './tasks';
 
 // Side-effect imports: 이벤트 바인딩, G 네임스페이스, 프로젝트 매니저 초기화
 import './registry';
@@ -117,6 +118,11 @@ async function initializeApp(): Promise<void> {
     // 12. 간트 차트 렌더링 (모바일: refreshMobileEditor() 자동 호출)
     renderGantt();
 
+    // 12-1. 빈 프로젝트 온보딩 가이드
+    if (state.tasks.length === 0 && postgresApi.getCurrentProject()) {
+        showOnboardingOverlay();
+    }
+
     // 13. 태그 사이드바 초기화
     loadTagSidebarState();
     initTagSidebar();
@@ -136,6 +142,49 @@ async function initializeApp(): Promise<void> {
 
     // 16. 일괄 작업 Toolbar 초기화
     initBatchActionToolbar();
+}
+
+/* ===== 온보딩 가이드 ===== */
+
+function showOnboardingOverlay(): void {
+    const container = document.getElementById('taskListScrollable');
+    if (!container) return;
+
+    const overlay = document.createElement('div');
+    overlay.id = 'onboarding-overlay';
+    overlay.innerHTML = `
+        <div class="onboarding-content">
+            <div class="onboarding-icon">🎉</div>
+            <h3>프로젝트가 생성되었어요!</h3>
+            <p>첫 작업을 추가해서 시작해보세요</p>
+            <button class="btn btn-primary" id="onboarding-add-task">
+                ➕ 첫 작업 추가하기
+            </button>
+            <button class="btn btn-secondary" id="onboarding-add-sample">
+                📋 샘플 작업으로 시작하기
+            </button>
+        </div>
+    `;
+    container.appendChild(overlay);
+
+    document.getElementById('onboarding-add-task')?.addEventListener('click', async () => {
+        overlay.remove();
+        await addTask(null, 'task');
+    });
+
+    document.getElementById('onboarding-add-sample')?.addEventListener('click', async () => {
+        overlay.remove();
+        await addSampleTasks();
+    });
+}
+
+async function addSampleTasks(): Promise<void> {
+    const groupId = await addTask(null, 'group', '시작 가이드');
+    if (groupId) {
+        await addTask(groupId, 'task', '작업을 드래그하여 일정 변경하기');
+        await addTask(groupId, 'task', '작업을 클릭하여 상세 내용 편집하기');
+    }
+    await addTask(null, 'task', '나의 첫 작업');
 }
 
 /* ===== 키보드 단축키 도움말 기능 ===== */

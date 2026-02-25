@@ -6209,3 +6209,56 @@ body.gantt-layout {
         transform: scale(1.05);
     }
 }
+
+/* ===== 온보딩 가이드 ===== */
+#onboarding-overlay {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100%;
+    min-height: 300px;
+}
+.onboarding-content {
+    text-align: center;
+    padding: 40px 20px;
+}
+.onboarding-icon {
+    font-size: 48px;
+    margin-bottom: 12px;
+}
+.onboarding-content h3 {
+    margin: 0 0 8px;
+    font-size: 18px;
+    color: #333;
+}
+.onboarding-content p {
+    color: #666;
+    margin: 0 0 24px;
+    font-size: 14px;
+}
+.onboarding-content button {
+    display: block;
+    width: 100%;
+    max-width: 240px;
+    margin: 8px auto;
+    padding: 10px 16px;
+    border-radius: 6px;
+    font-size: 14px;
+    cursor: pointer;
+    border: none;
+    transition: background 0.2s;
+}
+.onboarding-content .btn-primary {
+    background: #4285f4;
+    color: white;
+}
+.onboarding-content .btn-primary:hover {
+    background: #357ae8;
+}
+.onboarding-content .btn-secondary {
+    background: #f0f0f0;
+    color: #333;
+}
+.onboarding-content .btn-secondary:hover {
+    background: #e0e0e0;
+}

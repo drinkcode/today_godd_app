@@ -40,6 +40,8 @@ const createProjectManager = () => {
 
     let modalElement: HTMLElement | null = null;
     let passwordModalElement: HTMLElement | null = null;
+    let menuElement: HTMLElement | null = null;        // 드롭다운 메뉴 요소
+    let menuBackdropElement: HTMLElement | null = null; // 모바일 메뉴 배경
     let currentProjects: Project[] = [];
     let currentProjectE2E: boolean = false; // E2E 활성 상태 추적
 
@@ -71,7 +73,7 @@ const createProjectManager = () => {
         projectButton.className = 'btn btn-secondary';
         projectButton.innerHTML = '🗂️ 프로젝트';
         projectButton.style.cssText = 'margin-left: 8px;';
-        projectButton.onclick = () => showProjectModal();
+        projectButton.onclick = (e) => { e.stopPropagation(); showProjectMenu(projectButton); };
 
         header.appendChild(projectButton);
 
@@ -84,7 +86,7 @@ const createProjectManager = () => {
         // 모바일 프로젝트 버튼 연결
         const mobileProjectBtn = document.getElementById('project-switch-btn-mobile');
         if (mobileProjectBtn) {
-            mobileProjectBtn.onclick = () => showProjectModal();
+            mobileProjectBtn.onclick = (e) => { e.stopPropagation(); showProjectMenu(mobileProjectBtn); };
         }
 
         updateProjectDisplay();
@@ -113,113 +115,263 @@ const createProjectManager = () => {
         }
     };
 
+    /* ===== 드롭다운 메뉴 ===== */
+
+    const handleOutsideMenuClick = (e: MouseEvent): void => {
+        if (menuElement && !menuElement.contains(e.target as Node)) {
+            closeProjectMenu();
+        }
+    };
+
+    const handleMenuEscape = (e: KeyboardEvent): void => {
+        if (e.key === 'Escape') {
+            closeProjectMenu();
+        }
+    };
+
+    const closeProjectMenu = (): void => {
+        if (menuElement) {
+            menuElement.remove();
+            menuElement = null;
+        }
+        if (menuBackdropElement) {
+            menuBackdropElement.remove();
+            menuBackdropElement = null;
+        }
+        document.removeEventListener('click', handleOutsideMenuClick);
+        document.removeEventListener('keydown', handleMenuEscape);
+    };
+
     /**
-     * 프로젝트 선택/생성 모달 표시
+     * 프로젝트 드롭다운 메뉴 표시
      */
-    const showProjectModal = async (): Promise<void> => {
-        // 기존 모달이 있으면 제거
-        if (modalElement) {
-            modalElement.remove();
+    const showProjectMenu = (triggerElement?: HTMLElement): void => {
+        // 이미 열려 있으면 토글(닫기)
+        if (menuElement) {
+            closeProjectMenu();
+            return;
         }
 
-        // 모달 생성
-        modalElement = document.createElement('div');
-        modalElement.className = 'modal project-modal';
-        modalElement.style.cssText = `
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(0, 0, 0, 0.7);
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            z-index: 10000;
-        `;
+        addStyles();
 
-        const modalContent = document.createElement('div');
-        modalContent.style.cssText = `
-            background: white;
-            border-radius: 8px;
-            padding: 20px;
-            width: 500px;
-            max-height: 80vh;
-            overflow-y: auto;
-        `;
-
-        // 현재 프로젝트 ID 확인
         const currentProjectId = postgresApi.getCurrentProject();
         const hasCurrentProject = !!currentProjectId;
 
+        menuElement = document.createElement('div');
+        menuElement.className = 'project-menu';
+
+        const items = [
+            { label: '새 프로젝트', icon: '➕', action: () => { closeProjectMenu(); showNewProjectModal(); }, disabled: false },
+            { label: '프로젝트 설정', icon: '⚙️', action: () => { closeProjectMenu(); showProjectSettingsModal(); }, disabled: !hasCurrentProject },
+            { label: '프로젝트 전체보기', icon: '📋', action: () => { closeProjectMenu(); window.location.href = '/projects'; }, disabled: false },
+        ];
+
+        items.forEach(item => {
+            const menuItem = document.createElement('button');
+            menuItem.className = 'project-menu-item';
+            if (item.disabled) menuItem.classList.add('disabled');
+            menuItem.disabled = item.disabled;
+            menuItem.innerHTML = `<span class="project-menu-icon">${item.icon}</span> ${item.label}`;
+            if (!item.disabled) {
+                menuItem.addEventListener('click', (e) => { e.stopPropagation(); item.action(); });
+            }
+            menuElement!.appendChild(menuItem);
+        });
+
+        document.body.appendChild(menuElement);
+
+        // 모바일: 하단 시트 스타일
+        const isMobile = window.innerWidth <= 768;
+        if (isMobile) {
+            menuBackdropElement = document.createElement('div');
+            menuBackdropElement.className = 'project-menu-backdrop';
+            menuBackdropElement.addEventListener('click', closeProjectMenu);
+            document.body.appendChild(menuBackdropElement);
+            menuElement.classList.add('project-menu-mobile');
+        } else {
+            // 데스크톱: 버튼 아래에 위치
+            const trigger = triggerElement || document.getElementById('project-switch-btn');
+            if (trigger) {
+                const rect = trigger.getBoundingClientRect();
+                menuElement.style.top = `${rect.bottom + 4}px`;
+                menuElement.style.left = `${rect.left}px`;
+
+                // 오른쪽 넘침 방지
+                const menuWidth = 220;
+                if (rect.left + menuWidth > window.innerWidth - 16) {
+                    menuElement.style.left = `${window.innerWidth - menuWidth - 16}px`;
+                }
+            }
+        }
+
+        // 외부 클릭/Escape 닫기
+        setTimeout(() => {
+            document.addEventListener('click', handleOutsideMenuClick);
+            document.addEventListener('keydown', handleMenuEscape);
+        }, 0);
+    };
+
+    /* ===== 모달 공통 유틸리티 ===== */
+
+    const closeModal = (): void => {
+        if (modalElement) {
+            modalElement.remove();
+            modalElement = null;
+        }
+    };
+
+    const createModalOverlay = (): HTMLElement => {
+        const overlay = document.createElement('div');
+        overlay.className = 'modal project-modal';
+        overlay.style.cssText = `
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.7); display: flex;
+            justify-content: center; align-items: center; z-index: 10000;
+        `;
+        return overlay;
+    };
+
+    const createModalContent = (): HTMLElement => {
+        const content = document.createElement('div');
+        content.style.cssText = `
+            background: white; border-radius: 8px; padding: 20px;
+            width: 500px; max-height: 80vh; overflow-y: auto;
+        `;
+        return content;
+    };
+
+    const setupModalCloseHandlers = (overlay: HTMLElement): void => {
+        // 배경 클릭으로 닫기
+        overlay.addEventListener('click', (e) => {
+            if (e.target === overlay) closeModal();
+        });
+        // Escape 닫기
+        const escHandler = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                closeModal();
+                document.removeEventListener('keydown', escHandler);
+            }
+        };
+        document.addEventListener('keydown', escHandler);
+    };
+
+    /* ===== 옵션 카드 공통 이벤트 리스너 ===== */
+
+    const setupOptionCardListeners = (container: HTMLElement, visibilityRadioName: string, securityRadioName: string, publicSecurityId: string, privateSecurityId: string): void => {
+        const optionCards = container.querySelectorAll('.option-card');
+        optionCards.forEach(card => {
+            card.addEventListener('click', () => {
+                const radioName = card.getAttribute('data-radio');
+                const radioValue = card.getAttribute('data-value');
+
+                // 같은 그룹의 다른 카드에서 selected 제거
+                const sameGroupCards = container.querySelectorAll(`.option-card[data-radio="${radioName}"]`);
+                sameGroupCards.forEach(c => c.classList.remove('selected'));
+
+                // 현재 카드에 selected 추가
+                card.classList.add('selected');
+
+                // 숨겨진 라디오 버튼 체크
+                const radio = card.querySelector(`input[name="${radioName}"][value="${radioValue}"]`) as HTMLInputElement;
+                if (radio) radio.checked = true;
+
+                // 공개/비공개 변경 시 외부인 접속 보안 옵션 토글
+                if (radioName === visibilityRadioName) {
+                    const publicSecurityOptions = container.querySelector(`#${publicSecurityId}`);
+                    const privateSecurityOptions = container.querySelector(`#${privateSecurityId}`);
+                    const isPublic = radioValue === 'public';
+
+                    if (publicSecurityOptions && privateSecurityOptions) {
+                        (publicSecurityOptions as HTMLElement).style.display = isPublic ? 'grid' : 'none';
+                        (privateSecurityOptions as HTMLElement).style.display = isPublic ? 'none' : 'grid';
+                    }
+
+                    // 기본값 선택 및 selected 클래스 추가
+                    const securityCards = container.querySelectorAll(`.option-card[data-radio="${securityRadioName}"]`);
+                    securityCards.forEach(c => c.classList.remove('selected'));
+
+                    if (isPublic) {
+                        const noPasswordCard = container.querySelector(`.option-card[data-value="no-password"][data-radio="${securityRadioName}"]`);
+                        const noPasswordRadio = container.querySelector(`input[name="${securityRadioName}"][value="no-password"]`) as HTMLInputElement;
+                        if (noPasswordCard && noPasswordRadio) {
+                            noPasswordCard.classList.add('selected');
+                            noPasswordRadio.checked = true;
+                        }
+                    } else {
+                        const linkOnlyCard = container.querySelector(`.option-card[data-value="link-only"][data-radio="${securityRadioName}"]`);
+                        const linkOnlyRadio = container.querySelector(`input[name="${securityRadioName}"][value="link-only"]`) as HTMLInputElement;
+                        if (linkOnlyCard && linkOnlyRadio) {
+                            linkOnlyCard.classList.add('selected');
+                            linkOnlyRadio.checked = true;
+                        }
+                    }
+                }
+            });
+        });
+    };
+
+    /* ===== 새 프로젝트 모달 ===== */
+
+    /**
+     * 새 프로젝트 생성 모달 표시
+     */
+    const showNewProjectModal = async (): Promise<void> => {
+        closeModal();
+
+        modalElement = createModalOverlay();
+        const modalContent = createModalContent();
+
         modalContent.innerHTML = `
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-                <h2 style="margin: 0;">프로젝트 선택</h2>
-                <a href="/projects" style="
-                    color: #FF4081;
-                    text-decoration: none;
-                    font-size: 14px;
-                    font-weight: 500;
-                    display: flex;
-                    align-items: center;
-                    gap: 4px;
-                ">
-                    전체 보기
-                    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-                        <path d="M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708z"/>
-                    </svg>
-                </a>
+                <h2 style="margin: 0;">새 프로젝트</h2>
+                <button class="project-modal-close" style="background:none;border:none;font-size:24px;cursor:pointer;color:#666;line-height:1;">&times;</button>
             </div>
-            <div class="tabs">
-                <button class="tab-btn active" data-tab="select">기존 프로젝트</button>
-                <button class="tab-btn" data-tab="create">새 프로젝트</button>
-                ${hasCurrentProject ? '<button class="tab-btn" data-tab="settings">프로젝트 설정</button>' : ''}
-            </div>
-
-            <div class="tab-content" id="select-tab">
-                <div id="project-list">
-                    <p>프로젝트 목록을 불러오는 중...</p>
+            <form id="create-project-form">
+                <div class="form-group">
+                    <label for="project-name">프로젝트 이름 *</label>
+                    <input type="text" id="project-name" placeholder="예: 2026년 상반기 프로젝트" required>
                 </div>
-            </div>
+                <div class="form-group">
+                    <label for="project-description">설명</label>
+                    <textarea id="project-description" rows="2" placeholder="프로젝트에 대한 간단한 설명 (선택사항)"></textarea>
+                </div>
 
-            <div class="tab-content" id="create-tab" style="display: none;">
-                <form id="create-project-form">
-                    <div class="form-group">
-                        <label for="project-name">프로젝트 이름 *</label>
-                        <input type="text" id="project-name" required>
+                <div class="form-group">
+                    <label for="project-password">프로젝트 비밀번호 *</label>
+                    <small style="display: block; color: #666; margin-bottom: 5px;">프로젝트 관리 및 편집에 사용됩니다</small>
+                    <div style="position: relative;">
+                        <input type="password" id="project-password" placeholder="비밀번호 입력" required style="padding-right: 40px;">
+                        <button type="button" id="toggle-password" style="
+                            position: absolute;
+                            right: 5px;
+                            top: 50%;
+                            transform: translateY(-50%);
+                            background: none;
+                            border: none;
+                            cursor: pointer;
+                            padding: 5px;
+                            color: #666;
+                        " title="비밀번호 표시/숨기기">
+                            <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" id="password-eye-icon">
+                                <path d="M10 4.5C5 4.5 1 10 1 10s4 5.5 9 5.5 9-5.5 9-5.5-4-5.5-9-5.5zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/>
+                                <path d="M10 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/>
+                                <path d="M2 2l16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                            </svg>
+                        </button>
                     </div>
-                    <div class="form-group">
-                        <label for="project-description">설명</label>
-                        <textarea id="project-description" rows="3"></textarea>
-                    </div>
+                </div>
 
-                    <!-- 프로젝트 비밀번호 (항상 필수) -->
-                    <div class="form-group">
-                        <label for="project-password">프로젝트 비밀번호 *</label>
-                        <small style="display: block; color: #666; margin-bottom: 5px;">관리/삭제 및 접속에 사용됩니다</small>
-                        <div style="position: relative;">
-                            <input type="password" id="project-password" placeholder="프로젝트 비밀번호 입력" required style="padding-right: 40px;">
-                            <button type="button" id="toggle-password" style="
-                                position: absolute;
-                                right: 5px;
-                                top: 50%;
-                                transform: translateY(-50%);
-                                background: none;
-                                border: none;
-                                cursor: pointer;
-                                padding: 5px;
-                                color: #666;
-                            " title="비밀번호 표시/숨기기">
-                                <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" id="password-eye-icon">
-                                    <path d="M10 4.5C5 4.5 1 10 1 10s4 5.5 9 5.5 9-5.5 9-5.5-4-5.5-9-5.5zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/>
-                                    <path d="M10 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/>
-                                    <path d="M2 2l16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                                </svg>
-                            </button>
-                        </div>
-                    </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 8px;">프로젝트 생성</button>
 
-                    <!-- 1단계: 공개 여부 -->
+                <!-- 고급 설정 토글 -->
+                <div style="text-align: center; margin-top: 16px;">
+                    <button type="button" id="toggle-advanced-settings" style="
+                        background: none; border: none; cursor: pointer;
+                        color: #999; font-size: 13px; padding: 4px 8px;
+                    ">고급 설정 <span id="advanced-arrow">▼</span></button>
+                </div>
+                <div id="advanced-settings" style="display: none; margin-top: 12px;">
+                    <!-- 공개 여부 -->
                     <div class="form-group">
                         <label style="display: block; margin-bottom: 16px; font-weight: bold; font-size: 15px;">공개 설정</label>
                         <div class="option-cards-grid">
@@ -241,11 +393,10 @@ const createProjectManager = () => {
                         </div>
                     </div>
 
-                    <!-- 2단계: 외부인 접속 보안 설정 -->
+                    <!-- 외부인 접속 보안 설정 -->
                     <div class="form-group">
                         <label style="display: block; margin-bottom: 16px; font-weight: bold; font-size: 15px;">외부인 접속 보안</label>
                         <div id="security-options">
-                            <!-- 공개 선택 시 옵션 -->
                             <div id="public-security-options" class="option-cards-grid">
                                 <div class="option-card selected" data-value="no-password" data-radio="security-level">
                                     <input type="radio" name="security-level" value="no-password" checked style="display: none;">
@@ -263,8 +414,6 @@ const createProjectManager = () => {
                                     <div class="card-description">비밀번호를 입력해야 프로젝트를 볼 수 있습니다</div>
                                 </div>
                             </div>
-
-                            <!-- 비공개 선택 시 옵션 -->
                             <div id="private-security-options" class="option-cards-grid" style="display: none;">
                                 <div class="option-card" data-value="link-only" data-radio="security-level">
                                     <input type="radio" name="security-level" value="link-only" style="display: none;">
@@ -281,181 +430,38 @@ const createProjectManager = () => {
                             </div>
                         </div>
                     </div>
+                </div>
+            </form>
 
-                    <button type="submit" class="btn btn-primary">프로젝트 생성</button>
-                </form>
+            <div style="text-align: center; margin-top: 16px; padding-top: 16px; border-top: 1px solid #eee;">
+                <span style="color: #999; font-size: 13px;">이미 프로젝트가 있나요?</span>
+                <button type="button" id="go-to-existing-projects" style="
+                    background: none; border: none; cursor: pointer;
+                    color: #4285f4; font-size: 13px; font-weight: 500;
+                    text-decoration: underline; padding: 0 4px;
+                ">기존 프로젝트 열기</button>
             </div>
-
-            ${hasCurrentProject ? `
-            <div class="tab-content" id="settings-tab" style="display: none;">
-                <h3>프로젝트 설정</h3>
-
-                <!-- 프로젝트 정보 편집 -->
-                <div class="settings-section">
-                    <h4>프로젝트 정보</h4>
-                    <form id="update-project-info-form">
-                        <div class="form-group">
-                            <label for="settings-project-name">프로젝트 이름 *</label>
-                            <input type="text" id="settings-project-name" required>
-                        </div>
-                        <div class="form-group">
-                            <label for="settings-project-description">설명</label>
-                            <textarea id="settings-project-description" rows="3"></textarea>
-                        </div>
-
-                        <!-- 공개 설정 -->
-                        <div class="form-group">
-                            <label style="display: block; margin-bottom: 16px; font-weight: bold; font-size: 15px;">공개 설정</label>
-                            <div class="option-cards-grid">
-                                <div class="option-card" data-value="public" data-radio="settings-visibility">
-                                    <input type="radio" name="settings-visibility" value="public" style="display: none;">
-                                    <div class="card-icon">🌐</div>
-                                    <div class="card-title">공개</div>
-                                    <div class="card-description">프로젝트 목록에 표시됩니다</div>
-                                </div>
-                                <div class="option-card" data-value="private" data-radio="settings-visibility">
-                                    <input type="radio" name="settings-visibility" value="private" style="display: none;">
-                                    <div class="card-icon">🔒</div>
-                                    <div class="card-title">
-                                        비공개
-                                        <span class="premium-badge-inline">Premium</span>
-                                    </div>
-                                    <div class="card-description">링크를 아는 사람만 접근할 수 있습니다</div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- 외부인 접속 보안 -->
-                        <div class="form-group">
-                            <label style="display: block; margin-bottom: 16px; font-weight: bold; font-size: 15px;">외부인 접속 보안</label>
-                            <div id="settings-security-options">
-                                <!-- 공개 선택 시 옵션 -->
-                                <div id="settings-public-security" class="option-cards-grid">
-                                    <div class="option-card" data-value="no-password" data-radio="settings-security">
-                                        <input type="radio" name="settings-security" value="no-password" style="display: none;">
-                                        <div class="card-icon">✓</div>
-                                        <div class="card-title">비밀번호 없이 접속</div>
-                                        <div class="card-description">누구나 자유롭게 프로젝트를 볼 수 있습니다</div>
-                                    </div>
-                                    <div class="option-card" data-value="password" data-radio="settings-security">
-                                        <input type="radio" name="settings-security" value="password" style="display: none;">
-                                        <div class="card-icon">🔑</div>
-                                        <div class="card-title">
-                                            비밀번호 필요
-                                            <span class="premium-badge-inline">Premium</span>
-                                        </div>
-                                        <div class="card-description">비밀번호를 입력해야 프로젝트를 볼 수 있습니다</div>
-                                    </div>
-                                </div>
-
-                                <!-- 비공개 선택 시 옵션 -->
-                                <div id="settings-private-security" class="option-cards-grid" style="display: none;">
-                                    <div class="option-card" data-value="link-only" data-radio="settings-security">
-                                        <input type="radio" name="settings-security" value="link-only" style="display: none;">
-                                        <div class="card-icon">🔗</div>
-                                        <div class="card-title">링크만으로 접속</div>
-                                        <div class="card-description">링크가 있으면 비밀번호 없이 볼 수 있습니다</div>
-                                    </div>
-                                    <div class="option-card" data-value="link-password" data-radio="settings-security">
-                                        <input type="radio" name="settings-security" value="link-password" style="display: none;">
-                                        <div class="card-icon">🔐</div>
-                                        <div class="card-title">링크 + 비밀번호</div>
-                                        <div class="card-description">링크와 비밀번호 모두 필요합니다</div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- 비밀번호 확인 -->
-                        <div class="form-group">
-                            <label for="settings-password">비밀번호 확인 *</label>
-                            <input type="password" id="settings-password" placeholder="프로젝트 비밀번호를 입력하세요" required>
-                            <p style="color: #666; font-size: 12px; margin-top: 5px;">
-                                설정을 변경하려면 프로젝트 비밀번호가 필요합니다.
-                            </p>
-                        </div>
-
-                        <button type="submit" class="btn btn-primary">정보 업데이트</button>
-                    </form>
-                </div>
-
-                <!-- 보안 설정 -->
-                <div class="settings-section">
-                    <h4>보안 설정</h4>
-                    <div id="password-management">
-                        <!-- 비밀번호 관리 UI가 동적으로 로드됨 -->
-                    </div>
-                </div>
-
-                <!-- E2E 암호화 설정 -->
-                <div class="settings-section" id="e2e-section">
-                    <h4>E2E 암호화 <span class="premium-badge-inline">Premium</span></h4>
-                    <p style="color: #666; font-size: 13px; margin-bottom: 15px;">
-                        활성화하면 태스크 이름과 설명이 암호화되어 서버에서도 읽을 수 없습니다.<br>
-                        비밀번호를 분실하면 데이터를 복구할 수 없으므로 복구키를 반드시 보관하세요.
-                    </p>
-                    <div id="e2e-status">
-                        <!-- 동적 렌더링 -->
-                    </div>
-                </div>
-
-                <!-- 위험 구역 -->
-                <div class="settings-section danger-zone">
-                    <h4>위험 구역</h4>
-                    <p style="color: #666; margin-bottom: 10px;">이 작업은 되돌릴 수 없습니다.</p>
-                    <button type="button" id="delete-project-btn" class="btn btn-danger">프로젝트 삭제</button>
-                </div>
-            </div>
-            ` : ''}
         `;
 
         modalElement.appendChild(modalContent);
         document.body.appendChild(modalElement);
-
-        // 스타일 추가
         addStyles();
+        setupModalCloseHandlers(modalElement);
 
-        // 이벤트 리스너 설정
-        setupModalEventListeners();
+        // 닫기 버튼
+        modalContent.querySelector('.project-modal-close')?.addEventListener('click', closeModal);
 
-        // 프로젝트 목록 로드
-        await loadProjectList();
-
-        // 설정 탭이 있으면 현재 프로젝트 정보 로드
-        if (hasCurrentProject) {
-            await loadProjectSettings();
-        }
+        // 생성 폼 이벤트
+        setupCreateFormEventListeners();
     };
 
     /**
-     * 모달 이벤트 리스너 설정
+     * 새 프로젝트 폼 이벤트 리스너 설정
      */
-    const setupModalEventListeners = (): void => {
+    const setupCreateFormEventListeners = (): void => {
         if (!modalElement) return;
 
-        // 탭 전환
-        const tabButtons = modalElement.querySelectorAll('.tab-btn');
-        tabButtons.forEach(btn => {
-            btn.addEventListener('click', (e) => {
-                const target = e.target as HTMLElement;
-                const tabName = target.dataset.tab;
-
-                // 모든 탭 비활성화
-                tabButtons.forEach(b => b.classList.remove('active'));
-                modalElement!.querySelectorAll('.tab-content').forEach(content => {
-                    (content as HTMLElement).style.display = 'none';
-                });
-
-                // 선택한 탭 활성화
-                target.classList.add('active');
-                const tabContent = modalElement!.querySelector(`#${tabName}-tab`);
-                if (tabContent) {
-                    (tabContent as HTMLElement).style.display = 'block';
-                }
-            });
-        });
-
-        // 프로젝트 생성 폼
+        // 폼 제출
         const createForm = modalElement.querySelector('#create-project-form');
         if (createForm) {
             createForm.addEventListener('submit', async (e) => {
@@ -464,54 +470,8 @@ const createProjectManager = () => {
             });
         }
 
-        // 카드 클릭 이벤트 처리
-        const optionCards = modalElement.querySelectorAll('.option-card');
-        optionCards.forEach(card => {
-            card.addEventListener('click', () => {
-                const radioName = card.getAttribute('data-radio');
-                const radioValue = card.getAttribute('data-value');
-
-                // 같은 그룹의 다른 카드에서 selected 제거
-                const sameGroupCards = modalElement.querySelectorAll(`.option-card[data-radio="${radioName}"]`);
-                sameGroupCards.forEach(c => c.classList.remove('selected'));
-
-                // 현재 카드에 selected 추가
-                card.classList.add('selected');
-
-                // 숨겨진 라디오 버튼 체크
-                const radio = card.querySelector(`input[name="${radioName}"][value="${radioValue}"]`) as HTMLInputElement;
-                if (radio) radio.checked = true;
-
-                // 공개/비공개 변경 시 외부인 접속 보안 옵션 토글
-                if (radioName === 'project-visibility') {
-                    const publicSecurityOptions = modalElement.querySelector('#public-security-options');
-                    const privateSecurityOptions = modalElement.querySelector('#private-security-options');
-                    const isPublic = radioValue === 'public';
-
-                    if (publicSecurityOptions && privateSecurityOptions) {
-                        publicSecurityOptions.style.display = isPublic ? 'grid' : 'none';
-                        privateSecurityOptions.style.display = isPublic ? 'none' : 'grid';
-                    }
-
-                    // 기본값 선택 및 selected 클래스 추가
-                    if (isPublic) {
-                        const noPasswordCard = modalElement.querySelector('.option-card[data-value="no-password"]');
-                        const noPasswordRadio = modalElement.querySelector('input[name="security-level"][value="no-password"]') as HTMLInputElement;
-                        if (noPasswordCard && noPasswordRadio) {
-                            noPasswordCard.classList.add('selected');
-                            noPasswordRadio.checked = true;
-                        }
-                    } else {
-                        const linkOnlyCard = modalElement.querySelector('.option-card[data-value="link-only"]');
-                        const linkOnlyRadio = modalElement.querySelector('input[name="security-level"][value="link-only"]') as HTMLInputElement;
-                        if (linkOnlyCard && linkOnlyRadio) {
-                            linkOnlyCard.classList.add('selected');
-                            linkOnlyRadio.checked = true;
-                        }
-                    }
-                }
-            });
-        });
+        // 옵션 카드 이벤트
+        setupOptionCardListeners(modalElement, 'project-visibility', 'security-level', 'public-security-options', 'private-security-options');
 
         // 비밀번호 표시/숨기기 토글
         const togglePasswordBtn = modalElement.querySelector('#toggle-password');
@@ -523,15 +483,12 @@ const createProjectManager = () => {
                 const isPassword = passwordInput.type === 'password';
                 passwordInput.type = isPassword ? 'text' : 'password';
 
-                // 아이콘 변경
                 if (isPassword) {
-                    // 눈 뜰 아이콘 (비밀번호 보임)
                     eyeIcon.innerHTML = `
                         <path d="M10 4.5C5 4.5 1 10 1 10s4 5.5 9 5.5 9-5.5 9-5.5-4-5.5-9-5.5zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/>
                         <path d="M10 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/>
                     `;
                 } else {
-                    // 눈 감긴 아이콘 (비밀번호 숨김)
                     eyeIcon.innerHTML = `
                         <path d="M10 4.5C5 4.5 1 10 1 10s4 5.5 9 5.5 9-5.5 9-5.5-4-5.5-9-5.5zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/>
                         <path d="M10 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/>
@@ -540,7 +497,231 @@ const createProjectManager = () => {
                 }
             });
         }
+
+        // 고급 설정 토글
+        const toggleAdvancedBtn = modalElement.querySelector('#toggle-advanced-settings');
+        const advancedSettings = modalElement.querySelector('#advanced-settings') as HTMLElement;
+        const advancedArrow = modalElement.querySelector('#advanced-arrow');
+        if (toggleAdvancedBtn && advancedSettings && advancedArrow) {
+            toggleAdvancedBtn.addEventListener('click', () => {
+                const isHidden = advancedSettings.style.display === 'none';
+                advancedSettings.style.display = isHidden ? 'block' : 'none';
+                advancedArrow.textContent = isHidden ? '▲' : '▼';
+            });
+        }
+
+        // 기존 프로젝트 열기 버튼
+        const goToExistingBtn = modalElement.querySelector('#go-to-existing-projects');
+        if (goToExistingBtn) {
+            goToExistingBtn.addEventListener('click', () => {
+                showProjectSelectionModal();
+            });
+        }
     };
+
+    /* ===== 프로젝트 설정 모달 ===== */
+
+    /**
+     * 프로젝트 설정 모달 표시
+     */
+    const showProjectSettingsModal = async (): Promise<void> => {
+        const currentProjectId = postgresApi.getCurrentProject();
+        if (!currentProjectId) return;
+
+        closeModal();
+
+        modalElement = createModalOverlay();
+        const modalContent = createModalContent();
+
+        modalContent.innerHTML = `
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2 style="margin: 0;">프로젝트 설정</h2>
+                <button class="project-modal-close" style="background:none;border:none;font-size:24px;cursor:pointer;color:#666;line-height:1;">&times;</button>
+            </div>
+
+            <!-- 프로젝트 정보 편집 -->
+            <div class="settings-section">
+                <h4>프로젝트 정보</h4>
+                <form id="update-project-info-form">
+                    <div class="form-group">
+                        <label for="settings-project-name">프로젝트 이름 *</label>
+                        <input type="text" id="settings-project-name" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="settings-project-description">설명</label>
+                        <textarea id="settings-project-description" rows="3"></textarea>
+                    </div>
+
+                    <!-- 공개 설정 -->
+                    <div class="form-group">
+                        <label style="display: block; margin-bottom: 16px; font-weight: bold; font-size: 15px;">공개 설정</label>
+                        <div class="option-cards-grid">
+                            <div class="option-card" data-value="public" data-radio="settings-visibility">
+                                <input type="radio" name="settings-visibility" value="public" style="display: none;">
+                                <div class="card-icon">🌐</div>
+                                <div class="card-title">공개</div>
+                                <div class="card-description">프로젝트 목록에 표시됩니다</div>
+                            </div>
+                            <div class="option-card" data-value="private" data-radio="settings-visibility">
+                                <input type="radio" name="settings-visibility" value="private" style="display: none;">
+                                <div class="card-icon">🔒</div>
+                                <div class="card-title">
+                                    비공개
+                                    <span class="premium-badge-inline">Premium</span>
+                                </div>
+                                <div class="card-description">링크를 아는 사람만 접근할 수 있습니다</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 외부인 접속 보안 -->
+                    <div class="form-group">
+                        <label style="display: block; margin-bottom: 16px; font-weight: bold; font-size: 15px;">외부인 접속 보안</label>
+                        <div id="settings-security-options">
+                            <!-- 공개 선택 시 옵션 -->
+                            <div id="settings-public-security" class="option-cards-grid">
+                                <div class="option-card" data-value="no-password" data-radio="settings-security">
+                                    <input type="radio" name="settings-security" value="no-password" style="display: none;">
+                                    <div class="card-icon">✓</div>
+                                    <div class="card-title">비밀번호 없이 접속</div>
+                                    <div class="card-description">누구나 자유롭게 프로젝트를 볼 수 있습니다</div>
+                                </div>
+                                <div class="option-card" data-value="password" data-radio="settings-security">
+                                    <input type="radio" name="settings-security" value="password" style="display: none;">
+                                    <div class="card-icon">🔑</div>
+                                    <div class="card-title">
+                                        비밀번호 필요
+                                        <span class="premium-badge-inline">Premium</span>
+                                    </div>
+                                    <div class="card-description">비밀번호를 입력해야 프로젝트를 볼 수 있습니다</div>
+                                </div>
+                            </div>
+
+                            <!-- 비공개 선택 시 옵션 -->
+                            <div id="settings-private-security" class="option-cards-grid" style="display: none;">
+                                <div class="option-card" data-value="link-only" data-radio="settings-security">
+                                    <input type="radio" name="settings-security" value="link-only" style="display: none;">
+                                    <div class="card-icon">🔗</div>
+                                    <div class="card-title">링크만으로 접속</div>
+                                    <div class="card-description">링크가 있으면 비밀번호 없이 볼 수 있습니다</div>
+                                </div>
+                                <div class="option-card" data-value="link-password" data-radio="settings-security">
+                                    <input type="radio" name="settings-security" value="link-password" style="display: none;">
+                                    <div class="card-icon">🔐</div>
+                                    <div class="card-title">링크 + 비밀번호</div>
+                                    <div class="card-description">링크와 비밀번호 모두 필요합니다</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 비밀번호 확인 -->
+                    <div class="form-group">
+                        <label for="settings-password">비밀번호 확인 *</label>
+                        <input type="password" id="settings-password" placeholder="프로젝트 비밀번호를 입력하세요" required>
+                        <p style="color: #666; font-size: 12px; margin-top: 5px;">
+                            설정을 변경하려면 프로젝트 비밀번호가 필요합니다.
+                        </p>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">정보 업데이트</button>
+                </form>
+            </div>
+
+            <!-- 보안 설정 -->
+            <div class="settings-section">
+                <h4>보안 설정</h4>
+                <div id="password-management">
+                    <!-- 비밀번호 관리 UI가 동적으로 로드됨 -->
+                </div>
+            </div>
+
+            <!-- E2E 암호화 설정 -->
+            <div class="settings-section" id="e2e-section">
+                <h4>E2E 암호화 <span class="premium-badge-inline">Premium</span></h4>
+                <p style="color: #666; font-size: 13px; margin-bottom: 15px;">
+                    활성화하면 태스크 이름과 설명이 암호화되어 서버에서도 읽을 수 없습니다.<br>
+                    비밀번호를 분실하면 데이터를 복구할 수 없으므로 복구키를 반드시 보관하세요.
+                </p>
+                <div id="e2e-status">
+                    <!-- 동적 렌더링 -->
+                </div>
+            </div>
+
+            <!-- 위험 구역 -->
+            <div class="settings-section danger-zone">
+                <h4>위험 구역</h4>
+                <p style="color: #666; margin-bottom: 10px;">이 작업은 되돌릴 수 없습니다.</p>
+                <button type="button" id="delete-project-btn" class="btn btn-danger">프로젝트 삭제</button>
+            </div>
+        `;
+
+        modalElement.appendChild(modalContent);
+        document.body.appendChild(modalElement);
+        addStyles();
+        setupModalCloseHandlers(modalElement);
+
+        // 닫기 버튼
+        modalContent.querySelector('.project-modal-close')?.addEventListener('click', closeModal);
+
+        // 프로젝트 설정 로드
+        await loadProjectSettings();
+    };
+
+    /* ===== 프로젝트 선택 모달 (초기 진입/폴백용) ===== */
+
+    /**
+     * 프로젝트 선택 모달 표시 (URL 직접 접속 실패 시, 초기 진입 시 사용)
+     */
+    const showProjectSelectionModal = async (): Promise<void> => {
+        closeModal();
+
+        modalElement = createModalOverlay();
+        const modalContent = createModalContent();
+
+        modalContent.innerHTML = `
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2 style="margin: 0;">프로젝트 선택</h2>
+                <a href="/projects" style="
+                    color: #FF4081;
+                    text-decoration: none;
+                    font-size: 14px;
+                    font-weight: 500;
+                    display: flex;
+                    align-items: center;
+                    gap: 4px;
+                ">
+                    전체 보기
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                        <path d="M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708z"/>
+                    </svg>
+                </a>
+            </div>
+            <div id="project-list">
+                <p>프로젝트 목록을 불러오는 중...</p>
+            </div>
+            <div style="margin-top: 16px; text-align: center;">
+                <button id="project-selection-create-btn" class="btn btn-primary" style="width: 100%;">
+                    ➕ 새 프로젝트 만들기
+                </button>
+            </div>
+        `;
+
+        modalElement.appendChild(modalContent);
+        document.body.appendChild(modalElement);
+        addStyles();
+
+        // "새 프로젝트 만들기" 버튼
+        modalContent.querySelector('#project-selection-create-btn')?.addEventListener('click', () => {
+            showNewProjectModal();
+        });
+
+        // 프로젝트 목록 로드
+        await loadProjectList();
+    };
+
+    // 하위 호환성 별칭
+    const showProjectModal = showProjectSelectionModal;
 
     /**
      * 프로젝트 설정 로드
@@ -579,8 +760,8 @@ const createProjectManager = () => {
                 });
 
                 // 외부인 접속 보안 옵션 토글
-                const settingsPublicSecurity = modalElement?.querySelector('#settings-public-security');
-                const settingsPrivateSecurity = modalElement?.querySelector('#settings-private-security');
+                const settingsPublicSecurity = modalElement?.querySelector('#settings-public-security') as HTMLElement | null;
+                const settingsPrivateSecurity = modalElement?.querySelector('#settings-private-security') as HTMLElement | null;
                 if (settingsPublicSecurity && settingsPrivateSecurity) {
                     settingsPublicSecurity.style.display = isPublic ? 'grid' : 'none';
                     settingsPrivateSecurity.style.display = isPublic ? 'none' : 'grid';
@@ -919,61 +1100,13 @@ const createProjectManager = () => {
      * 설정 탭 이벤트 리스너 설정
      */
     const setupSettingsEventListeners = (): void => {
-        // 설정 탭 카드 클릭 이벤트
-        const settingsCards = document.querySelectorAll('#settings-tab .option-card');
-        settingsCards.forEach(card => {
-            card.addEventListener('click', () => {
-                const radioName = card.getAttribute('data-radio');
-                const radioValue = card.getAttribute('data-value');
+        if (!modalElement) return;
 
-                // 같은 그룹의 다른 카드에서 selected 제거
-                const sameGroupCards = document.querySelectorAll(`#settings-tab .option-card[data-radio="${radioName}"]`);
-                sameGroupCards.forEach(c => c.classList.remove('selected'));
-
-                // 현재 카드에 selected 추가
-                card.classList.add('selected');
-
-                // 숨겨진 라디오 버튼 체크
-                const radio = card.querySelector(`input[name="${radioName}"][value="${radioValue}"]`) as HTMLInputElement;
-                if (radio) radio.checked = true;
-
-                // 공개/비공개 변경 시 외부인 접속 보안 옵션 토글
-                if (radioName === 'settings-visibility') {
-                    const settingsPublicSecurity = document.querySelector('#settings-public-security');
-                    const settingsPrivateSecurity = document.querySelector('#settings-private-security');
-                    const isPublic = radioValue === 'public';
-
-                    if (settingsPublicSecurity && settingsPrivateSecurity) {
-                        settingsPublicSecurity.style.display = isPublic ? 'grid' : 'none';
-                        settingsPrivateSecurity.style.display = isPublic ? 'none' : 'grid';
-                    }
-
-                    // 기본값 선택 및 selected 클래스 추가
-                    if (isPublic) {
-                        const noPasswordCard = document.querySelector('#settings-tab .option-card[data-value="no-password"]');
-                        const noPasswordRadio = document.querySelector('input[name="settings-security"][value="no-password"]') as HTMLInputElement;
-                        if (noPasswordCard && noPasswordRadio) {
-                            // 모든 보안 카드에서 selected 제거
-                            document.querySelectorAll('#settings-tab .option-card[data-radio="settings-security"]').forEach(c => c.classList.remove('selected'));
-                            noPasswordCard.classList.add('selected');
-                            noPasswordRadio.checked = true;
-                        }
-                    } else {
-                        const linkOnlyCard = document.querySelector('#settings-tab .option-card[data-value="link-only"]');
-                        const linkOnlyRadio = document.querySelector('input[name="settings-security"][value="link-only"]') as HTMLInputElement;
-                        if (linkOnlyCard && linkOnlyRadio) {
-                            // 모든 보안 카드에서 selected 제거
-                            document.querySelectorAll('#settings-tab .option-card[data-radio="settings-security"]').forEach(c => c.classList.remove('selected'));
-                            linkOnlyCard.classList.add('selected');
-                            linkOnlyRadio.checked = true;
-                        }
-                    }
-                }
-            });
-        });
+        // 옵션 카드 이벤트 (공통 유틸리티 사용)
+        setupOptionCardListeners(modalElement, 'settings-visibility', 'settings-security', 'settings-public-security', 'settings-private-security');
 
         // 프로젝트 정보 업데이트 폼
-        const updateInfoForm = document.getElementById('update-project-info-form');
+        const updateInfoForm = modalElement.querySelector('#update-project-info-form');
         if (updateInfoForm) {
             updateInfoForm.addEventListener('submit', async (e) => {
                 e.preventDefault();
@@ -982,7 +1115,7 @@ const createProjectManager = () => {
         }
 
         // 비밀번호 변경 폼
-        const changePasswordForm = document.getElementById('change-password-form');
+        const changePasswordForm = modalElement.querySelector('#change-password-form');
         if (changePasswordForm) {
             changePasswordForm.addEventListener('submit', async (e) => {
                 e.preventDefault();
@@ -991,7 +1124,7 @@ const createProjectManager = () => {
         }
 
         // 프로젝트 삭제 버튼
-        const deleteBtn = document.getElementById('delete-project-btn');
+        const deleteBtn = modalElement.querySelector('#delete-project-btn');
         if (deleteBtn) {
             deleteBtn.addEventListener('click', async () => {
                 await deleteProject();
@@ -1145,12 +1278,12 @@ const createProjectManager = () => {
         if (!listContainer) return;
 
         try {
-            // 공개 프로젝트 목록 가져오기 (최신 10개만)
-            const allProjects = await postgresApi.getProjects();
-            currentProjects = allProjects.slice(0, 10);
+            // 1. 내 프로젝트 (세션 기반)
+            const myProjects = await postgresApi.getMyProjects();
+            currentProjects = myProjects;
 
-            // 최근 사용한 프로젝트 목록 가져오기 (새 형식 우선, 하위 호환성)
-            let recentProjects = JSON.parse(localStorage.getItem('recentProjectsWithNames') || '[]');
+            // 2. localStorage 최근 프로젝트 (세션 만료 대비 폴백)
+            let recentProjects: any[] = JSON.parse(localStorage.getItem('recentProjectsWithNames') || '[]');
 
             // 하위 호환성: 기존 형식이 있으면 변환
             if (recentProjects.length === 0) {
@@ -1164,50 +1297,54 @@ const createProjectManager = () => {
                 }
             }
 
-            if (currentProjects.length === 0 && recentProjects.length === 0) {
-                listContainer.innerHTML = '<p>사용 가능한 프로젝트가 없습니다. 새 프로젝트를 생성해주세요.</p>';
+            // 세션에 없는 최근 프로젝트만 추출
+            const myIds = new Set(myProjects.map((p: any) => p.id));
+            const extraRecent = recentProjects.filter((p: any) => !myIds.has(p.id));
+
+            if (myProjects.length === 0 && extraRecent.length === 0) {
+                listContainer.innerHTML = '<p style="text-align:center; color:#888; padding:24px 0;">아직 프로젝트가 없습니다. 새 프로젝트를 만들어보세요.</p>';
                 return;
             }
 
             let html = '<div class="project-list">';
 
-            // 최근 사용한 프로젝트
-            if (recentProjects.length > 0) {
-                html += '<h4>최근 사용한 프로젝트</h4>';
-                recentProjects.forEach((project: any) => {
-                    // 공개 프로젝트 목록에서 이름 찾기
-                    const publicProject = currentProjects.find(p => p.id === project.id);
-                    const projectName = project.name || publicProject?.name || '이름 없음';
-                    const isPrivate = !publicProject;
-
-                    html += `
-                        <div class="project-item" data-project-id="${project.id}">
-                            <div class="project-info">
-                                <strong>${projectName}</strong>
-                                ${isPrivate ? '<small style="color: #666;">비공개 프로젝트</small>' : ''}
-                            </div>
-                            <button class="btn btn-sm btn-primary select-project-btn">선택</button>
-                        </div>
-                    `;
-                });
-            }
-
-            // 공개 프로젝트
-            if (currentProjects.length > 0) {
-                html += '<h4>공개 프로젝트 (최신 10개)</h4>';
-                currentProjects.forEach(project => {
+            // 내 프로젝트
+            if (myProjects.length > 0) {
+                html += '<h4>내 프로젝트</h4>';
+                myProjects.forEach((project: any) => {
                     html += `
                         <div class="project-item" data-project-id="${project.id}">
                             <div class="project-info">
                                 <strong>${project.name}</strong>
                                 ${project.description ? `<small>${project.description}</small>` : ''}
-                                <small>생성일: ${new Date(project.created_at).toLocaleDateString()}</small>
                             </div>
                             <button class="btn btn-sm btn-primary select-project-btn">선택</button>
                         </div>
                     `;
                 });
             }
+
+            // localStorage에만 있는 프로젝트 (세션 만료된 것)
+            if (extraRecent.length > 0) {
+                html += '<h4>최근 접속</h4>';
+                extraRecent.forEach((project: any) => {
+                    const projectName = project.name || '이름 없음';
+                    html += `
+                        <div class="project-item" data-project-id="${project.id}">
+                            <div class="project-info">
+                                <strong>${projectName}</strong>
+                                <small style="color: #999;">세션 만료됨</small>
+                            </div>
+                            <button class="btn btn-sm btn-primary select-project-btn">선택</button>
+                        </div>
+                    `;
+                });
+            }
+
+            // 공개 프로젝트 링크
+            html += `<div style="text-align:center; margin-top:16px; padding-top:16px; border-top:1px solid var(--border-color, #eee);">
+                <a href="/projects" style="color:#4285f4; font-size:13px; text-decoration:none;">공개 프로젝트 둘러보기 →</a>
+            </div>`;
 
             html += '</div>';
             listContainer.innerHTML = html;
@@ -1698,33 +1835,6 @@ const createProjectManager = () => {
         const style = document.createElement('style');
         style.id = 'project-manager-styles';
         style.textContent = `
-            .project-modal .tabs {
-                display: flex;
-                gap: 10px;
-                margin: 20px 0;
-                border-bottom: 2px solid #e0e0e0;
-            }
-
-            .project-modal .tab-btn {
-                padding: 10px 20px;
-                background: none;
-                border: none;
-                cursor: pointer;
-                font-size: 16px;
-                color: #666;
-                transition: color 0.3s;
-            }
-
-            .project-modal .tab-btn.active {
-                color: #4285f4;
-                border-bottom: 3px solid #4285f4;
-                margin-bottom: -2px;
-            }
-
-            .project-modal .tab-content {
-                padding: 20px 0;
-            }
-
             .project-modal .form-group {
                 margin-bottom: 15px;
             }
@@ -1941,6 +2051,76 @@ const createProjectManager = () => {
                     grid-template-columns: 1fr;
                 }
             }
+
+            /* 프로젝트 드롭다운 메뉴 */
+            .project-menu {
+                position: fixed;
+                background: white;
+                border-radius: 8px;
+                box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+                border: 1px solid #e0e0e0;
+                z-index: 10000;
+                min-width: 200px;
+                padding: 6px 0;
+                animation: projectMenuFadeIn 0.15s ease-out;
+            }
+            @keyframes projectMenuFadeIn {
+                from { opacity: 0; transform: translateY(-4px); }
+                to { opacity: 1; transform: translateY(0); }
+            }
+            .project-menu-item {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                width: 100%;
+                padding: 10px 16px;
+                border: none;
+                background: none;
+                cursor: pointer;
+                font-size: 14px;
+                text-align: left;
+                color: #333;
+                transition: background 0.15s;
+            }
+            .project-menu-item:hover:not(.disabled) {
+                background: #f5f5f5;
+            }
+            .project-menu-item.disabled {
+                color: #bbb;
+                cursor: not-allowed;
+            }
+            .project-menu-icon {
+                font-size: 16px;
+                width: 20px;
+                text-align: center;
+            }
+            .project-menu-backdrop {
+                position: fixed;
+                top: 0; left: 0; right: 0; bottom: 0;
+                background: rgba(0, 0, 0, 0.3);
+                z-index: 9999;
+            }
+
+            /* 모바일: 하단 시트 스타일 */
+            .project-menu.project-menu-mobile {
+                position: fixed !important;
+                bottom: 0 !important;
+                left: 0 !important;
+                right: 0 !important;
+                top: auto !important;
+                border-radius: 12px 12px 0 0 !important;
+                min-width: 100% !important;
+                padding: 12px 0 env(safe-area-inset-bottom, 12px) !important;
+                animation: projectMenuSlideUp 0.2s ease-out;
+            }
+            @keyframes projectMenuSlideUp {
+                from { opacity: 0; transform: translateY(100%); }
+                to { opacity: 1; transform: translateY(0); }
+            }
+            .project-menu-mobile .project-menu-item {
+                padding: 14px 20px !important;
+                font-size: 16px !important;
+            }
         `;
         document.head.appendChild(style);
     };
@@ -1971,8 +2151,8 @@ const createProjectManager = () => {
             // Promise를 저장하여 initializeApp()에서 await 가능
             initPromise = selectProjectFromUrl(projectIdFromUrl);
         } else {
-            // URL에 프로젝트 ID가 없으면 항상 프로젝트 선택 모달 표시
-            showProjectModal();
+            // URL에 프로젝트 ID가 없으면 프로젝트 생성 모달 표시
+            showNewProjectModal();
         }
 
         // 프로젝트 전환 버튼 추가
@@ -1985,7 +2165,7 @@ const createProjectManager = () => {
             if (projectId) {
                 selectProjectFromUrl(projectId);
             } else {
-                showProjectModal();
+                showNewProjectModal();
             }
         });
     };
@@ -1998,6 +2178,9 @@ const createProjectManager = () => {
 
     return {
         showProjectModal,
+        showProjectMenu,
+        showNewProjectModal,
+        showProjectSettingsModal,
         getInitPromise: () => initPromise,
     };
 };

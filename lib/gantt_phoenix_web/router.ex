@@ -42,6 +42,7 @@ defmodule GanttPhoenixWeb.Router do
 
     # Projects
     get "/projects", ProjectController, :index
+    get "/projects/mine", ProjectController, :mine
     post "/projects", ProjectController, :create
     get "/projects/:id/info", ProjectController, :info
     post "/projects/:id/auth", ProjectController, :auth

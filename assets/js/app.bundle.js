@@ -8088,6 +8088,25 @@
             }
           },
           /**
+           * 내 프로젝트 목록 가져오기 (세션 기반)
+           */
+          getMyProjects: async () => {
+            try {
+              const response = await fetch(`${window.location.origin}/api/projects/mine`, {
+                method: "GET",
+                credentials: "include",
+                headers: {
+                  "Content-Type": "application/json"
+                }
+              });
+              if (!response.ok) return [];
+              return await response.json();
+            } catch (error) {
+              console.error("\uB0B4 \uD504\uB85C\uC81D\uD2B8 \uBAA9\uB85D \uAC00\uC838\uC624\uAE30 \uC2E4\uD328:", error);
+              return [];
+            }
+          },
+          /**
            * 프로젝트 생성
            */
           createProject: async (name, description, password, isPublic = true, isPremium = false, requirePasswordForAccess = false) => {
@@ -18083,6 +18102,9 @@
     });
   }
 
+  // ts/main.ts
+  init_tasks();
+
   // ts/registry.ts
   init_config();
   init_utils();
@@ -18188,6 +18210,8 @@
   var createProjectManager = () => {
     let modalElement = null;
     let passwordModalElement = null;
+    let menuElement = null;
+    let menuBackdropElement = null;
     let currentProjects = [];
     let currentProjectE2E = false;
     const selectProjectFromUrl = async (projectId) => {
@@ -18206,7 +18230,10 @@
       projectButton.className = "btn btn-secondary";
       projectButton.innerHTML = "\u{1F5C2}\uFE0F \uD504\uB85C\uC81D\uD2B8";
       projectButton.style.cssText = "margin-left: 8px;";
-      projectButton.onclick = () => showProjectModal();
+      projectButton.onclick = (e) => {
+        e.stopPropagation();
+        showProjectMenu(projectButton);
+      };
       header.appendChild(projectButton);
       const projectDisplay = document.createElement("span");
       projectDisplay.id = "current-project-display";
@@ -18214,7 +18241,10 @@
       header.appendChild(projectDisplay);
       const mobileProjectBtn = document.getElementById("project-switch-btn-mobile");
       if (mobileProjectBtn) {
-        mobileProjectBtn.onclick = () => showProjectModal();
+        mobileProjectBtn.onclick = (e) => {
+          e.stopPropagation();
+          showProjectMenu(mobileProjectBtn);
+        };
       }
       updateProjectDisplay();
     };
@@ -18231,103 +18261,222 @@
         mobileDisplay.textContent = projectText;
       }
     };
-    const showProjectModal = async () => {
-      if (modalElement) {
-        modalElement.remove();
+    const handleOutsideMenuClick = (e) => {
+      if (menuElement && !menuElement.contains(e.target)) {
+        closeProjectMenu();
       }
-      modalElement = document.createElement("div");
-      modalElement.className = "modal project-modal";
-      modalElement.style.cssText = `
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(0, 0, 0, 0.7);
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            z-index: 10000;
-        `;
-      const modalContent = document.createElement("div");
-      modalContent.style.cssText = `
-            background: white;
-            border-radius: 8px;
-            padding: 20px;
-            width: 500px;
-            max-height: 80vh;
-            overflow-y: auto;
-        `;
+    };
+    const handleMenuEscape = (e) => {
+      if (e.key === "Escape") {
+        closeProjectMenu();
+      }
+    };
+    const closeProjectMenu = () => {
+      if (menuElement) {
+        menuElement.remove();
+        menuElement = null;
+      }
+      if (menuBackdropElement) {
+        menuBackdropElement.remove();
+        menuBackdropElement = null;
+      }
+      document.removeEventListener("click", handleOutsideMenuClick);
+      document.removeEventListener("keydown", handleMenuEscape);
+    };
+    const showProjectMenu = (triggerElement) => {
+      if (menuElement) {
+        closeProjectMenu();
+        return;
+      }
+      addStyles();
       const currentProjectId = postgresApi.getCurrentProject();
       const hasCurrentProject = !!currentProjectId;
+      menuElement = document.createElement("div");
+      menuElement.className = "project-menu";
+      const items = [
+        { label: "\uC0C8 \uD504\uB85C\uC81D\uD2B8", icon: "\u2795", action: () => {
+          closeProjectMenu();
+          showNewProjectModal();
+        }, disabled: false },
+        { label: "\uD504\uB85C\uC81D\uD2B8 \uC124\uC815", icon: "\u2699\uFE0F", action: () => {
+          closeProjectMenu();
+          showProjectSettingsModal();
+        }, disabled: !hasCurrentProject },
+        { label: "\uD504\uB85C\uC81D\uD2B8 \uC804\uCCB4\uBCF4\uAE30", icon: "\u{1F4CB}", action: () => {
+          closeProjectMenu();
+          window.location.href = "/projects";
+        }, disabled: false }
+      ];
+      items.forEach((item) => {
+        const menuItem = document.createElement("button");
+        menuItem.className = "project-menu-item";
+        if (item.disabled) menuItem.classList.add("disabled");
+        menuItem.disabled = item.disabled;
+        menuItem.innerHTML = `<span class="project-menu-icon">${item.icon}</span> ${item.label}`;
+        if (!item.disabled) {
+          menuItem.addEventListener("click", (e) => {
+            e.stopPropagation();
+            item.action();
+          });
+        }
+        menuElement.appendChild(menuItem);
+      });
+      document.body.appendChild(menuElement);
+      const isMobile2 = window.innerWidth <= 768;
+      if (isMobile2) {
+        menuBackdropElement = document.createElement("div");
+        menuBackdropElement.className = "project-menu-backdrop";
+        menuBackdropElement.addEventListener("click", closeProjectMenu);
+        document.body.appendChild(menuBackdropElement);
+        menuElement.classList.add("project-menu-mobile");
+      } else {
+        const trigger = triggerElement || document.getElementById("project-switch-btn");
+        if (trigger) {
+          const rect = trigger.getBoundingClientRect();
+          menuElement.style.top = `${rect.bottom + 4}px`;
+          menuElement.style.left = `${rect.left}px`;
+          const menuWidth = 220;
+          if (rect.left + menuWidth > window.innerWidth - 16) {
+            menuElement.style.left = `${window.innerWidth - menuWidth - 16}px`;
+          }
+        }
+      }
+      setTimeout(() => {
+        document.addEventListener("click", handleOutsideMenuClick);
+        document.addEventListener("keydown", handleMenuEscape);
+      }, 0);
+    };
+    const closeModal = () => {
+      if (modalElement) {
+        modalElement.remove();
+        modalElement = null;
+      }
+    };
+    const createModalOverlay = () => {
+      const overlay = document.createElement("div");
+      overlay.className = "modal project-modal";
+      overlay.style.cssText = `
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.7); display: flex;
+            justify-content: center; align-items: center; z-index: 10000;
+        `;
+      return overlay;
+    };
+    const createModalContent = () => {
+      const content = document.createElement("div");
+      content.style.cssText = `
+            background: white; border-radius: 8px; padding: 20px;
+            width: 500px; max-height: 80vh; overflow-y: auto;
+        `;
+      return content;
+    };
+    const setupModalCloseHandlers = (overlay) => {
+      overlay.addEventListener("click", (e) => {
+        if (e.target === overlay) closeModal();
+      });
+      const escHandler = (e) => {
+        if (e.key === "Escape") {
+          closeModal();
+          document.removeEventListener("keydown", escHandler);
+        }
+      };
+      document.addEventListener("keydown", escHandler);
+    };
+    const setupOptionCardListeners = (container, visibilityRadioName, securityRadioName, publicSecurityId, privateSecurityId) => {
+      const optionCards = container.querySelectorAll(".option-card");
+      optionCards.forEach((card) => {
+        card.addEventListener("click", () => {
+          const radioName = card.getAttribute("data-radio");
+          const radioValue = card.getAttribute("data-value");
+          const sameGroupCards = container.querySelectorAll(`.option-card[data-radio="${radioName}"]`);
+          sameGroupCards.forEach((c) => c.classList.remove("selected"));
+          card.classList.add("selected");
+          const radio = card.querySelector(`input[name="${radioName}"][value="${radioValue}"]`);
+          if (radio) radio.checked = true;
+          if (radioName === visibilityRadioName) {
+            const publicSecurityOptions = container.querySelector(`#${publicSecurityId}`);
+            const privateSecurityOptions = container.querySelector(`#${privateSecurityId}`);
+            const isPublic = radioValue === "public";
+            if (publicSecurityOptions && privateSecurityOptions) {
+              publicSecurityOptions.style.display = isPublic ? "grid" : "none";
+              privateSecurityOptions.style.display = isPublic ? "none" : "grid";
+            }
+            const securityCards = container.querySelectorAll(`.option-card[data-radio="${securityRadioName}"]`);
+            securityCards.forEach((c) => c.classList.remove("selected"));
+            if (isPublic) {
+              const noPasswordCard = container.querySelector(`.option-card[data-value="no-password"][data-radio="${securityRadioName}"]`);
+              const noPasswordRadio = container.querySelector(`input[name="${securityRadioName}"][value="no-password"]`);
+              if (noPasswordCard && noPasswordRadio) {
+                noPasswordCard.classList.add("selected");
+                noPasswordRadio.checked = true;
+              }
+            } else {
+              const linkOnlyCard = container.querySelector(`.option-card[data-value="link-only"][data-radio="${securityRadioName}"]`);
+              const linkOnlyRadio = container.querySelector(`input[name="${securityRadioName}"][value="link-only"]`);
+              if (linkOnlyCard && linkOnlyRadio) {
+                linkOnlyCard.classList.add("selected");
+                linkOnlyRadio.checked = true;
+              }
+            }
+          }
+        });
+      });
+    };
+    const showNewProjectModal = async () => {
+      closeModal();
+      modalElement = createModalOverlay();
+      const modalContent = createModalContent();
       modalContent.innerHTML = `
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-                <h2 style="margin: 0;">\uD504\uB85C\uC81D\uD2B8 \uC120\uD0DD</h2>
-                <a href="/projects" style="
-                    color: #FF4081;
-                    text-decoration: none;
-                    font-size: 14px;
-                    font-weight: 500;
-                    display: flex;
-                    align-items: center;
-                    gap: 4px;
-                ">
-                    \uC804\uCCB4 \uBCF4\uAE30
-                    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-                        <path d="M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708z"/>
-                    </svg>
-                </a>
+                <h2 style="margin: 0;">\uC0C8 \uD504\uB85C\uC81D\uD2B8</h2>
+                <button class="project-modal-close" style="background:none;border:none;font-size:24px;cursor:pointer;color:#666;line-height:1;">&times;</button>
             </div>
-            <div class="tabs">
-                <button class="tab-btn active" data-tab="select">\uAE30\uC874 \uD504\uB85C\uC81D\uD2B8</button>
-                <button class="tab-btn" data-tab="create">\uC0C8 \uD504\uB85C\uC81D\uD2B8</button>
-                ${hasCurrentProject ? '<button class="tab-btn" data-tab="settings">\uD504\uB85C\uC81D\uD2B8 \uC124\uC815</button>' : ""}
-            </div>
-
-            <div class="tab-content" id="select-tab">
-                <div id="project-list">
-                    <p>\uD504\uB85C\uC81D\uD2B8 \uBAA9\uB85D\uC744 \uBD88\uB7EC\uC624\uB294 \uC911...</p>
+            <form id="create-project-form">
+                <div class="form-group">
+                    <label for="project-name">\uD504\uB85C\uC81D\uD2B8 \uC774\uB984 *</label>
+                    <input type="text" id="project-name" placeholder="\uC608: 2026\uB144 \uC0C1\uBC18\uAE30 \uD504\uB85C\uC81D\uD2B8" required>
                 </div>
-            </div>
+                <div class="form-group">
+                    <label for="project-description">\uC124\uBA85</label>
+                    <textarea id="project-description" rows="2" placeholder="\uD504\uB85C\uC81D\uD2B8\uC5D0 \uB300\uD55C \uAC04\uB2E8\uD55C \uC124\uBA85 (\uC120\uD0DD\uC0AC\uD56D)"></textarea>
+                </div>
 
-            <div class="tab-content" id="create-tab" style="display: none;">
-                <form id="create-project-form">
-                    <div class="form-group">
-                        <label for="project-name">\uD504\uB85C\uC81D\uD2B8 \uC774\uB984 *</label>
-                        <input type="text" id="project-name" required>
+                <div class="form-group">
+                    <label for="project-password">\uD504\uB85C\uC81D\uD2B8 \uBE44\uBC00\uBC88\uD638 *</label>
+                    <small style="display: block; color: #666; margin-bottom: 5px;">\uD504\uB85C\uC81D\uD2B8 \uAD00\uB9AC \uBC0F \uD3B8\uC9D1\uC5D0 \uC0AC\uC6A9\uB429\uB2C8\uB2E4</small>
+                    <div style="position: relative;">
+                        <input type="password" id="project-password" placeholder="\uBE44\uBC00\uBC88\uD638 \uC785\uB825" required style="padding-right: 40px;">
+                        <button type="button" id="toggle-password" style="
+                            position: absolute;
+                            right: 5px;
+                            top: 50%;
+                            transform: translateY(-50%);
+                            background: none;
+                            border: none;
+                            cursor: pointer;
+                            padding: 5px;
+                            color: #666;
+                        " title="\uBE44\uBC00\uBC88\uD638 \uD45C\uC2DC/\uC228\uAE30\uAE30">
+                            <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" id="password-eye-icon">
+                                <path d="M10 4.5C5 4.5 1 10 1 10s4 5.5 9 5.5 9-5.5 9-5.5-4-5.5-9-5.5zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/>
+                                <path d="M10 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/>
+                                <path d="M2 2l16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                            </svg>
+                        </button>
                     </div>
-                    <div class="form-group">
-                        <label for="project-description">\uC124\uBA85</label>
-                        <textarea id="project-description" rows="3"></textarea>
-                    </div>
+                </div>
 
-                    <!-- \uD504\uB85C\uC81D\uD2B8 \uBE44\uBC00\uBC88\uD638 (\uD56D\uC0C1 \uD544\uC218) -->
-                    <div class="form-group">
-                        <label for="project-password">\uD504\uB85C\uC81D\uD2B8 \uBE44\uBC00\uBC88\uD638 *</label>
-                        <small style="display: block; color: #666; margin-bottom: 5px;">\uAD00\uB9AC/\uC0AD\uC81C \uBC0F \uC811\uC18D\uC5D0 \uC0AC\uC6A9\uB429\uB2C8\uB2E4</small>
-                        <div style="position: relative;">
-                            <input type="password" id="project-password" placeholder="\uD504\uB85C\uC81D\uD2B8 \uBE44\uBC00\uBC88\uD638 \uC785\uB825" required style="padding-right: 40px;">
-                            <button type="button" id="toggle-password" style="
-                                position: absolute;
-                                right: 5px;
-                                top: 50%;
-                                transform: translateY(-50%);
-                                background: none;
-                                border: none;
-                                cursor: pointer;
-                                padding: 5px;
-                                color: #666;
-                            " title="\uBE44\uBC00\uBC88\uD638 \uD45C\uC2DC/\uC228\uAE30\uAE30">
-                                <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" id="password-eye-icon">
-                                    <path d="M10 4.5C5 4.5 1 10 1 10s4 5.5 9 5.5 9-5.5 9-5.5-4-5.5-9-5.5zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/>
-                                    <path d="M10 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/>
-                                    <path d="M2 2l16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                                </svg>
-                            </button>
-                        </div>
-                    </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 8px;">\uD504\uB85C\uC81D\uD2B8 \uC0DD\uC131</button>
 
-                    <!-- 1\uB2E8\uACC4: \uACF5\uAC1C \uC5EC\uBD80 -->
+                <!-- \uACE0\uAE09 \uC124\uC815 \uD1A0\uAE00 -->
+                <div style="text-align: center; margin-top: 16px;">
+                    <button type="button" id="toggle-advanced-settings" style="
+                        background: none; border: none; cursor: pointer;
+                        color: #999; font-size: 13px; padding: 4px 8px;
+                    ">\uACE0\uAE09 \uC124\uC815 <span id="advanced-arrow">\u25BC</span></button>
+                </div>
+                <div id="advanced-settings" style="display: none; margin-top: 12px;">
+                    <!-- \uACF5\uAC1C \uC5EC\uBD80 -->
                     <div class="form-group">
                         <label style="display: block; margin-bottom: 16px; font-weight: bold; font-size: 15px;">\uACF5\uAC1C \uC124\uC815</label>
                         <div class="option-cards-grid">
@@ -18349,11 +18498,10 @@
                         </div>
                     </div>
 
-                    <!-- 2\uB2E8\uACC4: \uC678\uBD80\uC778 \uC811\uC18D \uBCF4\uC548 \uC124\uC815 -->
+                    <!-- \uC678\uBD80\uC778 \uC811\uC18D \uBCF4\uC548 \uC124\uC815 -->
                     <div class="form-group">
                         <label style="display: block; margin-bottom: 16px; font-weight: bold; font-size: 15px;">\uC678\uBD80\uC778 \uC811\uC18D \uBCF4\uC548</label>
                         <div id="security-options">
-                            <!-- \uACF5\uAC1C \uC120\uD0DD \uC2DC \uC635\uC158 -->
                             <div id="public-security-options" class="option-cards-grid">
                                 <div class="option-card selected" data-value="no-password" data-radio="security-level">
                                     <input type="radio" name="security-level" value="no-password" checked style="display: none;">
@@ -18371,8 +18519,6 @@
                                     <div class="card-description">\uBE44\uBC00\uBC88\uD638\uB97C \uC785\uB825\uD574\uC57C \uD504\uB85C\uC81D\uD2B8\uB97C \uBCFC \uC218 \uC788\uC2B5\uB2C8\uB2E4</div>
                                 </div>
                             </div>
-
-                            <!-- \uBE44\uACF5\uAC1C \uC120\uD0DD \uC2DC \uC635\uC158 -->
                             <div id="private-security-options" class="option-cards-grid" style="display: none;">
                                 <div class="option-card" data-value="link-only" data-radio="security-level">
                                     <input type="radio" name="security-level" value="link-only" style="display: none;">
@@ -18389,160 +18535,27 @@
                             </div>
                         </div>
                     </div>
+                </div>
+            </form>
 
-                    <button type="submit" class="btn btn-primary">\uD504\uB85C\uC81D\uD2B8 \uC0DD\uC131</button>
-                </form>
+            <div style="text-align: center; margin-top: 16px; padding-top: 16px; border-top: 1px solid #eee;">
+                <span style="color: #999; font-size: 13px;">\uC774\uBBF8 \uD504\uB85C\uC81D\uD2B8\uAC00 \uC788\uB098\uC694?</span>
+                <button type="button" id="go-to-existing-projects" style="
+                    background: none; border: none; cursor: pointer;
+                    color: #4285f4; font-size: 13px; font-weight: 500;
+                    text-decoration: underline; padding: 0 4px;
+                ">\uAE30\uC874 \uD504\uB85C\uC81D\uD2B8 \uC5F4\uAE30</button>
             </div>
-
-            ${hasCurrentProject ? `
-            <div class="tab-content" id="settings-tab" style="display: none;">
-                <h3>\uD504\uB85C\uC81D\uD2B8 \uC124\uC815</h3>
-
-                <!-- \uD504\uB85C\uC81D\uD2B8 \uC815\uBCF4 \uD3B8\uC9D1 -->
-                <div class="settings-section">
-                    <h4>\uD504\uB85C\uC81D\uD2B8 \uC815\uBCF4</h4>
-                    <form id="update-project-info-form">
-                        <div class="form-group">
-                            <label for="settings-project-name">\uD504\uB85C\uC81D\uD2B8 \uC774\uB984 *</label>
-                            <input type="text" id="settings-project-name" required>
-                        </div>
-                        <div class="form-group">
-                            <label for="settings-project-description">\uC124\uBA85</label>
-                            <textarea id="settings-project-description" rows="3"></textarea>
-                        </div>
-
-                        <!-- \uACF5\uAC1C \uC124\uC815 -->
-                        <div class="form-group">
-                            <label style="display: block; margin-bottom: 16px; font-weight: bold; font-size: 15px;">\uACF5\uAC1C \uC124\uC815</label>
-                            <div class="option-cards-grid">
-                                <div class="option-card" data-value="public" data-radio="settings-visibility">
-                                    <input type="radio" name="settings-visibility" value="public" style="display: none;">
-                                    <div class="card-icon">\u{1F310}</div>
-                                    <div class="card-title">\uACF5\uAC1C</div>
-                                    <div class="card-description">\uD504\uB85C\uC81D\uD2B8 \uBAA9\uB85D\uC5D0 \uD45C\uC2DC\uB429\uB2C8\uB2E4</div>
-                                </div>
-                                <div class="option-card" data-value="private" data-radio="settings-visibility">
-                                    <input type="radio" name="settings-visibility" value="private" style="display: none;">
-                                    <div class="card-icon">\u{1F512}</div>
-                                    <div class="card-title">
-                                        \uBE44\uACF5\uAC1C
-                                        <span class="premium-badge-inline">Premium</span>
-                                    </div>
-                                    <div class="card-description">\uB9C1\uD06C\uB97C \uC544\uB294 \uC0AC\uB78C\uB9CC \uC811\uADFC\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4</div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- \uC678\uBD80\uC778 \uC811\uC18D \uBCF4\uC548 -->
-                        <div class="form-group">
-                            <label style="display: block; margin-bottom: 16px; font-weight: bold; font-size: 15px;">\uC678\uBD80\uC778 \uC811\uC18D \uBCF4\uC548</label>
-                            <div id="settings-security-options">
-                                <!-- \uACF5\uAC1C \uC120\uD0DD \uC2DC \uC635\uC158 -->
-                                <div id="settings-public-security" class="option-cards-grid">
-                                    <div class="option-card" data-value="no-password" data-radio="settings-security">
-                                        <input type="radio" name="settings-security" value="no-password" style="display: none;">
-                                        <div class="card-icon">\u2713</div>
-                                        <div class="card-title">\uBE44\uBC00\uBC88\uD638 \uC5C6\uC774 \uC811\uC18D</div>
-                                        <div class="card-description">\uB204\uAD6C\uB098 \uC790\uC720\uB86D\uAC8C \uD504\uB85C\uC81D\uD2B8\uB97C \uBCFC \uC218 \uC788\uC2B5\uB2C8\uB2E4</div>
-                                    </div>
-                                    <div class="option-card" data-value="password" data-radio="settings-security">
-                                        <input type="radio" name="settings-security" value="password" style="display: none;">
-                                        <div class="card-icon">\u{1F511}</div>
-                                        <div class="card-title">
-                                            \uBE44\uBC00\uBC88\uD638 \uD544\uC694
-                                            <span class="premium-badge-inline">Premium</span>
-                                        </div>
-                                        <div class="card-description">\uBE44\uBC00\uBC88\uD638\uB97C \uC785\uB825\uD574\uC57C \uD504\uB85C\uC81D\uD2B8\uB97C \uBCFC \uC218 \uC788\uC2B5\uB2C8\uB2E4</div>
-                                    </div>
-                                </div>
-
-                                <!-- \uBE44\uACF5\uAC1C \uC120\uD0DD \uC2DC \uC635\uC158 -->
-                                <div id="settings-private-security" class="option-cards-grid" style="display: none;">
-                                    <div class="option-card" data-value="link-only" data-radio="settings-security">
-                                        <input type="radio" name="settings-security" value="link-only" style="display: none;">
-                                        <div class="card-icon">\u{1F517}</div>
-                                        <div class="card-title">\uB9C1\uD06C\uB9CC\uC73C\uB85C \uC811\uC18D</div>
-                                        <div class="card-description">\uB9C1\uD06C\uAC00 \uC788\uC73C\uBA74 \uBE44\uBC00\uBC88\uD638 \uC5C6\uC774 \uBCFC \uC218 \uC788\uC2B5\uB2C8\uB2E4</div>
-                                    </div>
-                                    <div class="option-card" data-value="link-password" data-radio="settings-security">
-                                        <input type="radio" name="settings-security" value="link-password" style="display: none;">
-                                        <div class="card-icon">\u{1F510}</div>
-                                        <div class="card-title">\uB9C1\uD06C + \uBE44\uBC00\uBC88\uD638</div>
-                                        <div class="card-description">\uB9C1\uD06C\uC640 \uBE44\uBC00\uBC88\uD638 \uBAA8\uB450 \uD544\uC694\uD569\uB2C8\uB2E4</div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- \uBE44\uBC00\uBC88\uD638 \uD655\uC778 -->
-                        <div class="form-group">
-                            <label for="settings-password">\uBE44\uBC00\uBC88\uD638 \uD655\uC778 *</label>
-                            <input type="password" id="settings-password" placeholder="\uD504\uB85C\uC81D\uD2B8 \uBE44\uBC00\uBC88\uD638\uB97C \uC785\uB825\uD558\uC138\uC694" required>
-                            <p style="color: #666; font-size: 12px; margin-top: 5px;">
-                                \uC124\uC815\uC744 \uBCC0\uACBD\uD558\uB824\uBA74 \uD504\uB85C\uC81D\uD2B8 \uBE44\uBC00\uBC88\uD638\uAC00 \uD544\uC694\uD569\uB2C8\uB2E4.
-                            </p>
-                        </div>
-
-                        <button type="submit" class="btn btn-primary">\uC815\uBCF4 \uC5C5\uB370\uC774\uD2B8</button>
-                    </form>
-                </div>
-
-                <!-- \uBCF4\uC548 \uC124\uC815 -->
-                <div class="settings-section">
-                    <h4>\uBCF4\uC548 \uC124\uC815</h4>
-                    <div id="password-management">
-                        <!-- \uBE44\uBC00\uBC88\uD638 \uAD00\uB9AC UI\uAC00 \uB3D9\uC801\uC73C\uB85C \uB85C\uB4DC\uB428 -->
-                    </div>
-                </div>
-
-                <!-- E2E \uC554\uD638\uD654 \uC124\uC815 -->
-                <div class="settings-section" id="e2e-section">
-                    <h4>E2E \uC554\uD638\uD654 <span class="premium-badge-inline">Premium</span></h4>
-                    <p style="color: #666; font-size: 13px; margin-bottom: 15px;">
-                        \uD65C\uC131\uD654\uD558\uBA74 \uD0DC\uC2A4\uD06C \uC774\uB984\uACFC \uC124\uBA85\uC774 \uC554\uD638\uD654\uB418\uC5B4 \uC11C\uBC84\uC5D0\uC11C\uB3C4 \uC77D\uC744 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4.<br>
-                        \uBE44\uBC00\uBC88\uD638\uB97C \uBD84\uC2E4\uD558\uBA74 \uB370\uC774\uD130\uB97C \uBCF5\uAD6C\uD560 \uC218 \uC5C6\uC73C\uBBC0\uB85C \uBCF5\uAD6C\uD0A4\uB97C \uBC18\uB4DC\uC2DC \uBCF4\uAD00\uD558\uC138\uC694.
-                    </p>
-                    <div id="e2e-status">
-                        <!-- \uB3D9\uC801 \uB80C\uB354\uB9C1 -->
-                    </div>
-                </div>
-
-                <!-- \uC704\uD5D8 \uAD6C\uC5ED -->
-                <div class="settings-section danger-zone">
-                    <h4>\uC704\uD5D8 \uAD6C\uC5ED</h4>
-                    <p style="color: #666; margin-bottom: 10px;">\uC774 \uC791\uC5C5\uC740 \uB418\uB3CC\uB9B4 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4.</p>
-                    <button type="button" id="delete-project-btn" class="btn btn-danger">\uD504\uB85C\uC81D\uD2B8 \uC0AD\uC81C</button>
-                </div>
-            </div>
-            ` : ""}
         `;
       modalElement.appendChild(modalContent);
       document.body.appendChild(modalElement);
       addStyles();
-      setupModalEventListeners();
-      await loadProjectList();
-      if (hasCurrentProject) {
-        await loadProjectSettings();
-      }
+      setupModalCloseHandlers(modalElement);
+      modalContent.querySelector(".project-modal-close")?.addEventListener("click", closeModal);
+      setupCreateFormEventListeners();
     };
-    const setupModalEventListeners = () => {
+    const setupCreateFormEventListeners = () => {
       if (!modalElement) return;
-      const tabButtons = modalElement.querySelectorAll(".tab-btn");
-      tabButtons.forEach((btn) => {
-        btn.addEventListener("click", (e) => {
-          const target = e.target;
-          const tabName = target.dataset.tab;
-          tabButtons.forEach((b) => b.classList.remove("active"));
-          modalElement.querySelectorAll(".tab-content").forEach((content) => {
-            content.style.display = "none";
-          });
-          target.classList.add("active");
-          const tabContent = modalElement.querySelector(`#${tabName}-tab`);
-          if (tabContent) {
-            tabContent.style.display = "block";
-          }
-        });
-      });
       const createForm = modalElement.querySelector("#create-project-form");
       if (createForm) {
         createForm.addEventListener("submit", async (e) => {
@@ -18550,42 +18563,7 @@
           await createProject();
         });
       }
-      const optionCards = modalElement.querySelectorAll(".option-card");
-      optionCards.forEach((card) => {
-        card.addEventListener("click", () => {
-          const radioName = card.getAttribute("data-radio");
-          const radioValue = card.getAttribute("data-value");
-          const sameGroupCards = modalElement.querySelectorAll(`.option-card[data-radio="${radioName}"]`);
-          sameGroupCards.forEach((c) => c.classList.remove("selected"));
-          card.classList.add("selected");
-          const radio = card.querySelector(`input[name="${radioName}"][value="${radioValue}"]`);
-          if (radio) radio.checked = true;
-          if (radioName === "project-visibility") {
-            const publicSecurityOptions = modalElement.querySelector("#public-security-options");
-            const privateSecurityOptions = modalElement.querySelector("#private-security-options");
-            const isPublic = radioValue === "public";
-            if (publicSecurityOptions && privateSecurityOptions) {
-              publicSecurityOptions.style.display = isPublic ? "grid" : "none";
-              privateSecurityOptions.style.display = isPublic ? "none" : "grid";
-            }
-            if (isPublic) {
-              const noPasswordCard = modalElement.querySelector('.option-card[data-value="no-password"]');
-              const noPasswordRadio = modalElement.querySelector('input[name="security-level"][value="no-password"]');
-              if (noPasswordCard && noPasswordRadio) {
-                noPasswordCard.classList.add("selected");
-                noPasswordRadio.checked = true;
-              }
-            } else {
-              const linkOnlyCard = modalElement.querySelector('.option-card[data-value="link-only"]');
-              const linkOnlyRadio = modalElement.querySelector('input[name="security-level"][value="link-only"]');
-              if (linkOnlyCard && linkOnlyRadio) {
-                linkOnlyCard.classList.add("selected");
-                linkOnlyRadio.checked = true;
-              }
-            }
-          }
-        });
-      });
+      setupOptionCardListeners(modalElement, "project-visibility", "security-level", "public-security-options", "private-security-options");
       const togglePasswordBtn = modalElement.querySelector("#toggle-password");
       const passwordInput = modalElement.querySelector("#project-password");
       const eyeIcon = modalElement.querySelector("#password-eye-icon");
@@ -18607,7 +18585,198 @@
           }
         });
       }
+      const toggleAdvancedBtn = modalElement.querySelector("#toggle-advanced-settings");
+      const advancedSettings = modalElement.querySelector("#advanced-settings");
+      const advancedArrow = modalElement.querySelector("#advanced-arrow");
+      if (toggleAdvancedBtn && advancedSettings && advancedArrow) {
+        toggleAdvancedBtn.addEventListener("click", () => {
+          const isHidden = advancedSettings.style.display === "none";
+          advancedSettings.style.display = isHidden ? "block" : "none";
+          advancedArrow.textContent = isHidden ? "\u25B2" : "\u25BC";
+        });
+      }
+      const goToExistingBtn = modalElement.querySelector("#go-to-existing-projects");
+      if (goToExistingBtn) {
+        goToExistingBtn.addEventListener("click", () => {
+          showProjectSelectionModal();
+        });
+      }
     };
+    const showProjectSettingsModal = async () => {
+      const currentProjectId = postgresApi.getCurrentProject();
+      if (!currentProjectId) return;
+      closeModal();
+      modalElement = createModalOverlay();
+      const modalContent = createModalContent();
+      modalContent.innerHTML = `
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2 style="margin: 0;">\uD504\uB85C\uC81D\uD2B8 \uC124\uC815</h2>
+                <button class="project-modal-close" style="background:none;border:none;font-size:24px;cursor:pointer;color:#666;line-height:1;">&times;</button>
+            </div>
+
+            <!-- \uD504\uB85C\uC81D\uD2B8 \uC815\uBCF4 \uD3B8\uC9D1 -->
+            <div class="settings-section">
+                <h4>\uD504\uB85C\uC81D\uD2B8 \uC815\uBCF4</h4>
+                <form id="update-project-info-form">
+                    <div class="form-group">
+                        <label for="settings-project-name">\uD504\uB85C\uC81D\uD2B8 \uC774\uB984 *</label>
+                        <input type="text" id="settings-project-name" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="settings-project-description">\uC124\uBA85</label>
+                        <textarea id="settings-project-description" rows="3"></textarea>
+                    </div>
+
+                    <!-- \uACF5\uAC1C \uC124\uC815 -->
+                    <div class="form-group">
+                        <label style="display: block; margin-bottom: 16px; font-weight: bold; font-size: 15px;">\uACF5\uAC1C \uC124\uC815</label>
+                        <div class="option-cards-grid">
+                            <div class="option-card" data-value="public" data-radio="settings-visibility">
+                                <input type="radio" name="settings-visibility" value="public" style="display: none;">
+                                <div class="card-icon">\u{1F310}</div>
+                                <div class="card-title">\uACF5\uAC1C</div>
+                                <div class="card-description">\uD504\uB85C\uC81D\uD2B8 \uBAA9\uB85D\uC5D0 \uD45C\uC2DC\uB429\uB2C8\uB2E4</div>
+                            </div>
+                            <div class="option-card" data-value="private" data-radio="settings-visibility">
+                                <input type="radio" name="settings-visibility" value="private" style="display: none;">
+                                <div class="card-icon">\u{1F512}</div>
+                                <div class="card-title">
+                                    \uBE44\uACF5\uAC1C
+                                    <span class="premium-badge-inline">Premium</span>
+                                </div>
+                                <div class="card-description">\uB9C1\uD06C\uB97C \uC544\uB294 \uC0AC\uB78C\uB9CC \uC811\uADFC\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- \uC678\uBD80\uC778 \uC811\uC18D \uBCF4\uC548 -->
+                    <div class="form-group">
+                        <label style="display: block; margin-bottom: 16px; font-weight: bold; font-size: 15px;">\uC678\uBD80\uC778 \uC811\uC18D \uBCF4\uC548</label>
+                        <div id="settings-security-options">
+                            <!-- \uACF5\uAC1C \uC120\uD0DD \uC2DC \uC635\uC158 -->
+                            <div id="settings-public-security" class="option-cards-grid">
+                                <div class="option-card" data-value="no-password" data-radio="settings-security">
+                                    <input type="radio" name="settings-security" value="no-password" style="display: none;">
+                                    <div class="card-icon">\u2713</div>
+                                    <div class="card-title">\uBE44\uBC00\uBC88\uD638 \uC5C6\uC774 \uC811\uC18D</div>
+                                    <div class="card-description">\uB204\uAD6C\uB098 \uC790\uC720\uB86D\uAC8C \uD504\uB85C\uC81D\uD2B8\uB97C \uBCFC \uC218 \uC788\uC2B5\uB2C8\uB2E4</div>
+                                </div>
+                                <div class="option-card" data-value="password" data-radio="settings-security">
+                                    <input type="radio" name="settings-security" value="password" style="display: none;">
+                                    <div class="card-icon">\u{1F511}</div>
+                                    <div class="card-title">
+                                        \uBE44\uBC00\uBC88\uD638 \uD544\uC694
+                                        <span class="premium-badge-inline">Premium</span>
+                                    </div>
+                                    <div class="card-description">\uBE44\uBC00\uBC88\uD638\uB97C \uC785\uB825\uD574\uC57C \uD504\uB85C\uC81D\uD2B8\uB97C \uBCFC \uC218 \uC788\uC2B5\uB2C8\uB2E4</div>
+                                </div>
+                            </div>
+
+                            <!-- \uBE44\uACF5\uAC1C \uC120\uD0DD \uC2DC \uC635\uC158 -->
+                            <div id="settings-private-security" class="option-cards-grid" style="display: none;">
+                                <div class="option-card" data-value="link-only" data-radio="settings-security">
+                                    <input type="radio" name="settings-security" value="link-only" style="display: none;">
+                                    <div class="card-icon">\u{1F517}</div>
+                                    <div class="card-title">\uB9C1\uD06C\uB9CC\uC73C\uB85C \uC811\uC18D</div>
+                                    <div class="card-description">\uB9C1\uD06C\uAC00 \uC788\uC73C\uBA74 \uBE44\uBC00\uBC88\uD638 \uC5C6\uC774 \uBCFC \uC218 \uC788\uC2B5\uB2C8\uB2E4</div>
+                                </div>
+                                <div class="option-card" data-value="link-password" data-radio="settings-security">
+                                    <input type="radio" name="settings-security" value="link-password" style="display: none;">
+                                    <div class="card-icon">\u{1F510}</div>
+                                    <div class="card-title">\uB9C1\uD06C + \uBE44\uBC00\uBC88\uD638</div>
+                                    <div class="card-description">\uB9C1\uD06C\uC640 \uBE44\uBC00\uBC88\uD638 \uBAA8\uB450 \uD544\uC694\uD569\uB2C8\uB2E4</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- \uBE44\uBC00\uBC88\uD638 \uD655\uC778 -->
+                    <div class="form-group">
+                        <label for="settings-password">\uBE44\uBC00\uBC88\uD638 \uD655\uC778 *</label>
+                        <input type="password" id="settings-password" placeholder="\uD504\uB85C\uC81D\uD2B8 \uBE44\uBC00\uBC88\uD638\uB97C \uC785\uB825\uD558\uC138\uC694" required>
+                        <p style="color: #666; font-size: 12px; margin-top: 5px;">
+                            \uC124\uC815\uC744 \uBCC0\uACBD\uD558\uB824\uBA74 \uD504\uB85C\uC81D\uD2B8 \uBE44\uBC00\uBC88\uD638\uAC00 \uD544\uC694\uD569\uB2C8\uB2E4.
+                        </p>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">\uC815\uBCF4 \uC5C5\uB370\uC774\uD2B8</button>
+                </form>
+            </div>
+
+            <!-- \uBCF4\uC548 \uC124\uC815 -->
+            <div class="settings-section">
+                <h4>\uBCF4\uC548 \uC124\uC815</h4>
+                <div id="password-management">
+                    <!-- \uBE44\uBC00\uBC88\uD638 \uAD00\uB9AC UI\uAC00 \uB3D9\uC801\uC73C\uB85C \uB85C\uB4DC\uB428 -->
+                </div>
+            </div>
+
+            <!-- E2E \uC554\uD638\uD654 \uC124\uC815 -->
+            <div class="settings-section" id="e2e-section">
+                <h4>E2E \uC554\uD638\uD654 <span class="premium-badge-inline">Premium</span></h4>
+                <p style="color: #666; font-size: 13px; margin-bottom: 15px;">
+                    \uD65C\uC131\uD654\uD558\uBA74 \uD0DC\uC2A4\uD06C \uC774\uB984\uACFC \uC124\uBA85\uC774 \uC554\uD638\uD654\uB418\uC5B4 \uC11C\uBC84\uC5D0\uC11C\uB3C4 \uC77D\uC744 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4.<br>
+                    \uBE44\uBC00\uBC88\uD638\uB97C \uBD84\uC2E4\uD558\uBA74 \uB370\uC774\uD130\uB97C \uBCF5\uAD6C\uD560 \uC218 \uC5C6\uC73C\uBBC0\uB85C \uBCF5\uAD6C\uD0A4\uB97C \uBC18\uB4DC\uC2DC \uBCF4\uAD00\uD558\uC138\uC694.
+                </p>
+                <div id="e2e-status">
+                    <!-- \uB3D9\uC801 \uB80C\uB354\uB9C1 -->
+                </div>
+            </div>
+
+            <!-- \uC704\uD5D8 \uAD6C\uC5ED -->
+            <div class="settings-section danger-zone">
+                <h4>\uC704\uD5D8 \uAD6C\uC5ED</h4>
+                <p style="color: #666; margin-bottom: 10px;">\uC774 \uC791\uC5C5\uC740 \uB418\uB3CC\uB9B4 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4.</p>
+                <button type="button" id="delete-project-btn" class="btn btn-danger">\uD504\uB85C\uC81D\uD2B8 \uC0AD\uC81C</button>
+            </div>
+        `;
+      modalElement.appendChild(modalContent);
+      document.body.appendChild(modalElement);
+      addStyles();
+      setupModalCloseHandlers(modalElement);
+      modalContent.querySelector(".project-modal-close")?.addEventListener("click", closeModal);
+      await loadProjectSettings();
+    };
+    const showProjectSelectionModal = async () => {
+      closeModal();
+      modalElement = createModalOverlay();
+      const modalContent = createModalContent();
+      modalContent.innerHTML = `
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2 style="margin: 0;">\uD504\uB85C\uC81D\uD2B8 \uC120\uD0DD</h2>
+                <a href="/projects" style="
+                    color: #FF4081;
+                    text-decoration: none;
+                    font-size: 14px;
+                    font-weight: 500;
+                    display: flex;
+                    align-items: center;
+                    gap: 4px;
+                ">
+                    \uC804\uCCB4 \uBCF4\uAE30
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                        <path d="M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708z"/>
+                    </svg>
+                </a>
+            </div>
+            <div id="project-list">
+                <p>\uD504\uB85C\uC81D\uD2B8 \uBAA9\uB85D\uC744 \uBD88\uB7EC\uC624\uB294 \uC911...</p>
+            </div>
+            <div style="margin-top: 16px; text-align: center;">
+                <button id="project-selection-create-btn" class="btn btn-primary" style="width: 100%;">
+                    \u2795 \uC0C8 \uD504\uB85C\uC81D\uD2B8 \uB9CC\uB4E4\uAE30
+                </button>
+            </div>
+        `;
+      modalElement.appendChild(modalContent);
+      document.body.appendChild(modalElement);
+      addStyles();
+      modalContent.querySelector("#project-selection-create-btn")?.addEventListener("click", () => {
+        showNewProjectModal();
+      });
+      await loadProjectList();
+    };
+    const showProjectModal = showProjectSelectionModal;
     const loadProjectSettings = async () => {
       const currentProjectId = postgresApi.getCurrentProject();
       if (!currentProjectId) return;
@@ -18882,59 +19051,23 @@
       });
     };
     const setupSettingsEventListeners = () => {
-      const settingsCards = document.querySelectorAll("#settings-tab .option-card");
-      settingsCards.forEach((card) => {
-        card.addEventListener("click", () => {
-          const radioName = card.getAttribute("data-radio");
-          const radioValue = card.getAttribute("data-value");
-          const sameGroupCards = document.querySelectorAll(`#settings-tab .option-card[data-radio="${radioName}"]`);
-          sameGroupCards.forEach((c) => c.classList.remove("selected"));
-          card.classList.add("selected");
-          const radio = card.querySelector(`input[name="${radioName}"][value="${radioValue}"]`);
-          if (radio) radio.checked = true;
-          if (radioName === "settings-visibility") {
-            const settingsPublicSecurity = document.querySelector("#settings-public-security");
-            const settingsPrivateSecurity = document.querySelector("#settings-private-security");
-            const isPublic = radioValue === "public";
-            if (settingsPublicSecurity && settingsPrivateSecurity) {
-              settingsPublicSecurity.style.display = isPublic ? "grid" : "none";
-              settingsPrivateSecurity.style.display = isPublic ? "none" : "grid";
-            }
-            if (isPublic) {
-              const noPasswordCard = document.querySelector('#settings-tab .option-card[data-value="no-password"]');
-              const noPasswordRadio = document.querySelector('input[name="settings-security"][value="no-password"]');
-              if (noPasswordCard && noPasswordRadio) {
-                document.querySelectorAll('#settings-tab .option-card[data-radio="settings-security"]').forEach((c) => c.classList.remove("selected"));
-                noPasswordCard.classList.add("selected");
-                noPasswordRadio.checked = true;
-              }
-            } else {
-              const linkOnlyCard = document.querySelector('#settings-tab .option-card[data-value="link-only"]');
-              const linkOnlyRadio = document.querySelector('input[name="settings-security"][value="link-only"]');
-              if (linkOnlyCard && linkOnlyRadio) {
-                document.querySelectorAll('#settings-tab .option-card[data-radio="settings-security"]').forEach((c) => c.classList.remove("selected"));
-                linkOnlyCard.classList.add("selected");
-                linkOnlyRadio.checked = true;
-              }
-            }
-          }
-        });
-      });
-      const updateInfoForm = document.getElementById("update-project-info-form");
+      if (!modalElement) return;
+      setupOptionCardListeners(modalElement, "settings-visibility", "settings-security", "settings-public-security", "settings-private-security");
+      const updateInfoForm = modalElement.querySelector("#update-project-info-form");
       if (updateInfoForm) {
         updateInfoForm.addEventListener("submit", async (e) => {
           e.preventDefault();
           await updateProjectInfo();
         });
       }
-      const changePasswordForm = document.getElementById("change-password-form");
+      const changePasswordForm = modalElement.querySelector("#change-password-form");
       if (changePasswordForm) {
         changePasswordForm.addEventListener("submit", async (e) => {
           e.preventDefault();
           await changePassword();
         });
       }
-      const deleteBtn = document.getElementById("delete-project-btn");
+      const deleteBtn = modalElement.querySelector("#delete-project-btn");
       if (deleteBtn) {
         deleteBtn.addEventListener("click", async () => {
           await deleteProject();
@@ -19040,8 +19173,8 @@
       const listContainer = document.getElementById("project-list");
       if (!listContainer) return;
       try {
-        const allProjects = await postgresApi.getProjects();
-        currentProjects = allProjects.slice(0, 10);
+        const myProjects = await postgresApi.getMyProjects();
+        currentProjects = myProjects;
         let recentProjects = JSON.parse(localStorage.getItem("recentProjectsWithNames") || "[]");
         if (recentProjects.length === 0) {
           const oldRecentIds = JSON.parse(localStorage.getItem("recentProjects") || "[]");
@@ -19053,43 +19186,45 @@
             }));
           }
         }
-        if (currentProjects.length === 0 && recentProjects.length === 0) {
-          listContainer.innerHTML = "<p>\uC0AC\uC6A9 \uAC00\uB2A5\uD55C \uD504\uB85C\uC81D\uD2B8\uAC00 \uC5C6\uC2B5\uB2C8\uB2E4. \uC0C8 \uD504\uB85C\uC81D\uD2B8\uB97C \uC0DD\uC131\uD574\uC8FC\uC138\uC694.</p>";
+        const myIds = new Set(myProjects.map((p) => p.id));
+        const extraRecent = recentProjects.filter((p) => !myIds.has(p.id));
+        if (myProjects.length === 0 && extraRecent.length === 0) {
+          listContainer.innerHTML = '<p style="text-align:center; color:#888; padding:24px 0;">\uC544\uC9C1 \uD504\uB85C\uC81D\uD2B8\uAC00 \uC5C6\uC2B5\uB2C8\uB2E4. \uC0C8 \uD504\uB85C\uC81D\uD2B8\uB97C \uB9CC\uB4E4\uC5B4\uBCF4\uC138\uC694.</p>';
           return;
         }
         let html = '<div class="project-list">';
-        if (recentProjects.length > 0) {
-          html += "<h4>\uCD5C\uADFC \uC0AC\uC6A9\uD55C \uD504\uB85C\uC81D\uD2B8</h4>";
-          recentProjects.forEach((project) => {
-            const publicProject = currentProjects.find((p) => p.id === project.id);
-            const projectName = project.name || publicProject?.name || "\uC774\uB984 \uC5C6\uC74C";
-            const isPrivate = !publicProject;
-            html += `
-                        <div class="project-item" data-project-id="${project.id}">
-                            <div class="project-info">
-                                <strong>${projectName}</strong>
-                                ${isPrivate ? '<small style="color: #666;">\uBE44\uACF5\uAC1C \uD504\uB85C\uC81D\uD2B8</small>' : ""}
-                            </div>
-                            <button class="btn btn-sm btn-primary select-project-btn">\uC120\uD0DD</button>
-                        </div>
-                    `;
-          });
-        }
-        if (currentProjects.length > 0) {
-          html += "<h4>\uACF5\uAC1C \uD504\uB85C\uC81D\uD2B8 (\uCD5C\uC2E0 10\uAC1C)</h4>";
-          currentProjects.forEach((project) => {
+        if (myProjects.length > 0) {
+          html += "<h4>\uB0B4 \uD504\uB85C\uC81D\uD2B8</h4>";
+          myProjects.forEach((project) => {
             html += `
                         <div class="project-item" data-project-id="${project.id}">
                             <div class="project-info">
                                 <strong>${project.name}</strong>
                                 ${project.description ? `<small>${project.description}</small>` : ""}
-                                <small>\uC0DD\uC131\uC77C: ${new Date(project.created_at).toLocaleDateString()}</small>
                             </div>
                             <button class="btn btn-sm btn-primary select-project-btn">\uC120\uD0DD</button>
                         </div>
                     `;
           });
         }
+        if (extraRecent.length > 0) {
+          html += "<h4>\uCD5C\uADFC \uC811\uC18D</h4>";
+          extraRecent.forEach((project) => {
+            const projectName = project.name || "\uC774\uB984 \uC5C6\uC74C";
+            html += `
+                        <div class="project-item" data-project-id="${project.id}">
+                            <div class="project-info">
+                                <strong>${projectName}</strong>
+                                <small style="color: #999;">\uC138\uC158 \uB9CC\uB8CC\uB428</small>
+                            </div>
+                            <button class="btn btn-sm btn-primary select-project-btn">\uC120\uD0DD</button>
+                        </div>
+                    `;
+          });
+        }
+        html += `<div style="text-align:center; margin-top:16px; padding-top:16px; border-top:1px solid var(--border-color, #eee);">
+                <a href="/projects" style="color:#4285f4; font-size:13px; text-decoration:none;">\uACF5\uAC1C \uD504\uB85C\uC81D\uD2B8 \uB458\uB7EC\uBCF4\uAE30 \u2192</a>
+            </div>`;
         html += "</div>";
         listContainer.innerHTML = html;
         listContainer.querySelectorAll(".select-project-btn").forEach((btn) => {
@@ -19466,33 +19601,6 @@ URL\uC744 \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBCF5\uC0AC\uD558\uC2DC\uACA0\uC2B5\uB
       const style = document.createElement("style");
       style.id = "project-manager-styles";
       style.textContent = `
-            .project-modal .tabs {
-                display: flex;
-                gap: 10px;
-                margin: 20px 0;
-                border-bottom: 2px solid #e0e0e0;
-            }
-
-            .project-modal .tab-btn {
-                padding: 10px 20px;
-                background: none;
-                border: none;
-                cursor: pointer;
-                font-size: 16px;
-                color: #666;
-                transition: color 0.3s;
-            }
-
-            .project-modal .tab-btn.active {
-                color: #4285f4;
-                border-bottom: 3px solid #4285f4;
-                margin-bottom: -2px;
-            }
-
-            .project-modal .tab-content {
-                padding: 20px 0;
-            }
-
             .project-modal .form-group {
                 margin-bottom: 15px;
             }
@@ -19709,6 +19817,76 @@ URL\uC744 \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBCF5\uC0AC\uD558\uC2DC\uACA0\uC2B5\uB
                     grid-template-columns: 1fr;
                 }
             }
+
+            /* \uD504\uB85C\uC81D\uD2B8 \uB4DC\uB86D\uB2E4\uC6B4 \uBA54\uB274 */
+            .project-menu {
+                position: fixed;
+                background: white;
+                border-radius: 8px;
+                box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+                border: 1px solid #e0e0e0;
+                z-index: 10000;
+                min-width: 200px;
+                padding: 6px 0;
+                animation: projectMenuFadeIn 0.15s ease-out;
+            }
+            @keyframes projectMenuFadeIn {
+                from { opacity: 0; transform: translateY(-4px); }
+                to { opacity: 1; transform: translateY(0); }
+            }
+            .project-menu-item {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                width: 100%;
+                padding: 10px 16px;
+                border: none;
+                background: none;
+                cursor: pointer;
+                font-size: 14px;
+                text-align: left;
+                color: #333;
+                transition: background 0.15s;
+            }
+            .project-menu-item:hover:not(.disabled) {
+                background: #f5f5f5;
+            }
+            .project-menu-item.disabled {
+                color: #bbb;
+                cursor: not-allowed;
+            }
+            .project-menu-icon {
+                font-size: 16px;
+                width: 20px;
+                text-align: center;
+            }
+            .project-menu-backdrop {
+                position: fixed;
+                top: 0; left: 0; right: 0; bottom: 0;
+                background: rgba(0, 0, 0, 0.3);
+                z-index: 9999;
+            }
+
+            /* \uBAA8\uBC14\uC77C: \uD558\uB2E8 \uC2DC\uD2B8 \uC2A4\uD0C0\uC77C */
+            .project-menu.project-menu-mobile {
+                position: fixed !important;
+                bottom: 0 !important;
+                left: 0 !important;
+                right: 0 !important;
+                top: auto !important;
+                border-radius: 12px 12px 0 0 !important;
+                min-width: 100% !important;
+                padding: 12px 0 env(safe-area-inset-bottom, 12px) !important;
+                animation: projectMenuSlideUp 0.2s ease-out;
+            }
+            @keyframes projectMenuSlideUp {
+                from { opacity: 0; transform: translateY(100%); }
+                to { opacity: 1; transform: translateY(0); }
+            }
+            .project-menu-mobile .project-menu-item {
+                padding: 14px 20px !important;
+                font-size: 16px !important;
+            }
         `;
       document.head.appendChild(style);
     };
@@ -19726,7 +19904,7 @@ URL\uC744 \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBCF5\uC0AC\uD558\uC2DC\uACA0\uC2B5\uB
       if (projectIdFromUrl) {
         initPromise = selectProjectFromUrl(projectIdFromUrl);
       } else {
-        showProjectModal();
+        showNewProjectModal();
       }
       addProjectSwitchButton();
       window.addEventListener("popstate", () => {
@@ -19735,13 +19913,16 @@ URL\uC744 \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBCF5\uC0AC\uD558\uC2DC\uACA0\uC2B5\uB
         if (projectId) {
           selectProjectFromUrl(projectId);
         } else {
-          showProjectModal();
+          showNewProjectModal();
         }
       });
     };
     init();
     return {
       showProjectModal,
+      showProjectMenu,
+      showNewProjectModal,
+      showProjectSettingsModal,
       getInitPromise: () => initPromise
     };
   };
@@ -19808,6 +19989,9 @@ URL\uC744 \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBCF5\uC0AC\uD558\uC2DC\uACA0\uC2B5\uB
     }
     initDateRangePopover();
     renderGantt();
+    if (state.tasks.length === 0 && postgresApi.getCurrentProject()) {
+      showOnboardingOverlay();
+    }
     loadTagSidebarState();
     initTagSidebar();
     const savedPriorityMode = localStorage.getItem(LS_KEY_PRIORITY_SORT_MODE);
@@ -19820,6 +20004,42 @@ URL\uC744 \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBCF5\uC0AC\uD558\uC2DC\uACA0\uC2B5\uB
     }
     initFilterBar();
     initBatchActionToolbar();
+  }
+  function showOnboardingOverlay() {
+    const container = document.getElementById("taskListScrollable");
+    if (!container) return;
+    const overlay = document.createElement("div");
+    overlay.id = "onboarding-overlay";
+    overlay.innerHTML = `
+        <div class="onboarding-content">
+            <div class="onboarding-icon">\u{1F389}</div>
+            <h3>\uD504\uB85C\uC81D\uD2B8\uAC00 \uC0DD\uC131\uB418\uC5C8\uC5B4\uC694!</h3>
+            <p>\uCCAB \uC791\uC5C5\uC744 \uCD94\uAC00\uD574\uC11C \uC2DC\uC791\uD574\uBCF4\uC138\uC694</p>
+            <button class="btn btn-primary" id="onboarding-add-task">
+                \u2795 \uCCAB \uC791\uC5C5 \uCD94\uAC00\uD558\uAE30
+            </button>
+            <button class="btn btn-secondary" id="onboarding-add-sample">
+                \u{1F4CB} \uC0D8\uD50C \uC791\uC5C5\uC73C\uB85C \uC2DC\uC791\uD558\uAE30
+            </button>
+        </div>
+    `;
+    container.appendChild(overlay);
+    document.getElementById("onboarding-add-task")?.addEventListener("click", async () => {
+      overlay.remove();
+      await addTask(null, "task");
+    });
+    document.getElementById("onboarding-add-sample")?.addEventListener("click", async () => {
+      overlay.remove();
+      await addSampleTasks();
+    });
+  }
+  async function addSampleTasks() {
+    const groupId = await addTask(null, "group", "\uC2DC\uC791 \uAC00\uC774\uB4DC");
+    if (groupId) {
+      await addTask(groupId, "task", "\uC791\uC5C5\uC744 \uB4DC\uB798\uADF8\uD558\uC5EC \uC77C\uC815 \uBCC0\uACBD\uD558\uAE30");
+      await addTask(groupId, "task", "\uC791\uC5C5\uC744 \uD074\uB9AD\uD558\uC5EC \uC0C1\uC138 \uB0B4\uC6A9 \uD3B8\uC9D1\uD558\uAE30");
+    }
+    await addTask(null, "task", "\uB098\uC758 \uCCAB \uC791\uC5C5");
   }
   function initializeKeyboardShortcuts() {
     const shortcutsBtn = document.getElementById("keyboardShortcutsBtn");

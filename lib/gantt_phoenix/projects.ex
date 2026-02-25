@@ -37,6 +37,29 @@ defmodule GanttPhoenix.Projects do
   end
 
   @doc """
+  Returns projects matching the given IDs (for "my projects" feature).
+  """
+  def list_projects_by_ids([]), do: []
+  def list_projects_by_ids(ids) do
+    Repo.all(
+      from p in Project,
+      where: p.id in ^ids,
+      order_by: [desc: p.updated_at],
+      select: %{
+        id: p.id,
+        name: p.name,
+        description: p.description,
+        is_public: p.is_public,
+        require_password_for_access: p.require_password_for_access,
+        is_premium: p.is_premium,
+        e2e_enabled: p.e2e_enabled,
+        created_at: p.created_at,
+        thumbnail_url: p.thumbnail_url
+      }
+    )
+  end
+
+  @doc """
   Gets a single project.
 
   Raises `Ecto.NoResultsError` if the Project does not exist.
