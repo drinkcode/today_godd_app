@@ -42,7 +42,135 @@
             매일의 소중한 순간들을 오행시와 함께 기록해보세요.
         </p>
 
-        <!-- 기능 시연 폰 프레임 -->
+        <!-- 디바이스 전환 슬라이더 -->
+        <div class="demo-toggle">
+            <span class="demo-toggle-label" id="toggleLabelMobile">모바일</span>
+            <label class="demo-switch">
+                <input type="checkbox" id="demoDeviceToggle">
+                <span class="demo-switch-slider"></span>
+            </label>
+            <span class="demo-toggle-label" id="toggleLabelDesktop">데스크톱</span>
+        </div>
+
+        <!-- 기능 시연 디바이스 -->
+        <div class="demo-devices">
+
+        <!-- 데스크톱 브라우저 프레임 (숨김) -->
+        <div class="demo-browser-frame" id="demoBrowserFrame" style="display:none;">
+            <div class="browser-titlebar">
+                <span class="browser-dots">
+                    <span class="dot red"></span>
+                    <span class="dot yellow"></span>
+                    <span class="dot green"></span>
+                </span>
+                <div class="browser-address-bar">ohaengsi.com/project</div>
+            </div>
+            <div class="demo-content" id="demoDesktop">
+                <div class="anim-desktop">
+                    <!-- 툴바 -->
+                    <div class="animd-toolbar">
+                        <span class="animd-toolbar-btn">🔒</span>
+                        <span class="animd-toolbar-date">2025.02 ~ 2025.06</span>
+                        <span class="animd-toolbar-btn animd-btn-today" id="animdBtnToday">오늘</span>
+                        <span class="animd-toolbar-spacer"></span>
+                        <span class="animd-toolbar-btn animd-btn-add" id="animdBtnAdd">+ 추가</span>
+                    </div>
+                    <!-- 본체 -->
+                    <div class="animd-body">
+                        <!-- 좌측 태스크 리스트 -->
+                        <div class="animd-tasklist">
+                            <div class="animd-tasklist-header">작업 이름</div>
+                            <div class="animd-task-row" data-idx="0">
+                                <span class="anim-color-dot" style="background:#FF4081;"></span>
+                                <span>앱 디자인 리뷰</span>
+                            </div>
+                            <div class="animd-task-row" data-idx="1">
+                                <span class="anim-color-dot" style="background:#2196F3;"></span>
+                                <span>API 연동 개발</span>
+                            </div>
+                            <div class="animd-task-row" data-idx="2">
+                                <span class="anim-color-dot" style="background:#4CAF50;"></span>
+                                <span>테스트 코드 작성</span>
+                            </div>
+                            <div class="animd-task-row" data-idx="3">
+                                <span class="anim-color-dot" style="background:#FF9800;"></span>
+                                <span>문서 업데이트</span>
+                            </div>
+                            <div class="animd-task-row" data-idx="4">
+                                <span class="anim-color-dot" style="background:#9C27B0;"></span>
+                                <span>배포 준비</span>
+                            </div>
+                            <div class="animd-task-row animd-new-task-row" id="animdNewTaskRow" style="display:none;">
+                                <span class="anim-color-dot" style="background:#00BCD4;"></span>
+                                <span>새 태스크</span>
+                            </div>
+                        </div>
+                        <!-- 우측 타임라인 -->
+                        <div class="animd-timeline">
+                            <div class="animd-timeline-header">
+                                <span>2월</span><span>3월</span><span>4월</span><span>5월</span><span>6월</span>
+                            </div>
+                            <div class="animd-timeline-body">
+                                <div class="animd-today-line" id="animdTodayLine"></div>
+                                <div class="animd-gantt-row" data-idx="0">
+                                    <div class="animd-gantt-bar" id="animdBar0" style="left:5%;width:25%;background:#FF4081;"></div>
+                                </div>
+                                <div class="animd-gantt-row" data-idx="1">
+                                    <div class="animd-gantt-bar" style="left:15%;width:35%;background:#2196F3;"></div>
+                                </div>
+                                <div class="animd-gantt-row" data-idx="2">
+                                    <div class="animd-gantt-bar" style="left:30%;width:20%;background:#4CAF50;"></div>
+                                </div>
+                                <div class="animd-gantt-row" data-idx="3">
+                                    <div class="animd-gantt-bar" style="left:40%;width:30%;background:#FF9800;"></div>
+                                </div>
+                                <div class="animd-gantt-row" data-idx="4">
+                                    <div class="animd-gantt-bar" style="left:55%;width:25%;background:#9C27B0;"></div>
+                                </div>
+                                <!-- 새 태스크 행 (숨김) -->
+                                <div class="animd-gantt-row animd-new-row" id="animdNewRow" style="display:none;">
+                                    <div class="animd-gantt-bar" id="animdNewBar" style="left:20%;width:0%;background:#00BCD4;"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- 에디터 모달 -->
+                    <div class="animd-modal-backdrop" id="animdModalBackdrop"></div>
+                    <div class="animd-modal" id="animdModal">
+                        <div class="animd-modal-header">
+                            <span class="animd-modal-title" id="animdModalTitle">앱 디자인 리뷰</span>
+                            <span class="animd-modal-close" id="animdModalClose">✕</span>
+                        </div>
+                        <div class="animd-modal-body">
+                            <div class="animd-modal-props">
+                                <div class="animd-modal-prop" id="animdModalDate">
+                                    <span class="animd-modal-prop-icon">📅</span>
+                                    <span class="animd-modal-prop-text">날짜 설정</span>
+                                </div>
+                                <div class="animd-modal-prop" id="animdModalColor">
+                                    <span class="animd-modal-prop-icon">🎨</span>
+                                    <span class="animd-modal-prop-dot" id="animdModalColorDot"></span>
+                                    <span class="animd-modal-prop-text" id="animdModalColorText">색상</span>
+                                </div>
+                                <div class="animd-modal-prop" id="animdModalTag">
+                                    <span class="animd-modal-prop-icon">🏷️</span>
+                                    <span class="animd-modal-prop-text" id="animdModalTagText">태그 추가</span>
+                                </div>
+                            </div>
+                            <div class="animd-modal-divider"></div>
+                            <div class="animd-modal-desc" id="animdModalDesc">
+                                <span class="animd-modal-desc-ph" id="animdModalDescPh">설명을 입력하세요...</span>
+                                <span class="animd-modal-desc-text" id="animdModalDescText" style="display:none;"></span>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- 데스크톱 커서 -->
+                    <div class="animd-cursor" id="animdCursor"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 모바일 폰 프레임 -->
         <div class="demo-phone-frame">
             <div class="phone-notch"></div>
             <div class="demo-content" id="demoAnimated">
@@ -168,6 +296,8 @@
                 </div>
             </div>
         </div>
+
+        </div><!-- /.demo-devices -->
 
         <div class="intro-hero-buttons">
             <a href="/" class="intro-primary-button">
@@ -522,6 +652,251 @@
         setTimeout(() => runSequence(steps, 0), 500);
     }
 
-    // 페이지 로드 시 자동 시작
+    // === 데스크톱 기능 시연 애니메이션 ===
+    let deskAnimRunning = false;
+
+    function resetDesktopState() {
+        // 태스크 선택 해제
+        document.querySelectorAll('.animd-task-row').forEach(r => r.classList.remove('selected'));
+        // 간트바 원래 크기 + 색상
+        const bar0 = $('animdBar0');
+        if (bar0) { bar0.style.width = '25%'; bar0.style.transition = 'none'; bar0.style.background = '#FF4081'; }
+        // 투데이 라인 숨기기
+        $('animdTodayLine').classList.remove('visible');
+        // 새 태스크 숨기기
+        $('animdNewTaskRow').style.display = 'none';
+        $('animdNewRow').style.display = 'none';
+        const newBar = $('animdNewBar');
+        if (newBar) { newBar.style.width = '0%'; newBar.style.transition = 'none'; }
+        // 추가 버튼 효과 제거
+        $('animdBtnAdd').classList.remove('active');
+        $('animdBtnToday').classList.remove('active');
+        // 모달 초기화
+        $('animdModalBackdrop').classList.remove('visible');
+        $('animdModal').classList.remove('open');
+        $('animdModalDate').classList.remove('filled');
+        $('animdModalDate').querySelector('.animd-modal-prop-text').textContent = '날짜 설정';
+        $('animdModalColor').classList.remove('filled');
+        $('animdModalColorDot').style.background = '#ccc';
+        $('animdModalColorText').textContent = '색상';
+        $('animdModalTag').classList.remove('filled');
+        $('animdModalTagText').textContent = '태그 추가';
+        $('animdModalDescPh').style.display = '';
+        $('animdModalDescText').style.display = 'none';
+        $('animdModalDescText').textContent = '';
+        // 커서 숨기기
+        $('animdCursor').classList.remove('visible');
+    }
+
+    function moveDeskCursor(targetEl, callback) {
+        const cursor = $('animdCursor');
+        const app = document.querySelector('.anim-desktop');
+        const appRect = app.getBoundingClientRect();
+        const targetRect = targetEl.getBoundingClientRect();
+
+        const x = targetRect.left - appRect.left + targetRect.width / 2;
+        const y = targetRect.top - appRect.top + targetRect.height / 2;
+
+        cursor.classList.add('visible');
+        cursor.style.left = x + 'px';
+        cursor.style.top = y + 'px';
+
+        setTimeout(() => {
+            cursor.classList.add('tap');
+            setTimeout(() => {
+                cursor.classList.remove('tap');
+                if (callback) callback();
+            }, 200);
+        }, 300);
+    }
+
+    function runDeskSequence(steps, index) {
+        if (!deskAnimRunning || index >= steps.length) {
+            if (deskAnimRunning) {
+                setTimeout(() => {
+                    resetDesktopState();
+                    setTimeout(() => runDeskSequence(steps, 0), 500);
+                }, 1000);
+            }
+            return;
+        }
+        const step = steps[index];
+        setTimeout(() => {
+            step.action();
+            runDeskSequence(steps, index + 1);
+        }, step.delay);
+    }
+
+    // 더블클릭 효과: 커서 이동 후 빠른 두 번 탭
+    function dblClickDeskCursor(targetEl, callback) {
+        const cursor = $('animdCursor');
+        const app = document.querySelector('.anim-desktop');
+        const appRect = app.getBoundingClientRect();
+        const targetRect = targetEl.getBoundingClientRect();
+
+        const x = targetRect.left - appRect.left + targetRect.width / 2;
+        const y = targetRect.top - appRect.top + targetRect.height / 2;
+
+        cursor.classList.add('visible');
+        cursor.style.left = x + 'px';
+        cursor.style.top = y + 'px';
+
+        // 첫 번째 탭
+        setTimeout(() => {
+            cursor.classList.add('tap');
+            setTimeout(() => {
+                cursor.classList.remove('tap');
+                // 두 번째 탭 (빠른 연타)
+                setTimeout(() => {
+                    cursor.classList.add('tap');
+                    setTimeout(() => {
+                        cursor.classList.remove('tap');
+                        if (callback) callback();
+                    }, 150);
+                }, 100);
+            }, 150);
+        }, 300);
+    }
+
+    function startDesktopAnimation() {
+        if (deskAnimRunning) return;
+        deskAnimRunning = true;
+        resetDesktopState();
+
+        const steps = [
+            // 0-2s: 첫 번째 태스크 더블클릭 → 행 하이라이트 + 모달 열기
+            { delay: 2000, action: () => {
+                const row = document.querySelector('.animd-task-row[data-idx="0"]');
+                dblClickDeskCursor(row, () => {
+                    row.classList.add('selected');
+                    $('animdModalBackdrop').classList.add('visible');
+                    $('animdModal').classList.add('open');
+                });
+            }},
+            // 2-4s: 모달 내 날짜 클릭 → 값 변경
+            { delay: 2000, action: () => {
+                moveDeskCursor($('animdModalDate'), () => {
+                    $('animdModalDate').querySelector('.animd-modal-prop-text').textContent = '2월 25일 ~ 3월 4일';
+                    $('animdModalDate').classList.add('filled');
+                });
+            }},
+            // 4-6s: 모달 내 색상 클릭 → 색상 변경 + 간트바 색상 변경
+            { delay: 2000, action: () => {
+                moveDeskCursor($('animdModalColor'), () => {
+                    $('animdModalColorDot').style.background = '#2196F3';
+                    $('animdModalColorText').textContent = '파란색';
+                    $('animdModalColor').classList.add('filled');
+                    // 간트바 색상도 변경
+                    const bar0 = $('animdBar0');
+                    bar0.style.transition = 'background 0.5s ease';
+                    bar0.style.background = '#2196F3';
+                });
+            }},
+            // 6-8s: 모달 내 설명 클릭 → 타이핑
+            { delay: 2000, action: () => {
+                moveDeskCursor($('animdModalDesc'), () => {
+                    $('animdModalDescPh').style.display = 'none';
+                    $('animdModalDescText').style.display = 'inline';
+                    const text = '리뷰 포인트 정리';
+                    let ci = 0;
+                    const ti = setInterval(() => {
+                        if (!deskAnimRunning || ci >= text.length) { clearInterval(ti); return; }
+                        $('animdModalDescText').textContent += text[ci];
+                        ci++;
+                    }, 60);
+                });
+            }},
+            // 8-9s: ✕ 클릭 → 모달 닫기
+            { delay: 2000, action: () => {
+                moveDeskCursor($('animdModalClose'), () => {
+                    $('animdModal').classList.remove('open');
+                    $('animdModalBackdrop').classList.remove('visible');
+                });
+            }},
+            // 9-11s: 간트바 드래그 확장
+            { delay: 2000, action: () => {
+                const bar = $('animdBar0');
+                moveDeskCursor(bar, () => {
+                    bar.style.transition = 'width 1s ease';
+                    bar.style.width = '40%';
+                });
+            }},
+            // 11-13s: "오늘" 버튼 클릭 → 투데이 라인
+            { delay: 2500, action: () => {
+                moveDeskCursor($('animdBtnToday'), () => {
+                    $('animdBtnToday').classList.add('active');
+                    $('animdTodayLine').classList.add('visible');
+                    setTimeout(() => {
+                        $('animdBtnToday').classList.remove('active');
+                    }, 600);
+                });
+            }},
+            // 13-15s: "+ 추가" 클릭 → 새 태스크 + 새 간트바
+            { delay: 2500, action: () => {
+                moveDeskCursor($('animdBtnAdd'), () => {
+                    $('animdBtnAdd').classList.add('active');
+                    $('animdNewTaskRow').style.display = 'flex';
+                    $('animdNewTaskRow').classList.add('animd-fade-in');
+                    $('animdNewRow').style.display = 'block';
+                    setTimeout(() => {
+                        $('animdBtnAdd').classList.remove('active');
+                        const newBar = $('animdNewBar');
+                        newBar.style.transition = 'width 1s ease';
+                        newBar.style.width = '30%';
+                    }, 400);
+                });
+            }},
+            // 15-16s: 커서 숨기기
+            { delay: 2500, action: () => {
+                $('animdCursor').classList.remove('visible');
+            }},
+        ];
+
+        setTimeout(() => runDeskSequence(steps, 0), 500);
+    }
+
+    function stopMobileAnimation() {
+        animRunning = false;
+        resetAnimState();
+    }
+
+    function stopDesktopAnimation() {
+        deskAnimRunning = false;
+        resetDesktopState();
+    }
+
+    // === 디바이스 전환 토글 ===
+    const toggle = $('demoDeviceToggle');
+    const phoneFrame = document.querySelector('.demo-phone-frame');
+    const browserFrame = $('demoBrowserFrame');
+    const labelMobile = $('toggleLabelMobile');
+    const labelDesktop = $('toggleLabelDesktop');
+
+    toggle.addEventListener('change', () => {
+        if (toggle.checked) {
+            // 데스크톱 표시
+            phoneFrame.style.display = 'none';
+            browserFrame.style.display = 'block';
+            labelMobile.classList.remove('active');
+            labelDesktop.classList.add('active');
+            stopMobileAnimation();
+            startDesktopAnimation();
+        } else {
+            // 모바일 표시
+            browserFrame.style.display = 'none';
+            phoneFrame.style.display = 'block';
+            labelMobile.classList.add('active');
+            labelDesktop.classList.remove('active');
+            stopDesktopAnimation();
+            startDemoAnimation();
+        }
+    });
+
+    // 라벨 클릭으로도 전환
+    labelMobile.addEventListener('click', () => { toggle.checked = false; toggle.dispatchEvent(new Event('change')); });
+    labelDesktop.addEventListener('click', () => { toggle.checked = true; toggle.dispatchEvent(new Event('change')); });
+
+    // 페이지 로드 시 모바일 시연 자동 시작
+    labelMobile.classList.add('active');
     startDemoAnimation();
 </script>
