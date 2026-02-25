@@ -41,6 +41,134 @@
             일정표로 하루를 계획하고, 생각과 감정을 정리하세요.<br>
             매일의 소중한 순간들을 오행시와 함께 기록해보세요.
         </p>
+
+        <!-- 기능 시연 폰 프레임 -->
+        <div class="demo-phone-frame">
+            <div class="phone-notch"></div>
+            <div class="demo-content" id="demoAnimated">
+                <div class="anim-app">
+                    <div class="anim-topbar">
+                        <button class="anim-hamburger" id="animHamburger">
+                            <span></span><span></span><span></span>
+                        </button>
+                        <span class="anim-topbar-title">오행시</span>
+                        <div class="anim-topbar-actions">
+                            <span class="anim-icon-dot"></span>
+                        </div>
+                    </div>
+
+                    <div class="anim-sidebar-backdrop" id="animBackdrop"></div>
+                    <div class="anim-sidebar" id="animSidebar">
+                        <div class="anim-sidebar-header">
+                            <span>내 태스크</span>
+                        </div>
+                        <div class="anim-sidebar-list">
+                            <div class="anim-sidebar-item" data-index="0">
+                                <span class="anim-color-dot" style="background:#FF4081;"></span>
+                                <span class="anim-item-title">앱 디자인 리뷰</span>
+                            </div>
+                            <div class="anim-sidebar-item" data-index="1">
+                                <span class="anim-color-dot" style="background:#2196F3;"></span>
+                                <span class="anim-item-title">API 연동 개발</span>
+                            </div>
+                            <div class="anim-sidebar-item" data-index="2">
+                                <span class="anim-color-dot" style="background:#4CAF50;"></span>
+                                <span class="anim-item-title">테스트 코드 작성</span>
+                            </div>
+                            <div class="anim-sidebar-item" data-index="3">
+                                <span class="anim-color-dot" style="background:#FF9800;"></span>
+                                <span class="anim-item-title">문서 업데이트</span>
+                            </div>
+                            <div class="anim-sidebar-item" data-index="4">
+                                <span class="anim-color-dot" style="background:#9C27B0;"></span>
+                                <span class="anim-item-title">배포 준비</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="anim-main">
+                        <div class="anim-editor" id="animEditor">
+                            <div class="anim-editor-placeholder">태스크를 선택하세요</div>
+                            <div class="anim-editor-content" id="animEditorContent" style="display:none;">
+                                <div class="anim-editor-title" id="animEditorTitle">앱 디자인 리뷰</div>
+                                <div class="anim-editor-props">
+                                    <span class="anim-chip anim-chip-date" id="animChipDate">📅 날짜 설정</span>
+                                    <span class="anim-chip anim-chip-color" id="animChipColor">
+                                        <span class="anim-chip-color-dot" id="animChipColorDot"></span> 색상
+                                    </span>
+                                    <span class="anim-chip anim-chip-tag" id="animChipTag">+ 태그</span>
+                                </div>
+                                <div class="anim-editor-desc" id="animEditorDesc">
+                                    <div class="anim-desc-placeholder">설명을 입력하세요...</div>
+                                    <div class="anim-desc-text" id="animDescText" style="display:none;"></div>
+                                    <div class="anim-desc-preview" id="animDescPreview" style="display:none;"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="anim-bottomsheet-backdrop" id="animSheetBackdrop"></div>
+                    <div class="anim-bottomsheet" id="animDateSheet">
+                        <div class="anim-sheet-handle"></div>
+                        <div class="anim-sheet-title">날짜 설정</div>
+                        <div class="anim-sheet-body">
+                            <div class="anim-date-presets">
+                                <button class="anim-date-preset">오늘</button>
+                                <button class="anim-date-preset">내일</button>
+                                <button class="anim-date-preset anim-preset-highlight" id="animPresetWeek">1주</button>
+                                <button class="anim-date-preset">1개월</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="anim-bottomsheet" id="animColorSheet">
+                        <div class="anim-sheet-handle"></div>
+                        <div class="anim-sheet-title">색상 선택</div>
+                        <div class="anim-sheet-body">
+                            <div class="anim-color-grid">
+                                <span class="anim-color-swatch" style="background:#FF4081;" data-color="#FF4081"></span>
+                                <span class="anim-color-swatch" style="background:#2196F3;" data-color="#2196F3"></span>
+                                <span class="anim-color-swatch" style="background:#4CAF50;" data-color="#4CAF50"></span>
+                                <span class="anim-color-swatch" style="background:#FF9800;" data-color="#FF9800"></span>
+                                <span class="anim-color-swatch" style="background:#9C27B0;" data-color="#9C27B0"></span>
+                                <span class="anim-color-swatch" style="background:#00BCD4;" data-color="#00BCD4"></span>
+                                <span class="anim-color-swatch" style="background:#795548;" data-color="#795548"></span>
+                                <span class="anim-color-swatch" style="background:#607D8B;" data-color="#607D8B"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="anim-bottomsheet" id="animTagSheet">
+                        <div class="anim-sheet-handle"></div>
+                        <div class="anim-sheet-title">태그 추가</div>
+                        <div class="anim-sheet-body">
+                            <div class="anim-tag-list">
+                                <div class="anim-tag-item" id="animTagFrontend">
+                                    <span class="anim-tag-icon">🏷️</span>
+                                    <span>frontend</span>
+                                </div>
+                                <div class="anim-tag-item">
+                                    <span class="anim-tag-icon">🏷️</span>
+                                    <span>backend</span>
+                                </div>
+                                <div class="anim-tag-item">
+                                    <span class="anim-tag-icon">🏷️</span>
+                                    <span>design</span>
+                                </div>
+                                <div class="anim-tag-item">
+                                    <span class="anim-tag-icon">🏷️</span>
+                                    <span>bugfix</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button class="anim-fab" id="animFab">+</button>
+                    <div class="anim-cursor" id="animCursor"></div>
+                </div>
+            </div>
+        </div>
+
         <div class="intro-hero-buttons">
             <a href="/" class="intro-primary-button">
                 지금 시작하기
@@ -182,4 +310,218 @@
 
         lastScroll = currentScroll;
     });
+
+    // === 기능 시연 애니메이션 ===
+    let animTimer = null;
+    let animRunning = false;
+
+    const $ = id => document.getElementById(id);
+
+    function resetAnimState() {
+        // 사이드바 닫기
+        $('animSidebar').classList.remove('open');
+        $('animBackdrop').classList.remove('visible');
+        // 에디터 초기화
+        $('animEditorContent').style.display = 'none';
+        document.querySelector('.anim-editor-placeholder').style.display = 'block';
+        // 바텀시트 닫기
+        $('animSheetBackdrop').classList.remove('visible');
+        $('animDateSheet').classList.remove('open');
+        $('animColorSheet').classList.remove('open');
+        $('animTagSheet').classList.remove('open');
+        // 칩 초기화
+        $('animChipDate').textContent = '📅 날짜 설정';
+        $('animChipDate').classList.remove('filled');
+        $('animChipColor').innerHTML = '<span class="anim-chip-color-dot" id="animChipColorDot"></span> 색상';
+        $('animChipColor').classList.remove('filled');
+        $('animChipTag').textContent = '+ 태그';
+        $('animChipTag').classList.remove('filled');
+        // 설명 초기화
+        $('animDescText').style.display = 'none';
+        $('animDescPreview').style.display = 'none';
+        document.querySelector('.anim-desc-placeholder').style.display = 'block';
+        // 사이드바 아이템 선택 해제
+        document.querySelectorAll('.anim-sidebar-item').forEach(i => i.classList.remove('selected'));
+        // 색상 스와치 선택 해제
+        document.querySelectorAll('.anim-color-swatch').forEach(s => s.classList.remove('selected'));
+        // 태그 아이템 선택 해제
+        document.querySelectorAll('.anim-tag-item').forEach(t => t.classList.remove('selected'));
+        // 프리셋 선택 해제
+        $('animPresetWeek').classList.remove('active');
+        // 커서 숨기기
+        $('animCursor').classList.remove('visible');
+        // FAB 초기화
+        $('animFab').classList.remove('pulse');
+    }
+
+    function moveCursor(targetEl, callback) {
+        const cursor = $('animCursor');
+        const app = document.querySelector('.anim-app');
+        const appRect = app.getBoundingClientRect();
+        const targetRect = targetEl.getBoundingClientRect();
+
+        const x = targetRect.left - appRect.left + targetRect.width / 2;
+        const y = targetRect.top - appRect.top + targetRect.height / 2;
+
+        cursor.classList.add('visible');
+        cursor.style.left = x + 'px';
+        cursor.style.top = y + 'px';
+
+        setTimeout(() => {
+            cursor.classList.add('tap');
+            setTimeout(() => {
+                cursor.classList.remove('tap');
+                if (callback) callback();
+            }, 200);
+        }, 300);
+    }
+
+    function runSequence(steps, index) {
+        if (!animRunning || index >= steps.length) {
+            if (animRunning) {
+                // 루프: 처음으로 되돌리기
+                setTimeout(() => {
+                    resetAnimState();
+                    setTimeout(() => runSequence(steps, 0), 500);
+                }, 1000);
+            }
+            return;
+        }
+
+        const step = steps[index];
+        setTimeout(() => {
+            step.action();
+            runSequence(steps, index + 1);
+        }, step.delay);
+    }
+
+    function startDemoAnimation() {
+        if (animRunning) return;
+        animRunning = true;
+        resetAnimState();
+
+        const steps = [
+            // 0-2s: 햄버거 클릭 → 사이드바 열기
+            { delay: 1500, action: () => {
+                moveCursor($('animHamburger'), () => {
+                    $('animSidebar').classList.add('open');
+                    $('animBackdrop').classList.add('visible');
+                });
+            }},
+            // 2-3s: 첫 번째 태스크 클릭
+            { delay: 1500, action: () => {
+                const item = document.querySelector('.anim-sidebar-item[data-index="0"]');
+                moveCursor(item, () => {
+                    item.classList.add('selected');
+                    // 에디터에 내용 표시
+                    document.querySelector('.anim-editor-placeholder').style.display = 'none';
+                    $('animEditorContent').style.display = 'block';
+                    $('animEditorTitle').textContent = '앱 디자인 리뷰';
+                    // 사이드바 닫기
+                    setTimeout(() => {
+                        $('animSidebar').classList.remove('open');
+                        $('animBackdrop').classList.remove('visible');
+                    }, 400);
+                });
+            }},
+            // 4-6s: 날짜 칩 탭 → 바텀시트 → "1주" 프리셋 선택
+            { delay: 2000, action: () => {
+                moveCursor($('animChipDate'), () => {
+                    $('animSheetBackdrop').classList.add('visible');
+                    $('animDateSheet').classList.add('open');
+
+                    setTimeout(() => {
+                        moveCursor($('animPresetWeek'), () => {
+                            $('animPresetWeek').classList.add('active');
+                            setTimeout(() => {
+                                $('animDateSheet').classList.remove('open');
+                                $('animSheetBackdrop').classList.remove('visible');
+                                $('animChipDate').textContent = '📅 ~3월 4일';
+                                $('animChipDate').classList.add('filled');
+                            }, 400);
+                        });
+                    }, 800);
+                });
+            }},
+            // 6-8s: 색상 칩 탭 → 색상 팔레트 → 파란색 선택
+            { delay: 2500, action: () => {
+                moveCursor($('animChipColor'), () => {
+                    $('animSheetBackdrop').classList.add('visible');
+                    $('animColorSheet').classList.add('open');
+
+                    setTimeout(() => {
+                        const blueSwatch = document.querySelector('.anim-color-swatch[data-color="#2196F3"]');
+                        moveCursor(blueSwatch, () => {
+                            blueSwatch.classList.add('selected');
+                            setTimeout(() => {
+                                $('animColorSheet').classList.remove('open');
+                                $('animSheetBackdrop').classList.remove('visible');
+                                $('animChipColor').innerHTML = '<span class="anim-chip-color-dot" style="background:#2196F3;"></span> 파란색';
+                                $('animChipColor').classList.add('filled');
+                            }, 400);
+                        });
+                    }, 800);
+                });
+            }},
+            // 8-10s: 태그 버튼 → 태그 시트 → "frontend" 태그 추가
+            { delay: 2500, action: () => {
+                moveCursor($('animChipTag'), () => {
+                    $('animSheetBackdrop').classList.add('visible');
+                    $('animTagSheet').classList.add('open');
+
+                    setTimeout(() => {
+                        moveCursor($('animTagFrontend'), () => {
+                            $('animTagFrontend').classList.add('selected');
+                            setTimeout(() => {
+                                $('animTagSheet').classList.remove('open');
+                                $('animSheetBackdrop').classList.remove('visible');
+                                $('animChipTag').textContent = '🏷️ frontend';
+                                $('animChipTag').classList.add('filled');
+                            }, 400);
+                        });
+                    }, 800);
+                });
+            }},
+            // 10-12s: 설명 입력 → 마크다운 프리뷰 토글
+            { delay: 2500, action: () => {
+                const descArea = $('animEditorDesc');
+                moveCursor(descArea, () => {
+                    document.querySelector('.anim-desc-placeholder').style.display = 'none';
+                    $('animDescText').style.display = 'block';
+                    // 타이핑 애니메이션
+                    const text = '## 리뷰 포인트\n- 컬러 시스템 확인\n- 레이아웃 일관성';
+                    let charIndex = 0;
+                    const typeInterval = setInterval(() => {
+                        if (!animRunning || charIndex >= text.length) {
+                            clearInterval(typeInterval);
+                            // 마크다운 프리뷰 전환
+                            setTimeout(() => {
+                                $('animDescText').style.display = 'none';
+                                $('animDescPreview').style.display = 'block';
+                                $('animDescPreview').innerHTML = '<h4>리뷰 포인트</h4><ul><li>컬러 시스템 확인</li><li>레이아웃 일관성</li></ul>';
+                            }, 600);
+                            return;
+                        }
+                        $('animDescText').textContent += text[charIndex];
+                        charIndex++;
+                    }, 40);
+                });
+            }},
+            // 12-15s: FAB 버튼 탭 → 새 태스크 생성 시각효과
+            { delay: 3500, action: () => {
+                moveCursor($('animFab'), () => {
+                    $('animFab').classList.add('pulse');
+                    // 짧은 플래시 효과 후 리셋
+                    setTimeout(() => {
+                        $('animCursor').classList.remove('visible');
+                    }, 500);
+                });
+            }},
+        ];
+
+        setTimeout(() => runSequence(steps, 0), 500);
+    }
+
+    // 페이지 로드 시 자동 시작
+    startDemoAnimation();
 </script>
