@@ -40,7 +40,7 @@
 
   <article class="task-detail-article">
     <%!-- Color bar --%>
-    <div class="task-detail-color-bar" style={"background-color: #{@task.color || "#4CAF50"}"}></div>
+    <div class="task-detail-color-bar" style={"background-color: #{@task.color || "#C7C7C7"}"}></div>
 
     <%!-- Badge --%>
     <span class={"task-detail-badge #{if @task.is_group, do: "badge-group", else: "badge-task"}"}>
@@ -98,7 +98,7 @@
           <%= for child <- @children do %>
             <li>
               <a href={~p"/project/#{@project.id}/t/#{child.id}/#{GanttPhoenix.Slug.generate(child.name)}"} class="task-detail-child-link">
-                <span class="task-detail-child-dot" style={"background-color: #{child.color || "#4CAF50"}"}></span>
+                <span class="task-detail-child-dot" style={"background-color: #{child.color || "#C7C7C7"}"}></span>
                 <span class={"task-detail-child-badge #{if child.is_group, do: "badge-group", else: "badge-task"}"}>
                   <%= if child.is_group, do: "그룹", else: "작업" %>
                 </span>

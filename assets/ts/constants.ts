@@ -22,7 +22,7 @@ export const MIN_DRAG_DISTANCE = 5;            // dragdrop.ts:63
 export const HEADER_HEIGHT_BASELINE = 180;     // tasks.ts:446
 
 // ===== 기본 색상 =====
-export const DEFAULT_TASK_COLOR = '#4CAF50';
+export const DEFAULT_TASK_COLOR = '#C7C7C7';
 export const DEFAULT_GROUP_COLOR = '#2196F3';
 
 // ===== localStorage 키 =====

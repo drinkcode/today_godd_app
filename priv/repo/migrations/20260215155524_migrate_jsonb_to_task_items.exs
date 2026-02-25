@@ -13,7 +13,7 @@ defmodule GanttPhoenix.Repo.Migrations.MigrateJsonbToTaskItems do
       COALESCE((elem->>'isGroup')::boolean, false),
       NULLIF(elem->>'parentId', 'null'),
       (row_number() OVER (PARTITION BY pd.project_id ORDER BY ordinality))::integer - 1,
-      COALESCE(elem->>'color', '#4CAF50'),
+      COALESCE(elem->>'color', '#C7C7C7'),
       COALESCE((elem->>'isCollapsed')::boolean, false),
       NULLIF(elem->>'start', ''),
       NULLIF(elem->>'end', ''),

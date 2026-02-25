@@ -569,7 +569,7 @@ export function generateUniqueId(): string {
 /** 초기 기본값 설정 */
 const initialDefaultValues: DefaultValues = {
     taskDuration: 1,              // 기본 작업 기간 (1일)
-    taskColor: '#4CAF50',         // 작업 기본 색상 (녹색)
+    taskColor: '#C7C7C7',         // 작업 기본 색상 (녹색)
     groupColor: '#2196F3',        // 그룹 기본 색상 (파란색)
     useCurrentDateAsDefault: true, // 오늘 날짜를 기본값으로 사용
     dayWidth: 40,                 // 타임라인 날짜 칸 너비 (픽셀)
@@ -592,7 +592,7 @@ export function getDefaultValues(): DefaultValues {
         // 기존 데이터와의 호환성을 위해 새 필드에 기본값 제공
         return {
             taskDuration: parsed.taskDuration || 1,
-            taskColor: parsed.taskColor || '#4CAF50',
+            taskColor: parsed.taskColor || '#C7C7C7',
             groupColor: parsed.groupColor || '#2196F3',
             useCurrentDateAsDefault: parsed.useCurrentDateAsDefault !== undefined ? parsed.useCurrentDateAsDefault : true,
             defaultStartDate: parsed.defaultStartDate,

@@ -13,7 +13,7 @@
 import type { Task } from './types';
 import { state } from './config';
 import { MOBILE_BREAKPOINT, LS_KEY_TAG_SORT_MODE } from './constants';
-import { markDirtyTask, saveTagWeightsDebounced, saveTagGroupReorder } from './data';
+import { markDirtyTask, saveTagWeightsDebounced, saveTagGroupReorder, getDefaultValues, getSearchEngine } from './data';
 import { addTask, deleteSelectedTasks, getTaskIdsByTag } from './tasks';
 import { reorderTasksForHierarchy, isTaskEffectivelyVisible, getTaskDepth, convertYouTubeLinks } from './utils';
 import { decryptRenderedImages } from './imageDecrypt';
@@ -24,7 +24,6 @@ import { buildTagTree, filterTagTree, TagTreeNode } from './tagSidebar';
 import { registerInlineTagExtension, extractInlineTags, wrapSelectionWithTagSyntax, toggleTagSyntax } from './inlineTagSyntax';
 import { registerColorExtensions } from './colorMarkdown';
 import { updateBatchToolbarVisibility, closeAllPopovers } from './batchActions';
-import { getSearchEngine } from './data';
 import { highlightMatch } from './searchEngine';
 import { recomputeGlobalPriorities } from './priority';
 
@@ -63,7 +62,7 @@ function escapeHtmlMobile(text: string): string {
 }
 
 // Property state (칩 + 바텀시트에서 사용)
-let mobileCurrentColor: string = '#4CAF50';
+let mobileCurrentColor: string = '';
 let mobileCurrentStart: string = '';
 let mobileCurrentEnd: string = '';
 let mobileCurrentPinToday: boolean = false;
@@ -718,7 +717,7 @@ function renderPropChips(task: Task): void {
     // 색상 칩
     const colorDot = document.getElementById('mobilePropColorDot');
     if (colorDot) {
-        (colorDot as HTMLElement).style.backgroundColor = task.color || '#4CAF50';
+        (colorDot as HTMLElement).style.backgroundColor = task.color || getDefaultValues().taskColor;
     }
 
     // 핀 칩
@@ -1176,7 +1175,7 @@ export function loadTaskInEditor(taskId: string): void {
     if (descTextarea) descTextarea.value = task.description || '';
 
     // 모듈 상태에 메타데이터 로드
-    mobileCurrentColor = task.color || '#4CAF50';
+    mobileCurrentColor = task.color || getDefaultValues().taskColor;
     mobileCurrentStart = task.start || '';
     mobileCurrentEnd = task.end || '';
     mobileCurrentPinToday = task.pinToToday || false;
@@ -1283,8 +1282,10 @@ async function autoSaveCurrentTask(): Promise<void> {
     // 작업 객체 업데이트
     task.name = newName;
     task.description = descTextarea?.value || '';
-    task.color = mobileCurrentColor;
-    colorManager.addColor(mobileCurrentColor);
+    if (mobileCurrentColor) {
+        task.color = mobileCurrentColor;
+        colorManager.addColor(mobileCurrentColor);
+    }
     task.pinToToday = mobileCurrentPinToday;
     task.pinToTop = mobileCurrentPinTop;
     task.tags = [...mobileCurrentTags];

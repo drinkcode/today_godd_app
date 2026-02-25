@@ -38,7 +38,9 @@ defmodule GanttPhoenix.Tasks do
   @doc "Updates a single task item by ID."
   def update_item(id, attrs) do
     case Repo.get(TaskItem, id) do
-      nil -> {:error, :not_found}
+      nil ->
+        {:error, :not_found}
+
       item ->
         item
         |> TaskItem.update_changeset(attrs)
@@ -70,14 +72,17 @@ defmodule GanttPhoenix.Tasks do
       end)
       |> Enum.join(", ")
 
-    Repo.query("""
-    UPDATE task_items ti
-    SET sort_order = v.sort_order,
-        parent_id = v.parent_id::text,
-        updated_at = NOW()
-    FROM (VALUES #{values}) AS v(id, sort_order, parent_id)
-    WHERE ti.id = v.id AND ti.project_id = $1
-    """, [project_id])
+    Repo.query(
+      """
+      UPDATE task_items ti
+      SET sort_order = v.sort_order,
+          parent_id = v.parent_id::text,
+          updated_at = NOW()
+      FROM (VALUES #{values}) AS v(id, sort_order, parent_id)
+      WHERE ti.id = v.id AND ti.project_id = $1
+      """,
+      [project_id]
+    )
   end
 
   # ===========================================================================
@@ -88,7 +93,8 @@ defmodule GanttPhoenix.Tasks do
   Replaces ALL items for a project. Used for backup writes and legacy bulk save.
   Deletes existing items and inserts new ones in a transaction.
   """
-  def replace_all_items(project_id, items_params, e2e_enabled \\ false) when is_list(items_params) do
+  def replace_all_items(project_id, items_params, e2e_enabled \\ false)
+      when is_list(items_params) do
     now = NaiveDateTime.utc_now() |> NaiveDateTime.truncate(:second)
 
     entries =
@@ -154,7 +160,8 @@ defmodule GanttPhoenix.Tasks do
   # ===========================================================================
 
   @doc "Convert frontend camelCase map to DB snake_case attrs."
-  def convert_frontend_to_db(item, project_id, sort_order), do: convert_frontend_to_db(item, project_id, sort_order, false)
+  def convert_frontend_to_db(item, project_id, sort_order),
+    do: convert_frontend_to_db(item, project_id, sort_order, false)
 
   def convert_frontend_to_db(item, project_id, sort_order, e2e_enabled) do
     base = %{
@@ -163,7 +170,7 @@ defmodule GanttPhoenix.Tasks do
       is_group: item["isGroup"] || false,
       parent_id: normalize_parent_id(item["parentId"]),
       sort_order: sort_order,
-      color: item["color"] || "#4CAF50",
+      color: item["color"] || "#C7C7C7",
       is_collapsed: item["isCollapsed"] || false,
       start_date: item["start"],
       end_date: item["end"],
@@ -193,6 +200,7 @@ defmodule GanttPhoenix.Tasks do
   end
 
   defp safe_base64_decode(nil), do: nil
+
   defp safe_base64_decode(str) when is_binary(str) do
     case Base.decode64(str) do
       {:ok, binary} -> binary
@@ -261,12 +269,15 @@ defmodule GanttPhoenix.Tasks do
 
   @doc "Builds ancestor chain from parent_id up to root, for breadcrumb navigation."
   def build_parent_chain(_project_id, nil), do: []
+
   def build_parent_chain(project_id, parent_id) do
     do_build_parent_chain(project_id, parent_id, [], 0)
   end
 
   defp do_build_parent_chain(_project_id, nil, acc, _depth), do: Enum.reverse(acc)
-  defp do_build_parent_chain(_project_id, _parent_id, acc, depth) when depth > 20, do: Enum.reverse(acc)
+
+  defp do_build_parent_chain(_project_id, _parent_id, acc, depth) when depth > 20,
+    do: Enum.reverse(acc)
 
   defp do_build_parent_chain(project_id, parent_id, acc, depth) do
     case get_item(project_id, parent_id) do
@@ -296,17 +307,20 @@ defmodule GanttPhoenix.Tasks do
       end)
       |> Enum.join(", ")
 
-    Repo.query("""
-    UPDATE task_items
-    SET tag_priorities = jsonb_set(
-          COALESCE(tag_priorities, '{}')::jsonb,
-          $2::text[],
-          to_jsonb(v.rank)
-        ),
-        updated_at = NOW()
-    FROM (VALUES #{values}) AS v(id, rank)
-    WHERE task_items.id = v.id AND task_items.project_id = $1
-    """, [project_id, [tag_path]])
+    Repo.query(
+      """
+      UPDATE task_items
+      SET tag_priorities = jsonb_set(
+            COALESCE(tag_priorities, '{}')::jsonb,
+            $2::text[],
+            to_jsonb(v.rank)
+          ),
+          updated_at = NOW()
+      FROM (VALUES #{values}) AS v(id, rank)
+      WHERE task_items.id = v.id AND task_items.project_id = $1
+      """,
+      [project_id, [tag_path]]
+    )
   end
 
   # ===========================================================================
@@ -329,13 +343,15 @@ defmodule GanttPhoenix.Tasks do
     case Repo.get_by(TagWeight, project_id: project_id, tag_path: tag_path) do
       nil ->
         %TagWeight{} |> TagWeight.changeset(attrs) |> Repo.insert()
+
       existing ->
         existing |> TagWeight.changeset(%{weight: weight}) |> Repo.update()
     end
   end
 
   @doc "Batch upsert tag weights (단일 insert_all 쿼리, N+1 제거)."
-  def batch_upsert_tag_weights(_project_id, weights_map) when map_size(weights_map) == 0, do: {:ok, 0}
+  def batch_upsert_tag_weights(_project_id, weights_map) when map_size(weights_map) == 0,
+    do: {:ok, 0}
 
   def batch_upsert_tag_weights(project_id, weights_map) when is_map(weights_map) do
     now = NaiveDateTime.utc_now() |> NaiveDateTime.truncate(:second)

@@ -9,7 +9,7 @@ defmodule GanttPhoenix.Repo.Migrations.CreateTaskItemsV2 do
       add :is_group, :boolean, default: false, null: false
       add :parent_id, :string
       add :sort_order, :integer, null: false, default: 0
-      add :color, :string, default: "#4CAF50"
+      add :color, :string, default: "#C7C7C7"
       add :is_collapsed, :boolean, default: false
       add :start_date, :string
       add :end_date, :string

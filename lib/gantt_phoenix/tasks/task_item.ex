@@ -9,7 +9,7 @@ defmodule GanttPhoenix.Tasks.TaskItem do
     field :is_group, :boolean, default: false
     field :parent_id, :string
     field :sort_order, :integer, default: 0
-    field :color, :string, default: "#4CAF50"
+    field :color, :string, default: "#C7C7C7"
     field :is_collapsed, :boolean, default: false
     field :start_date, :string
     field :end_date, :string
@@ -29,10 +29,24 @@ defmodule GanttPhoenix.Tasks.TaskItem do
   end
 
   @required_fields [:id, :project_id, :name]
-  @optional_fields [:is_group, :parent_id, :sort_order, :color, :is_collapsed,
-                     :start_date, :end_date, :description, :pin_to_today, :pin_to_top,
-                     :tags, :tag_priorities, :encrypted_name, :encrypted_description,
-                     :encrypted_tags, :encrypted_tag_priorities]
+  @optional_fields [
+    :is_group,
+    :parent_id,
+    :sort_order,
+    :color,
+    :is_collapsed,
+    :start_date,
+    :end_date,
+    :description,
+    :pin_to_today,
+    :pin_to_top,
+    :tags,
+    :tag_priorities,
+    :encrypted_name,
+    :encrypted_description,
+    :encrypted_tags,
+    :encrypted_tag_priorities
+  ]
 
   def changeset(task_item, attrs) do
     task_item

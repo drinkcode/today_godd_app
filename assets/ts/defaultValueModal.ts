@@ -76,7 +76,7 @@ export function closeDefaultValueModal(): void {
     // 닫기 전에 변경사항 저장
     const newDefaultValues: DefaultValues = {
         taskDuration: parseInt(defaultTaskDurationInput.value, 10) || 1,
-        taskColor: defaultTaskColorInput.value || '#4CAF50',
+        taskColor: defaultTaskColorInput.value || '#C7C7C7',
         groupColor: defaultGroupColorInput.value || '#2196F3',
         useCurrentDateAsDefault: useTodayDateRadio.checked,
         defaultStartDate: useTodayDateRadio.checked ? undefined : defaultStartDateInput.value,
@@ -99,7 +99,7 @@ function saveDefaultValues(): void {
     // 새 기본값 객체 생성
     const newDefaultValues: DefaultValues = {
         taskDuration: parseInt(defaultTaskDurationInput.value, 10) || 1,
-        taskColor: defaultTaskColorInput.value || '#4CAF50',
+        taskColor: defaultTaskColorInput.value || '#C7C7C7',
         groupColor: defaultGroupColorInput.value || '#2196F3',
         useCurrentDateAsDefault: useTodayDateRadio.checked,
         defaultStartDate: useTodayDateRadio.checked ? undefined : defaultStartDateInput.value,
