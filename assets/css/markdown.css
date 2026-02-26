@@ -196,6 +196,40 @@
     color: #656d76;
 }
 
+/* Mermaid 다이어그램 스타일 */
+.markdown-preview .mermaid {
+    display: flex;
+    justify-content: center;
+    margin: 16px 0;
+    background-color: #f8f9fa;
+    border-radius: 6px;
+    padding: 16px;
+    overflow-x: auto;
+}
+
+.markdown-preview .mermaid svg {
+    max-width: 100%;
+    height: auto;
+}
+
+/* LaTeX 수식 스타일 */
+.markdown-preview .math-block {
+    display: flex;
+    justify-content: center;
+    margin: 16px 0;
+    padding: 12px;
+    overflow-x: auto;
+}
+
+.markdown-preview .math-inline {
+    display: inline;
+    padding: 0 2px;
+}
+
+.markdown-preview .math-block .katex-display {
+    margin: 0;
+}
+
 /* Task List (GFM 체크박스 목록) */
 .markdown-preview .task-list-item {
     list-style-type: none;

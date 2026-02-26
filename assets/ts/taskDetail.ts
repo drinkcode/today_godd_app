@@ -13,6 +13,8 @@ declare const marked: {
 import { registerInlineTagExtension } from './inlineTagSyntax';
 import { registerColorExtensions } from './colorMarkdown';
 import { decryptRenderedImages } from './imageDecrypt';
+import { renderMermaidBlocks } from './mermaidRenderer';
+import { registerMathExtensions } from './mathRenderer';
 
 declare const hljs: {
   highlight: (code: string, options: { language: string }) => { value: string };
@@ -45,6 +47,7 @@ function renderMarkdownContent(): void {
     });
     registerInlineTagExtension();
     registerColorExtensions();
+    registerMathExtensions();
 
     let processed = convertYouTubeLinks(raw);
     processed = processed.replace(/\n\n(\n+)/g, (match) => {
@@ -55,6 +58,7 @@ function renderMarkdownContent(): void {
     });
     el.innerHTML = marked.parse(processed);
     decryptRenderedImages(el);
+    renderMermaidBlocks(el);
     if (typeof hljs !== 'undefined') {
       el.querySelectorAll('pre code').forEach((block) => {
         (hljs as any).highlightElement(block as HTMLElement);

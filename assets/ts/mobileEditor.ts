@@ -17,6 +17,7 @@ import { markDirtyTask, saveTagWeightsDebounced, saveTagGroupReorder, getDefault
 import { addTask, deleteSelectedTasks, getTaskIdsByTag } from './tasks';
 import { reorderTasksForHierarchy, isTaskEffectivelyVisible, getTaskDepth, convertYouTubeLinks } from './utils';
 import { decryptRenderedImages } from './imageDecrypt';
+import { renderMermaidBlocks } from './mermaidRenderer';
 import { initImageUpload } from './imageUpload';
 import { initTagInput, getTagLeafName } from './tagInput';
 import { colorManager } from './colorManager';
@@ -1362,6 +1363,7 @@ function setupMarkdownToggle(): void {
             if (typeof marked !== 'undefined') {
                 preview.innerHTML = marked.parse(content);
                 decryptRenderedImages(preview);
+                renderMermaidBlocks(preview);
             } else {
                 preview.textContent = content;
             }
@@ -1423,6 +1425,7 @@ function activateMarkdownPreview(): void {
         if (typeof marked !== 'undefined') {
             preview.innerHTML = marked.parse(content);
             decryptRenderedImages(preview);
+            renderMermaidBlocks(preview);
         } else {
             preview.textContent = content;
         }
