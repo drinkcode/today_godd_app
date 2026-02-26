@@ -59,10 +59,30 @@
     margin-bottom: 0;
 }
 
-.markdown-preview ul, .markdown-preview ol {
+.markdown-preview ul {
     margin-top: 0;
     margin-bottom: 16px;
     padding-left: 2em;
+    list-style-type: disc;
+}
+
+.markdown-preview ol {
+    margin-top: 0;
+    margin-bottom: 16px;
+    padding-left: 2em;
+    list-style-type: decimal;
+}
+
+/* 중첩 목록 레벨 구분 */
+.markdown-preview ul ul { list-style-type: circle; }
+.markdown-preview ul ul ul { list-style-type: square; }
+.markdown-preview ol ol { list-style-type: lower-alpha; }
+.markdown-preview ol ol ol { list-style-type: lower-roman; }
+
+/* 중첩 목록 margin 제거 */
+.markdown-preview li > ul,
+.markdown-preview li > ol {
+    margin-bottom: 0;
 }
 
 .markdown-preview li + li {
@@ -167,6 +187,23 @@
 
 .markdown-preview em {
     font-style: italic;
+}
+
+/* 취소선 (GFM ~~text~~) */
+.markdown-preview del,
+.markdown-preview s {
+    text-decoration: line-through;
+    color: #656d76;
+}
+
+/* Task List (GFM 체크박스 목록) */
+.markdown-preview .task-list-item {
+    list-style-type: none;
+}
+
+.markdown-preview input[type="checkbox"] {
+    margin-right: 0.5em;
+    vertical-align: middle;
 }
 
 /* YouTube 임베드 스타일 */

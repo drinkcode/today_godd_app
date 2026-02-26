@@ -31,22 +31,35 @@ function renderMarkdownContent(): void {
   if (!raw) return;
 
   if (typeof marked !== 'undefined') {
-    if (typeof hljs !== 'undefined') {
-      marked.setOptions({
-        highlight: (code: string, lang: string) => {
-          if (lang && hljs.getLanguage(lang)) {
-            return hljs.highlight(code, { language: lang }).value;
+    marked.setOptions({
+      breaks: true,
+      gfm: true,
+      highlight: typeof hljs !== 'undefined'
+        ? (code: string, lang: string) => {
+            if (lang && hljs!.getLanguage(lang)) {
+              return hljs!.highlight(code, { language: lang }).value;
+            }
+            return code;
           }
-          return code;
-        },
-      });
-    }
+        : undefined,
+    });
     registerInlineTagExtension();
     registerColorExtensions();
 
-    const processed = convertYouTubeLinks(raw);
+    let processed = convertYouTubeLinks(raw);
+    processed = processed.replace(/\n\n(\n+)/g, (match) => {
+      const extra = match.length - 2;
+      let result = '\n\n';
+      for (let i = 0; i < extra; i++) result += '&nbsp;\n\n';
+      return result;
+    });
     el.innerHTML = marked.parse(processed);
     decryptRenderedImages(el);
+    if (typeof hljs !== 'undefined') {
+      el.querySelectorAll('pre code').forEach((block) => {
+        (hljs as any).highlightElement(block as HTMLElement);
+      });
+    }
   }
 }
 

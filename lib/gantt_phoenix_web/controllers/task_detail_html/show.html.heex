@@ -84,7 +84,7 @@
     <%= if @task.description && @task.description != "" do %>
       <section class="task-detail-description">
         <h2>설명</h2>
-        <div id="taskDescriptionContent" class="task-detail-description-content markdown-body" data-raw={@task.description}>
+        <div id="taskDescriptionContent" class="task-detail-description-content markdown-preview" data-raw={@task.description}>
           <%= @task.description %>
         </div>
       </section>
