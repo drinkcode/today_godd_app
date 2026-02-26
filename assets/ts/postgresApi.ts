@@ -392,6 +392,74 @@ const createPostgresApiService = () => {
                 console.error('프로젝트 삭제 실패:', error);
                 throw error;
             }
+        },
+
+        // ===== API Key Management =====
+
+        getApiKeyInfo: async (projectId: string): Promise<any> => {
+            const response = await fetch(`${window.location.origin}/api/projects/${projectId}/api-key`, {
+                method: 'GET',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+            });
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+            return response.json();
+        },
+
+        generateApiKey: async (projectId: string, password: string): Promise<any> => {
+            const response = await fetch(`${window.location.origin}/api/projects/${projectId}/api-key`, {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ password }),
+            });
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.error || `HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        },
+
+        revokeApiKey: async (projectId: string, password: string): Promise<any> => {
+            const response = await fetch(`${window.location.origin}/api/projects/${projectId}/api-key`, {
+                method: 'DELETE',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ password }),
+            });
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.error || `HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        },
+
+        updateApiKeyPermission: async (projectId: string, permission: string, password: string): Promise<any> => {
+            const response = await fetch(`${window.location.origin}/api/projects/${projectId}/api-key/permission`, {
+                method: 'PUT',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ permission, password }),
+            });
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.error || `HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        },
+
+        regenerateApiKey: async (projectId: string, password: string): Promise<any> => {
+            const response = await fetch(`${window.location.origin}/api/projects/${projectId}/api-key/regenerate`, {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ password }),
+            });
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.error || `HTTP error! status: ${response.status}`);
+            }
+            return response.json();
         }
     };
 };

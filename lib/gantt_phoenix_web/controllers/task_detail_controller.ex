@@ -137,7 +137,7 @@ defmodule GanttPhoenixWeb.TaskDetailController do
     conn
     |> assign(:project, project)
     |> assign(:page_title, "암호화된 프로젝트 - #{project.name}")
-    |> assign(:meta_description, "이 프로젝트는 E2E 암호화가 적용되어 있습니다. 프로젝트에 직접 접속하여 내용을 확인하세요.")
+    |> assign(:meta_description, "이 프로젝트는 완전 암호화(E2E)가 적용되어 있습니다. 프로젝트에 직접 접속하여 내용을 확인하세요.")
     |> assign(:redirect_to, "/project/#{project.id}")
     |> render(:encrypted_notice)
   end

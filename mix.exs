@@ -69,7 +69,7 @@ defmodule GanttPhoenix.MixProject do
       test: ["ecto.create --quiet", "ecto.migrate --quiet", "test"],
       "assets.setup": ["tailwind.install --if-missing", "esbuild.install --if-missing"],
       "assets.build": ["tailwind default", "esbuild default", "esbuild task_detail"],
-      "assets.deploy": ["tailwind default --minify", "esbuild default --minify", "esbuild task_detail --minify", "phx.digest"]
+      "assets.deploy": ["tailwind default --minify", "esbuild default --minify --drop:console --drop:debugger", "esbuild task_detail --minify --drop:console --drop:debugger", "phx.digest"]
     ]
   end
 end

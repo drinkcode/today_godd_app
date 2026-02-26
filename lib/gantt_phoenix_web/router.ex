@@ -13,6 +13,7 @@ defmodule GanttPhoenixWeb.Router do
   pipeline :api do
     plug :accepts, ["json"]
     plug :fetch_session
+    plug GanttPhoenixWeb.Plugs.ApiKeyAuth
   end
 
   scope "/", GanttPhoenixWeb do
@@ -26,6 +27,7 @@ defmodule GanttPhoenixWeb.Router do
     get "/privacy", PageController, :privacy
     get "/terms", PageController, :terms
     get "/pricing", PageController, :pricing
+    get "/docs/api", PageController, :api_docs
 
     # Task/Group detail pages (SEO)
     get "/project/:project_id/t/:task_id/:slug", TaskDetailController, :show
@@ -60,6 +62,13 @@ defmodule GanttPhoenixWeb.Router do
     delete "/projects/:id", ProjectController, :delete
     put "/projects/:id/password", ProjectController, :update_password
     post "/projects/:id/thumbnail", ProjectController, :update_thumbnail
+
+    # API Keys
+    get "/projects/:id/api-key", ApiKeyController, :show
+    post "/projects/:id/api-key", ApiKeyController, :create
+    delete "/projects/:id/api-key", ApiKeyController, :revoke
+    put "/projects/:id/api-key/permission", ApiKeyController, :update_permission
+    post "/projects/:id/api-key/regenerate", ApiKeyController, :regenerate
 
     # E2E Encryption
     get "/projects/:id/encryption-meta", EncryptionController, :meta

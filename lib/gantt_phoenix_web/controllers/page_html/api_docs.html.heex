@@ -1,0 +1,259 @@
+<!-- 헤더 -->
+<header class="intro-header">
+    <nav class="intro-nav">
+        <a href="/introduce" class="intro-logo">
+            <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="24" cy="24" r="22" fill="currentColor" opacity="0.1"/>
+                <g stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+                    <line x1="14" y1="12" x2="26" y2="12"/>
+                    <line x1="14" y1="18" x2="30" y2="18"/>
+                    <line x1="14" y1="24" x2="34" y2="24"/>
+                    <line x1="14" y1="30" x2="28" y2="30"/>
+                    <line x1="14" y1="36" x2="24" y2="36"/>
+                </g>
+                <circle cx="11" cy="24" r="2" fill="currentColor"/>
+            </svg>
+            오행시
+        </a>
+        <div class="intro-nav-links">
+            <a href="/introduce">소개</a>
+            <a href="/pricing">가격</a>
+            <a href="/projects">프로젝트</a>
+            <a href="/" class="intro-cta-button">시작하기</a>
+        </div>
+    </nav>
+</header>
+
+<!-- 본문 -->
+<main class="guide-page" style="max-width: 800px; margin: 0 auto; padding: 0 24px;">
+    <div class="guide-hero">
+        <h1>API 문서</h1>
+        <p>외부 앱에서 오행시 태스크를 관리하세요</p>
+    </div>
+
+    <div style="line-height: 1.8; font-size: 15px; color: #333;">
+
+        <!-- 인증 -->
+        <section style="margin-bottom: 48px;">
+            <h2 style="font-size: 22px; margin-bottom: 16px; padding-bottom: 8px; border-bottom: 2px solid #eee;">인증 (Authentication)</h2>
+            <p>모든 API 요청에는 <strong>Bearer 토큰</strong> 형태의 API 키가 필요합니다.</p>
+            <p>API 키는 <strong>프로젝트 설정</strong> 모달에서 생성할 수 있습니다. (Premium 전용)</p>
+
+            <div style="background: #1e1e1e; color: #d4d4d4; border-radius: 8px; padding: 16px; margin: 16px 0; font-family: monospace; font-size: 13px; overflow-x: auto;">
+                <pre style="margin: 0;">Authorization: Bearer gnt_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</pre>
+            </div>
+
+            <h3 style="font-size: 16px; margin-top: 24px;">권한 레벨</h3>
+            <table style="width: 100%; border-collapse: collapse; margin: 12px 0;">
+                <thead>
+                    <tr style="background: #f5f5f5;">
+                        <th style="padding: 10px 12px; text-align: left; border: 1px solid #e0e0e0;">권한</th>
+                        <th style="padding: 10px 12px; text-align: left; border: 1px solid #e0e0e0;">설명</th>
+                        <th style="padding: 10px 12px; text-align: left; border: 1px solid #e0e0e0;">허용 메서드</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td style="padding: 10px 12px; border: 1px solid #e0e0e0;"><code>read</code></td>
+                        <td style="padding: 10px 12px; border: 1px solid #e0e0e0;">읽기 전용</td>
+                        <td style="padding: 10px 12px; border: 1px solid #e0e0e0;">GET</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 10px 12px; border: 1px solid #e0e0e0;"><code>read_write</code></td>
+                        <td style="padding: 10px 12px; border: 1px solid #e0e0e0;">읽기 + 쓰기</td>
+                        <td style="padding: 10px 12px; border: 1px solid #e0e0e0;">GET, POST, PATCH, PUT, DELETE</td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <!-- Base URL -->
+        <section style="margin-bottom: 48px;">
+            <h2 style="font-size: 22px; margin-bottom: 16px; padding-bottom: 8px; border-bottom: 2px solid #eee;">Base URL</h2>
+            <div style="background: #f8f9fa; border: 1px solid #e0e0e0; border-radius: 6px; padding: 12px 16px; font-family: monospace; font-size: 14px;">
+                https://today.godd.app/api/files/<span style="color: #FF4081;">{project_id}</span>/
+            </div>
+            <p style="color: #666; font-size: 13px; margin-top: 8px;"><code>project_id</code>는 프로젝트 URL에서 확인할 수 있습니다.</p>
+        </section>
+
+        <!-- 엔드포인트 -->
+        <section style="margin-bottom: 48px;">
+            <h2 style="font-size: 22px; margin-bottom: 24px; padding-bottom: 8px; border-bottom: 2px solid #eee;">엔드포인트 (Endpoints)</h2>
+
+            <!-- GET items -->
+            <div style="margin-bottom: 36px;">
+                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px;">
+                    <span style="background: #4caf50; color: #fff; padding: 3px 10px; border-radius: 4px; font-size: 12px; font-weight: 700; font-family: monospace;">GET</span>
+                    <code style="font-size: 14px;">/api/files/:project_id/items</code>
+                </div>
+                <p>프로젝트의 모든 태스크를 조회합니다.</p>
+                <p style="color: #666; font-size: 13px;">권한: <code>read</code></p>
+                <div style="background: #1e1e1e; color: #d4d4d4; border-radius: 8px; padding: 16px; margin: 12px 0; font-family: monospace; font-size: 13px; overflow-x: auto;">
+                    <pre style="margin: 0;">curl -H "Authorization: Bearer gnt_YOUR_KEY" \
+  https://today.godd.app/api/files/PROJECT_ID/items</pre>
+                </div>
+            </div>
+
+            <!-- POST create -->
+            <div style="margin-bottom: 36px;">
+                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px;">
+                    <span style="background: #ff9800; color: #fff; padding: 3px 10px; border-radius: 4px; font-size: 12px; font-weight: 700; font-family: monospace;">POST</span>
+                    <code style="font-size: 14px;">/api/files/:project_id/items/create</code>
+                </div>
+                <p>새로운 태스크를 생성합니다.</p>
+                <p style="color: #666; font-size: 13px;">권한: <code>read_write</code></p>
+                <div style="background: #1e1e1e; color: #d4d4d4; border-radius: 8px; padding: 16px; margin: 12px 0; font-family: monospace; font-size: 13px; overflow-x: auto;">
+                    <pre style="margin: 0;">curl -X POST \
+  -H "Authorization: Bearer gnt_YOUR_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"id":"unique-id","name":"새 태스크","start":"2025-03-01","end":"2025-03-15","sortOrder":0}' \
+  https://today.godd.app/api/files/PROJECT_ID/items/create</pre>
+                </div>
+            </div>
+
+            <!-- PATCH update -->
+            <div style="margin-bottom: 36px;">
+                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px;">
+                    <span style="background: #2196f3; color: #fff; padding: 3px 10px; border-radius: 4px; font-size: 12px; font-weight: 700; font-family: monospace;">PATCH</span>
+                    <code style="font-size: 14px;">/api/files/:project_id/items/:id</code>
+                </div>
+                <p>태스크의 일부 필드를 수정합니다. 변경할 필드만 포함하면 됩니다.</p>
+                <p style="color: #666; font-size: 13px;">권한: <code>read_write</code></p>
+                <div style="background: #1e1e1e; color: #d4d4d4; border-radius: 8px; padding: 16px; margin: 12px 0; font-family: monospace; font-size: 13px; overflow-x: auto;">
+                    <pre style="margin: 0;">curl -X PATCH \
+  -H "Authorization: Bearer gnt_YOUR_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"수정된 태스크","color":"#FF6B6B"}' \
+  https://today.godd.app/api/files/PROJECT_ID/items/TASK_ID</pre>
+                </div>
+            </div>
+
+            <!-- DELETE -->
+            <div style="margin-bottom: 36px;">
+                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px;">
+                    <span style="background: #f44336; color: #fff; padding: 3px 10px; border-radius: 4px; font-size: 12px; font-weight: 700; font-family: monospace;">DELETE</span>
+                    <code style="font-size: 14px;">/api/files/:project_id/items/:id</code>
+                </div>
+                <p>태스크와 모든 하위 항목을 삭제합니다.</p>
+                <p style="color: #666; font-size: 13px;">권한: <code>read_write</code></p>
+                <div style="background: #1e1e1e; color: #d4d4d4; border-radius: 8px; padding: 16px; margin: 12px 0; font-family: monospace; font-size: 13px; overflow-x: auto;">
+                    <pre style="margin: 0;">curl -X DELETE \
+  -H "Authorization: Bearer gnt_YOUR_KEY" \
+  https://today.godd.app/api/files/PROJECT_ID/items/TASK_ID</pre>
+                </div>
+            </div>
+
+            <!-- PUT reorder -->
+            <div style="margin-bottom: 36px;">
+                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px;">
+                    <span style="background: #9c27b0; color: #fff; padding: 3px 10px; border-radius: 4px; font-size: 12px; font-weight: 700; font-family: monospace;">PUT</span>
+                    <code style="font-size: 14px;">/api/files/:project_id/items/reorder</code>
+                </div>
+                <p>태스크 순서를 일괄 변경합니다. 변경된 항목만 배열로 전달합니다.</p>
+                <p style="color: #666; font-size: 13px;">권한: <code>read_write</code></p>
+                <div style="background: #1e1e1e; color: #d4d4d4; border-radius: 8px; padding: 16px; margin: 12px 0; font-family: monospace; font-size: 13px; overflow-x: auto;">
+                    <pre style="margin: 0;">curl -X PUT \
+  -H "Authorization: Bearer gnt_YOUR_KEY" \
+  -H "Content-Type: application/json" \
+  -d '[{"id":"task-1","sortOrder":0,"parentId":null},{"id":"task-2","sortOrder":1,"parentId":null}]' \
+  https://today.godd.app/api/files/PROJECT_ID/items/reorder</pre>
+                </div>
+            </div>
+        </section>
+
+        <!-- Task Object -->
+        <section style="margin-bottom: 48px;">
+            <h2 style="font-size: 22px; margin-bottom: 16px; padding-bottom: 8px; border-bottom: 2px solid #eee;">태스크 객체 (Task Object)</h2>
+            <table style="width: 100%; border-collapse: collapse; margin: 12px 0;">
+                <thead>
+                    <tr style="background: #f5f5f5;">
+                        <th style="padding: 10px 12px; text-align: left; border: 1px solid #e0e0e0;">필드</th>
+                        <th style="padding: 10px 12px; text-align: left; border: 1px solid #e0e0e0;">타입</th>
+                        <th style="padding: 10px 12px; text-align: left; border: 1px solid #e0e0e0;">설명</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr><td style="padding: 8px 12px; border: 1px solid #e0e0e0;"><code>id</code></td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">string</td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">고유 식별자</td></tr>
+                    <tr><td style="padding: 8px 12px; border: 1px solid #e0e0e0;"><code>name</code></td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">string</td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">태스크 이름</td></tr>
+                    <tr><td style="padding: 8px 12px; border: 1px solid #e0e0e0;"><code>isGroup</code></td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">boolean</td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">그룹(폴더) 여부</td></tr>
+                    <tr><td style="padding: 8px 12px; border: 1px solid #e0e0e0;"><code>parentId</code></td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">string | null</td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">부모 항목 ID (최상위면 null)</td></tr>
+                    <tr><td style="padding: 8px 12px; border: 1px solid #e0e0e0;"><code>sortOrder</code></td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">integer</td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">정렬 순서</td></tr>
+                    <tr><td style="padding: 8px 12px; border: 1px solid #e0e0e0;"><code>color</code></td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">string</td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">HEX 색상 코드 (예: #C7C7C7)</td></tr>
+                    <tr><td style="padding: 8px 12px; border: 1px solid #e0e0e0;"><code>start</code></td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">string</td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">시작일 (YYYY-MM-DD)</td></tr>
+                    <tr><td style="padding: 8px 12px; border: 1px solid #e0e0e0;"><code>end</code></td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">string</td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">종료일 (YYYY-MM-DD)</td></tr>
+                    <tr><td style="padding: 8px 12px; border: 1px solid #e0e0e0;"><code>description</code></td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">string</td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">설명 (마크다운 지원)</td></tr>
+                    <tr><td style="padding: 8px 12px; border: 1px solid #e0e0e0;"><code>tags</code></td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">string[]</td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">태그 배열</td></tr>
+                    <tr><td style="padding: 8px 12px; border: 1px solid #e0e0e0;"><code>pinToToday</code></td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">boolean</td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">오늘 고정 여부</td></tr>
+                    <tr><td style="padding: 8px 12px; border: 1px solid #e0e0e0;"><code>pinToTop</code></td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">boolean</td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">상단 고정 여부</td></tr>
+                    <tr><td style="padding: 8px 12px; border: 1px solid #e0e0e0;"><code>isCollapsed</code></td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">boolean</td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">그룹 접힘 상태</td></tr>
+                </tbody>
+            </table>
+        </section>
+
+        <!-- 오류 코드 -->
+        <section style="margin-bottom: 48px;">
+            <h2 style="font-size: 22px; margin-bottom: 16px; padding-bottom: 8px; border-bottom: 2px solid #eee;">오류 코드 (Error Codes)</h2>
+            <table style="width: 100%; border-collapse: collapse; margin: 12px 0;">
+                <thead>
+                    <tr style="background: #f5f5f5;">
+                        <th style="padding: 10px 12px; text-align: left; border: 1px solid #e0e0e0;">코드</th>
+                        <th style="padding: 10px 12px; text-align: left; border: 1px solid #e0e0e0;">설명</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr><td style="padding: 8px 12px; border: 1px solid #e0e0e0;"><code>401</code></td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">API 키가 유효하지 않거나 누락됨</td></tr>
+                    <tr><td style="padding: 8px 12px; border: 1px solid #e0e0e0;"><code>403</code></td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">읽기 전용 키로 쓰기 시도 또는 접근 권한 없음</td></tr>
+                    <tr><td style="padding: 8px 12px; border: 1px solid #e0e0e0;"><code>404</code></td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">프로젝트 또는 태스크를 찾을 수 없음</td></tr>
+                    <tr><td style="padding: 8px 12px; border: 1px solid #e0e0e0;"><code>422</code></td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">요청 데이터 형식 오류</td></tr>
+                    <tr><td style="padding: 8px 12px; border: 1px solid #e0e0e0;"><code>429</code></td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">Rate limit 초과 (<code>Retry-After</code> 헤더 확인)</td></tr>
+                </tbody>
+            </table>
+        </section>
+
+        <!-- Rate Limits -->
+        <section style="margin-bottom: 48px;">
+            <h2 style="font-size: 22px; margin-bottom: 16px; padding-bottom: 8px; border-bottom: 2px solid #eee;">Rate Limits</h2>
+            <table style="width: 100%; border-collapse: collapse; margin: 12px 0;">
+                <thead>
+                    <tr style="background: #f5f5f5;">
+                        <th style="padding: 10px 12px; text-align: left; border: 1px solid #e0e0e0;">구분</th>
+                        <th style="padding: 10px 12px; text-align: left; border: 1px solid #e0e0e0;">제한</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">읽기 (GET)</td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">60 요청 / 분</td></tr>
+                    <tr><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">쓰기 (POST, PATCH, PUT, DELETE)</td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">30 요청 / 분</td></tr>
+                </tbody>
+            </table>
+            <p style="margin-top: 12px;">응답 헤더에서 현재 사용량을 확인할 수 있습니다:</p>
+            <div style="background: #f8f9fa; border: 1px solid #e0e0e0; border-radius: 6px; padding: 12px 16px; font-family: monospace; font-size: 13px; margin-top: 8px;">
+                <div><code>X-RateLimit-Limit</code>: 분당 최대 요청 수</div>
+                <div><code>X-RateLimit-Remaining</code>: 남은 요청 수</div>
+                <div><code>X-RateLimit-Reset</code>: 초기화까지 남은 초</div>
+            </div>
+        </section>
+
+        <!-- 참고사항 -->
+        <section style="margin-bottom: 48px;">
+            <h2 style="font-size: 22px; margin-bottom: 16px; padding-bottom: 8px; border-bottom: 2px solid #eee;">참고사항</h2>
+            <ul style="padding-left: 20px;">
+                <li>API 키는 <strong>Premium</strong> 프로젝트에서만 사용 가능합니다.</li>
+                <li>완전 암호화(E2E)가 활성화된 프로젝트에서는 API 키를 사용할 수 없습니다.</li>
+                <li>API를 통한 변경사항은 WebSocket으로 실시간 브로드캐스트됩니다.</li>
+                <li>태스크 생성 시 <code>id</code> 필드에 고유한 값을 직접 지정해야 합니다 (UUID 권장).</li>
+                <li>날짜 형식은 <code>YYYY-MM-DD</code>입니다.</li>
+            </ul>
+        </section>
+
+    </div>
+</main>
+
+<!-- 푸터 -->
+<footer style="text-align: center; padding: 40px 24px; color: #999; font-size: 13px; border-top: 1px solid #eee; margin-top: 40px;">
+    <p>&copy; 2025 오행시. All rights reserved.</p>
+    <div style="margin-top: 8px;">
+        <a href="/privacy" style="color: #999; text-decoration: none; margin: 0 8px;">개인정보처리방침</a>
+        <a href="/terms" style="color: #999; text-decoration: none; margin: 0 8px;">이용약관</a>
+        <a href="/guide" style="color: #999; text-decoration: none; margin: 0 8px;">사용 가이드</a>
+    </div>
+</footer>

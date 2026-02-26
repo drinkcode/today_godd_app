@@ -9,9 +9,12 @@ defmodule GanttPhoenix.RateLimiter do
   use GenServer
 
   @table :auth_rate_limit
+  @api_table :api_rate_limit
   @max_attempts 5
   @lockout_ms :timer.minutes(15)
   @cleanup_interval_ms :timer.minutes(5)
+  @api_read_limit 60
+  @api_write_limit 30
 
   # ===========================================================================
   # Client API
@@ -90,6 +93,31 @@ defmodule GanttPhoenix.RateLimiter do
     :ok
   end
 
+  @doc """
+  API 키 요청 rate limit 체크. 분당 슬라이딩 윈도우.
+  {:ok, remaining, limit, reset_seconds} 또는 {:error, :rate_limited, retry_after_seconds}.
+  """
+  def check_api_rate(api_key_id, permission) do
+    now_sec = System.system_time(:second)
+    window = div(now_sec, 60)
+    key = {api_key_id, window}
+    limit = if permission == "read_write", do: @api_write_limit, else: @api_read_limit
+    reset = (window + 1) * 60 - now_sec
+
+    case :ets.lookup(@api_table, key) do
+      [{^key, count}] when count >= limit ->
+        {:error, :rate_limited, reset}
+
+      [{^key, count}] ->
+        :ets.update_counter(@api_table, key, 1)
+        {:ok, limit - count - 1, limit, reset}
+
+      [] ->
+        :ets.insert(@api_table, {key, 1})
+        {:ok, limit - 1, limit, reset}
+    end
+  end
+
   # ===========================================================================
   # GenServer callbacks
   # ===========================================================================
@@ -97,6 +125,7 @@ defmodule GanttPhoenix.RateLimiter do
   @impl true
   def init(:ok) do
     :ets.new(@table, [:set, :public, :named_table, read_concurrency: true])
+    :ets.new(@api_table, [:set, :public, :named_table, read_concurrency: true])
     schedule_cleanup()
     {:ok, %{}}
   end
@@ -120,6 +149,21 @@ defmodule GanttPhoenix.RateLimiter do
       end,
       nil,
       @table
+    )
+
+    # API rate limit 테이블: 2분 이상 지난 윈도우 항목 삭제
+    current_window = div(System.system_time(:second), 60)
+
+    :ets.foldl(
+      fn {{_id, window} = key, _count}, acc ->
+        if window < current_window - 1 do
+          :ets.delete(@api_table, key)
+        end
+
+        acc
+      end,
+      nil,
+      @api_table
     )
 
     schedule_cleanup()

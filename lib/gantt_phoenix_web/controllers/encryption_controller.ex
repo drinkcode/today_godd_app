@@ -45,7 +45,7 @@ defmodule GanttPhoenixWeb.EncryptionController do
 
       case Projects.enable_e2e(project, attrs) do
         {:ok, _project} ->
-          json(conn, %{success: true, message: "E2E 암호화가 활성화되었습니다."})
+          json(conn, %{success: true, message: "완전 암호화가 활성화되었습니다."})
 
         {:error, changeset} ->
           conn
@@ -87,7 +87,7 @@ defmodule GanttPhoenixWeb.EncryptionController do
       {:error, :unauthorized} ->
         conn |> put_status(:forbidden) |> json(%{error: "Access denied"})
       {:error, :not_e2e} ->
-        conn |> put_status(:bad_request) |> json(%{error: "이 프로젝트는 E2E 암호화가 활성화되어 있지 않습니다."})
+        conn |> put_status(:bad_request) |> json(%{error: "이 프로젝트는 완전 암호화가 활성화되어 있지 않습니다."})
     end
   end
 
@@ -98,7 +98,7 @@ defmodule GanttPhoenixWeb.EncryptionController do
          true <- project.e2e_enabled || {:error, :not_e2e} do
       case Projects.disable_e2e(project) do
         {:ok, _project} ->
-          json(conn, %{success: true, message: "E2E 암호화가 비활성화되었습니다."})
+          json(conn, %{success: true, message: "완전 암호화가 비활성화되었습니다."})
 
         {:error, _} ->
           conn
@@ -111,7 +111,7 @@ defmodule GanttPhoenixWeb.EncryptionController do
       {:error, :unauthorized} ->
         conn |> put_status(:forbidden) |> json(%{error: "Access denied"})
       {:error, :not_e2e} ->
-        conn |> put_status(:bad_request) |> json(%{error: "이 프로젝트는 E2E 암호화가 활성화되어 있지 않습니다."})
+        conn |> put_status(:bad_request) |> json(%{error: "이 프로젝트는 완전 암호화가 활성화되어 있지 않습니다."})
     end
   end
 

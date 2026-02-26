@@ -64,4 +64,12 @@ defmodule GanttPhoenixWeb.PageController do
     |> assign(:json_ld, SEO.web_application_json_ld())
     |> render(:pricing)
   end
+
+  def api_docs(conn, _params) do
+    conn
+    |> put_root_layout(html: {GanttPhoenixWeb.Layouts, :introduce})
+    |> assign(:page_title, "API 문서 - 오행시")
+    |> assign(:meta_description, "오행시 REST API 문서. API 키를 이용하여 프로그래밍 방식으로 태스크를 관리하세요.")
+    |> render(:api_docs)
+  end
 end

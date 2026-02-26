@@ -20,6 +20,8 @@ defmodule GanttPhoenixWeb.TaskItemController do
         conn |> put_status(:not_found) |> json(%{error: "Project not found"})
       {:error, :unauthorized} ->
         conn |> put_status(:forbidden) |> json(%{error: "Access denied"})
+      {:error, :forbidden_read_only} ->
+        conn |> put_status(:forbidden) |> json(%{error: "API key has read-only permission"})
     end
   end
 
@@ -29,7 +31,7 @@ defmodule GanttPhoenixWeb.TaskItemController do
 
   def update_all(conn, %{"project_id" => project_id, "_json" => items_params}) do
     with {:ok, project} <- fetch_project(project_id),
-         :ok <- check_authorization(conn, project) do
+         :ok <- check_authorization(conn, project, :write) do
       e2e = project.e2e_enabled || false
       case Tasks.replace_all_items(project_id, items_params, e2e) do
         {:ok, _} ->
@@ -46,6 +48,8 @@ defmodule GanttPhoenixWeb.TaskItemController do
         conn |> put_status(:not_found) |> json(%{error: "Project not found"})
       {:error, :unauthorized} ->
         conn |> put_status(:forbidden) |> json(%{error: "Access denied"})
+      {:error, :forbidden_read_only} ->
+        conn |> put_status(:forbidden) |> json(%{error: "API key has read-only permission"})
     end
   end
 
@@ -55,7 +59,7 @@ defmodule GanttPhoenixWeb.TaskItemController do
 
   def create_one(conn, %{"project_id" => project_id} = params) do
     with {:ok, project} <- fetch_project(project_id),
-         :ok <- check_authorization(conn, project) do
+         :ok <- check_authorization(conn, project, :write) do
       e2e = project.e2e_enabled || false
       attrs = Tasks.convert_frontend_to_db(params, project_id, params["sortOrder"] || 0, e2e)
 
@@ -76,6 +80,8 @@ defmodule GanttPhoenixWeb.TaskItemController do
         conn |> put_status(:not_found) |> json(%{error: "Project not found"})
       {:error, :unauthorized} ->
         conn |> put_status(:forbidden) |> json(%{error: "Access denied"})
+      {:error, :forbidden_read_only} ->
+        conn |> put_status(:forbidden) |> json(%{error: "API key has read-only permission"})
     end
   end
 
@@ -85,7 +91,7 @@ defmodule GanttPhoenixWeb.TaskItemController do
 
   def update_one(conn, %{"project_id" => project_id, "id" => id} = params) do
     with {:ok, project} <- fetch_project(project_id),
-         :ok <- check_authorization(conn, project) do
+         :ok <- check_authorization(conn, project, :write) do
       e2e = project.e2e_enabled || false
       attrs = convert_patch_params(params, e2e)
 
@@ -106,6 +112,8 @@ defmodule GanttPhoenixWeb.TaskItemController do
         conn |> put_status(:not_found) |> json(%{error: "Project not found"})
       {:error, :unauthorized} ->
         conn |> put_status(:forbidden) |> json(%{error: "Access denied"})
+      {:error, :forbidden_read_only} ->
+        conn |> put_status(:forbidden) |> json(%{error: "API key has read-only permission"})
     end
   end
 
@@ -115,7 +123,7 @@ defmodule GanttPhoenixWeb.TaskItemController do
 
   def reorder(conn, %{"project_id" => project_id, "_json" => items_order}) do
     with {:ok, project} <- fetch_project(project_id),
-         :ok <- check_authorization(conn, project) do
+         :ok <- check_authorization(conn, project, :write) do
       case Tasks.reorder_items(project_id, items_order) do
         {:ok, _} ->
           Broadcast.notify(project_id, "tasks:reordered")
@@ -130,6 +138,8 @@ defmodule GanttPhoenixWeb.TaskItemController do
         conn |> put_status(:not_found) |> json(%{error: "Project not found"})
       {:error, :unauthorized} ->
         conn |> put_status(:forbidden) |> json(%{error: "Access denied"})
+      {:error, :forbidden_read_only} ->
+        conn |> put_status(:forbidden) |> json(%{error: "API key has read-only permission"})
     end
   end
 
@@ -139,7 +149,7 @@ defmodule GanttPhoenixWeb.TaskItemController do
 
   def reorder_tag_group(conn, %{"project_id" => project_id, "tagPath" => tag_path, "orderedTaskIds" => task_ids}) do
     with {:ok, project} <- fetch_project(project_id),
-         :ok <- check_authorization(conn, project) do
+         :ok <- check_authorization(conn, project, :write) do
       if project.e2e_enabled do
         # E2E: tag_priorities는 암호화되어 있으므로 서버에서 직접 수정 불가
         conn
@@ -161,6 +171,8 @@ defmodule GanttPhoenixWeb.TaskItemController do
         conn |> put_status(:not_found) |> json(%{error: "Project not found"})
       {:error, :unauthorized} ->
         conn |> put_status(:forbidden) |> json(%{error: "Access denied"})
+      {:error, :forbidden_read_only} ->
+        conn |> put_status(:forbidden) |> json(%{error: "API key has read-only permission"})
     end
   end
 
@@ -170,7 +182,7 @@ defmodule GanttPhoenixWeb.TaskItemController do
 
   def delete(conn, %{"project_id" => project_id, "id" => id}) do
     with {:ok, project} <- fetch_project(project_id),
-         :ok <- check_authorization(conn, project) do
+         :ok <- check_authorization(conn, project, :write) do
       case Tasks.delete_item_with_descendants(project_id, id) do
         {:ok, _count} ->
           Broadcast.notify(project_id, "task:deleted", %{taskId: id})
@@ -185,6 +197,8 @@ defmodule GanttPhoenixWeb.TaskItemController do
         conn |> put_status(:not_found) |> json(%{error: "Project not found"})
       {:error, :unauthorized} ->
         conn |> put_status(:forbidden) |> json(%{error: "Access denied"})
+      {:error, :forbidden_read_only} ->
+        conn |> put_status(:forbidden) |> json(%{error: "API key has read-only permission"})
     end
   end
 
@@ -272,16 +286,34 @@ defmodule GanttPhoenixWeb.TaskItemController do
     end
   end
 
-  defp check_authorization(conn, project) do
-    if project.require_password_for_access do
-      pw_verified = get_session(conn, :password_verified_projects) || []
-      if project.id in pw_verified do
+  defp check_authorization(conn, project, required_permission \\ :read) do
+    cond do
+      # API key auth
+      conn.assigns[:api_key] != nil ->
+        api_key = conn.assigns[:api_key]
+
+        cond do
+          api_key.project_id != project.id ->
+            {:error, :unauthorized}
+
+          required_permission == :write and api_key.permission != "read_write" ->
+            {:error, :forbidden_read_only}
+
+          true ->
+            :ok
+        end
+
+      # Session-cookie auth
+      project.require_password_for_access ->
+        pw_verified = get_session(conn, :password_verified_projects) || []
+        if project.id in pw_verified do
+          :ok
+        else
+          {:error, :unauthorized}
+        end
+
+      true ->
         :ok
-      else
-        {:error, :unauthorized}
-      end
-    else
-      :ok
     end
   end
 end

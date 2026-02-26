@@ -288,7 +288,7 @@ export async function tryRestoreUnlockState(): Promise<void> {
                     console.log('[Auth] E2E 프로젝트 - crypto 초기화 필요');
                     const password = await showPasswordModal(
                         '데이터 복호화',
-                        'E2E 암호화된 프로젝트입니다. 비밀번호를 입력하세요:'
+                        '완전 암호화(E2E) 프로젝트입니다. 비밀번호를 입력하세요:'
                     );
                     if (password) {
                         await postgresApi.authenticateProject(projectId, password);

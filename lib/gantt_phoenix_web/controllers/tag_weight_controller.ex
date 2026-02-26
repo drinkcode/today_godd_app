@@ -26,6 +26,8 @@ defmodule GanttPhoenixWeb.TagWeightController do
         conn |> put_status(:not_found) |> json(%{error: "Project not found"})
       {:error, :unauthorized} ->
         conn |> put_status(:forbidden) |> json(%{error: "Access denied"})
+      {:error, :forbidden_read_only} ->
+        conn |> put_status(:forbidden) |> json(%{error: "API key has read-only permission"})
     end
   end
 
@@ -35,7 +37,7 @@ defmodule GanttPhoenixWeb.TagWeightController do
 
   def batch_update(conn, %{"project_id" => project_id, "encrypted" => encrypted_b64}) do
     with {:ok, project} <- fetch_project(project_id),
-         :ok <- check_authorization(conn, project),
+         :ok <- check_authorization(conn, project, :write),
          true <- (project.e2e_enabled || false) || {:error, :not_e2e} do
       encrypted = safe_base64_decode(encrypted_b64)
       case Projects.update_encrypted_tag_weights(project, encrypted) do
@@ -52,6 +54,8 @@ defmodule GanttPhoenixWeb.TagWeightController do
         conn |> put_status(:not_found) |> json(%{error: "Project not found"})
       {:error, :unauthorized} ->
         conn |> put_status(:forbidden) |> json(%{error: "Access denied"})
+      {:error, :forbidden_read_only} ->
+        conn |> put_status(:forbidden) |> json(%{error: "API key has read-only permission"})
       {:error, :not_e2e} ->
         conn |> put_status(:bad_request) |> json(%{error: "E2E가 활성화되어 있지 않습니다."})
     end
@@ -59,7 +63,7 @@ defmodule GanttPhoenixWeb.TagWeightController do
 
   def batch_update(conn, %{"project_id" => project_id, "_json" => weights}) do
     with {:ok, project} <- fetch_project(project_id),
-         :ok <- check_authorization(conn, project) do
+         :ok <- check_authorization(conn, project, :write) do
       weights_map = Map.new(weights, fn w -> {w["tagPath"], w["weight"]} end)
       case Tasks.batch_upsert_tag_weights(project_id, weights_map) do
         {:ok, _} ->
@@ -75,6 +79,8 @@ defmodule GanttPhoenixWeb.TagWeightController do
         conn |> put_status(:not_found) |> json(%{error: "Project not found"})
       {:error, :unauthorized} ->
         conn |> put_status(:forbidden) |> json(%{error: "Access denied"})
+      {:error, :forbidden_read_only} ->
+        conn |> put_status(:forbidden) |> json(%{error: "API key has read-only permission"})
     end
   end
 
@@ -91,16 +97,32 @@ defmodule GanttPhoenixWeb.TagWeightController do
     end
   end
 
-  defp check_authorization(conn, project) do
-    if project.require_password_for_access do
-      pw_verified = get_session(conn, :password_verified_projects) || []
-      if project.id in pw_verified do
+  defp check_authorization(conn, project, required_permission \\ :read) do
+    cond do
+      conn.assigns[:api_key] != nil ->
+        api_key = conn.assigns[:api_key]
+
+        cond do
+          api_key.project_id != project.id ->
+            {:error, :unauthorized}
+
+          required_permission == :write and api_key.permission != "read_write" ->
+            {:error, :forbidden_read_only}
+
+          true ->
+            :ok
+        end
+
+      project.require_password_for_access ->
+        pw_verified = get_session(conn, :password_verified_projects) || []
+        if project.id in pw_verified do
+          :ok
+        else
+          {:error, :unauthorized}
+        end
+
+      true ->
         :ok
-      else
-        {:error, :unauthorized}
-      end
-    else
-      :ok
     end
   end
 

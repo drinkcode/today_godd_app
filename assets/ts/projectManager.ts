@@ -636,14 +636,26 @@ const createProjectManager = () => {
                 </div>
             </div>
 
-            <!-- E2E 암호화 설정 -->
+            <!-- 완전 암호화 설정 -->
             <div class="settings-section" id="e2e-section">
-                <h4>E2E 암호화 <span class="premium-badge-inline">Premium</span></h4>
+                <h4>완전 암호화 <span class="premium-badge-inline">Premium</span></h4>
                 <p style="color: #666; font-size: 13px; margin-bottom: 15px;">
                     활성화하면 태스크 이름과 설명이 암호화되어 서버에서도 읽을 수 없습니다.<br>
                     비밀번호를 분실하면 데이터를 복구할 수 없으므로 복구키를 반드시 보관하세요.
                 </p>
                 <div id="e2e-status">
+                    <!-- 동적 렌더링 -->
+                </div>
+            </div>
+
+            <!-- API 키 설정 -->
+            <div class="settings-section" id="api-key-section">
+                <h4>API 키 <span class="premium-badge-inline">Premium</span></h4>
+                <p style="color: #666; font-size: 13px; margin-bottom: 15px;">
+                    외부 앱이나 스크립트에서 이 프로젝트의 태스크 데이터에 접근할 수 있습니다.
+                    <a href="/docs/api" target="_blank" style="color: #FF4081; text-decoration: none;">API 문서 보기 ↗</a>
+                </p>
+                <div id="api-key-status">
                     <!-- 동적 렌더링 -->
                 </div>
             </div>
@@ -794,6 +806,9 @@ const createProjectManager = () => {
             // E2E 암호화 설정 렌더링
             renderE2ESettings(projectInfo);
 
+            // API 키 설정 렌더링
+            renderApiKeySettings(projectInfo);
+
             // 이벤트 리스너 설정
             setupSettingsEventListeners();
         } catch (error) {
@@ -851,7 +866,7 @@ const createProjectManager = () => {
         if (!eligible) {
             container.innerHTML = `
                 <p style="color: #999; font-size: 13px;">
-                    E2E 암호화를 사용하려면 비공개 또는 비밀번호 필요 설정이 필요합니다.
+                    완전 암호화를 사용하려면 비공개 또는 비밀번호 필요 설정이 필요합니다.
                 </p>
             `;
             return;
@@ -865,14 +880,14 @@ const createProjectManager = () => {
                     <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 15px;">
                         <span style="font-size: 24px;">🔐</span>
                         <div>
-                            <strong style="color: #2e7d32;">E2E 암호화 활성</strong>
+                            <strong style="color: #2e7d32;">완전 암호화 활성</strong>
                             <p style="color: #666; font-size: 12px; margin: 2px 0 0;">
                                 태스크 이름과 설명이 암호화되어 저장됩니다.
                             </p>
                         </div>
                     </div>
                     <button type="button" id="disable-e2e-btn" class="btn btn-danger" style="font-size: 13px;">
-                        E2E 암호화 비활성화
+                        완전 암호화 비활성화
                     </button>
                     <p style="color: #999; font-size: 11px; margin-top: 8px;">
                         비활성화 시 모든 데이터가 평문으로 전환됩니다.
@@ -885,21 +900,21 @@ const createProjectManager = () => {
                     <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 15px;">
                         <span style="font-size: 24px;">🔓</span>
                         <div>
-                            <strong>E2E 암호화 비활성</strong>
+                            <strong>완전 암호화 비활성</strong>
                             <p style="color: #666; font-size: 12px; margin: 2px 0 0;">
                                 데이터가 서버에 평문으로 저장됩니다.
                             </p>
                         </div>
                     </div>
                     <button type="button" id="enable-e2e-btn" class="btn btn-primary" style="font-size: 13px;">
-                        E2E 암호화 활성화
+                        완전 암호화 활성화
                     </button>
                 `;
 
                 document.getElementById('enable-e2e-btn')?.addEventListener('click', handleEnableE2E);
             }
         } catch (error) {
-            container.innerHTML = '<p style="color: #999;">E2E 상태를 확인할 수 없습니다.</p>';
+            container.innerHTML = '<p style="color: #999;">암호화 상태를 확인할 수 없습니다.</p>';
         }
     };
 
@@ -938,7 +953,7 @@ const createProjectManager = () => {
             // 4. 태그 가중치도 암호화 형식으로 저장
             saveTagWeightsDebounced();
 
-            alert('E2E 암호화가 활성화되었습니다.');
+            alert('완전 암호화가 활성화되었습니다.');
             currentProjectE2E = true;
 
             // 4. 페이지 새로고침으로 깨끗한 상태 보장
@@ -947,7 +962,7 @@ const createProjectManager = () => {
             alert(`E2E 활성화 실패: ${error.message}`);
             if (btn) {
                 btn.disabled = false;
-                btn.textContent = 'E2E 암호화 활성화';
+                btn.textContent = '완전 암호화 활성화';
             }
         }
     };
@@ -959,7 +974,7 @@ const createProjectManager = () => {
         const currentProjectId = postgresApi.getCurrentProject();
         if (!currentProjectId) return;
 
-        if (!confirm('E2E 암호화를 비활성화하시겠습니까?\n\n모든 데이터가 서버에 평문으로 저장됩니다.')) {
+        if (!confirm('완전 암호화를 비활성화하시겠습니까?\n\n모든 데이터가 서버에 평문으로 저장됩니다.')) {
             return;
         }
 
@@ -1012,7 +1027,7 @@ const createProjectManager = () => {
             clearKeys();
             clearDEKFromSession(currentProjectId);
 
-            alert('E2E 암호화가 비활성화되었습니다.');
+            alert('완전 암호화가 비활성화되었습니다.');
             currentProjectE2E = false;
 
             // 6. 페이지 새로고침
@@ -1021,7 +1036,7 @@ const createProjectManager = () => {
             alert(`E2E 비활성화 실패: ${error.message}`);
             if (btn) {
                 btn.disabled = false;
-                btn.textContent = 'E2E 암호화 비활성화';
+                btn.textContent = '완전 암호화 비활성화';
             }
         }
     };
@@ -1094,6 +1109,284 @@ const createProjectManager = () => {
                 resolve();
             });
         });
+    };
+
+    /**
+     * API 키 설정 UI 렌더링
+     */
+    const renderApiKeySettings = async (projectInfo?: any): Promise<void> => {
+        const container = document.getElementById('api-key-status');
+        if (!container) return;
+
+        const currentProjectId = postgresApi.getCurrentProject();
+        if (!currentProjectId) return;
+
+        const project = projectInfo || currentProjects.find(p => p.id === currentProjectId);
+        const isPremium = project?.is_premium || false;
+        const e2eEnabled = project?.e2e_enabled || false;
+
+        // State: Not Premium
+        if (!isPremium) {
+            container.innerHTML = `
+                <p style="color: #999; font-size: 13px;">
+                    API 키는 Premium 전용 기능입니다. <a href="/pricing" style="color: #FF4081; text-decoration: none;">업그레이드하기</a>
+                </p>
+            `;
+            return;
+        }
+
+        // State: E2E enabled
+        if (e2eEnabled) {
+            container.innerHTML = `
+                <p style="color: #999; font-size: 13px;">
+                    완전 암호화(E2E)가 활성화된 프로젝트에서는 API 키를 사용할 수 없습니다.<br>
+                    서버에서 데이터를 복호화할 수 없기 때문입니다.
+                </p>
+            `;
+            return;
+        }
+
+        // Fetch API key info
+        try {
+            const keyInfo = await postgresApi.getApiKeyInfo(currentProjectId);
+
+            if (!keyInfo.exists) {
+                // State: No key
+                container.innerHTML = `
+                    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 15px;">
+                        <span style="font-size: 20px;">&#128273;</span>
+                        <div>
+                            <strong>API 키 없음</strong>
+                            <p style="color: #666; font-size: 12px; margin: 2px 0 0;">
+                                API 키를 생성하면 외부에서 REST API로 데이터에 접근할 수 있습니다.
+                            </p>
+                        </div>
+                    </div>
+                    <button type="button" id="generate-api-key-btn" class="btn btn-primary" style="font-size: 13px;">
+                        API 키 생성
+                    </button>
+                `;
+
+                document.getElementById('generate-api-key-btn')?.addEventListener('click', handleGenerateApiKey);
+            } else {
+                // State: Key exists (show prefix only)
+                const lastUsed = keyInfo.lastUsedAt
+                    ? formatRelativeTime(keyInfo.lastUsedAt)
+                    : '사용 기록 없음';
+
+                container.innerHTML = `
+                    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 15px;">
+                        <span style="font-size: 20px;">&#128273;</span>
+                        <div>
+                            <strong style="color: #2e7d32;">API 키 활성</strong>
+                            <p style="color: #666; font-size: 12px; margin: 2px 0 0;">
+                                키: <code style="background: #f5f5f5; padding: 2px 6px; border-radius: 3px;">${keyInfo.prefix}••••</code>
+                                &middot; 마지막 사용: ${lastUsed}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 12px;">
+                        <select id="api-key-permission" style="flex: 1; padding: 8px; border: 1px solid #ddd; border-radius: 6px; font-size: 13px;">
+                            <option value="read" ${keyInfo.permission === 'read' ? 'selected' : ''}>읽기 전용 (Read)</option>
+                            <option value="read_write" ${keyInfo.permission === 'read_write' ? 'selected' : ''}>읽기 + 쓰기 (Read & Write)</option>
+                        </select>
+                    </div>
+
+                    <details style="margin-bottom: 12px;">
+                        <summary style="cursor: pointer; font-size: 13px; color: #666;">사용 예시 보기</summary>
+                        <div style="background: #1e1e1e; color: #d4d4d4; border-radius: 6px; padding: 12px; font-family: monospace; font-size: 12px; margin-top: 8px; position: relative; overflow-x: auto;">
+                            <button type="button" id="copy-snippet-btn" style="position: absolute; top: 8px; right: 8px; background: #333; color: #fff; border: none; border-radius: 4px; padding: 2px 8px; font-size: 11px; cursor: pointer;">복사</button>
+                            <pre style="margin: 0; white-space: pre-wrap;">curl -H "Authorization: Bearer YOUR_API_KEY" \\
+  ${window.location.origin}/api/files/${currentProjectId}/items</pre>
+                        </div>
+                    </details>
+
+                    <div style="display: flex; gap: 8px;">
+                        <button type="button" id="regenerate-api-key-btn" class="btn" style="font-size: 13px; flex: 1; background: #f5f5f5; border: 1px solid #ddd; color: #333; border-radius: 6px; padding: 8px; cursor: pointer;">
+                            키 재발급
+                        </button>
+                        <button type="button" id="revoke-api-key-btn" class="btn btn-danger" style="font-size: 13px;">
+                            키 삭제
+                        </button>
+                    </div>
+                `;
+
+                // Event listeners
+                document.getElementById('api-key-permission')?.addEventListener('change', handleApiKeyPermissionChange);
+                document.getElementById('regenerate-api-key-btn')?.addEventListener('click', handleRegenerateApiKey);
+                document.getElementById('revoke-api-key-btn')?.addEventListener('click', handleRevokeApiKey);
+                document.getElementById('copy-snippet-btn')?.addEventListener('click', () => {
+                    const pre = document.querySelector('#api-key-section details pre');
+                    if (pre) {
+                        navigator.clipboard.writeText(pre.textContent || '').then(() => {
+                            const btn = document.getElementById('copy-snippet-btn');
+                            if (btn) { btn.textContent = '복사됨!'; setTimeout(() => { btn.textContent = '복사'; }, 2000); }
+                        });
+                    }
+                });
+            }
+        } catch (error) {
+            container.innerHTML = '<p style="color: #999;">API 키 상태를 확인할 수 없습니다.</p>';
+        }
+    };
+
+    /**
+     * API 키 생성 후 UI (키를 1회 표시)
+     */
+    const showApiKeyCreated = (rawKey: string, permission: string): void => {
+        const container = document.getElementById('api-key-status');
+        const currentProjectId = postgresApi.getCurrentProject();
+        if (!container || !currentProjectId) return;
+
+        container.innerHTML = `
+            <div style="background: #fff3e0; border: 2px solid #ff9800; border-radius: 8px; padding: 16px; margin-bottom: 16px;">
+                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+                    <strong style="color: #e65100;">&#9888; 이 키는 다시 표시되지 않습니다</strong>
+                </div>
+                <div style="
+                    background: #f5f5f5; border: 1px solid #e0e0e0; border-radius: 4px;
+                    padding: 12px; font-family: monospace; font-size: 13px;
+                    word-break: break-all; margin-bottom: 12px; user-select: all;
+                " id="api-key-display">${rawKey}</div>
+                <button type="button" id="copy-api-key-btn" class="btn btn-primary" style="width: 100%; margin-bottom: 8px;">
+                    클립보드에 복사
+                </button>
+            </div>
+
+            <div style="margin-bottom: 16px;">
+                <label style="font-size: 13px; font-weight: 600; margin-bottom: 8px; display: block;">사용 예시</label>
+                <div style="background: #1e1e1e; color: #d4d4d4; border-radius: 6px; padding: 12px; font-family: monospace; font-size: 12px; overflow-x: auto; position: relative;">
+                    <button type="button" id="copy-created-snippet-btn" style="position: absolute; top: 8px; right: 8px; background: #333; color: #fff; border: none; border-radius: 4px; padding: 2px 8px; font-size: 11px; cursor: pointer;">복사</button>
+                    <pre style="margin: 0; white-space: pre-wrap;">curl -H "Authorization: Bearer ${rawKey}" \\
+  ${window.location.origin}/api/files/${currentProjectId}/items</pre>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 8px; align-items: center;">
+                <select id="api-key-permission" style="flex: 1; padding: 8px; border: 1px solid #ddd; border-radius: 6px; font-size: 13px;">
+                    <option value="read" ${permission === 'read' ? 'selected' : ''}>읽기 전용 (Read)</option>
+                    <option value="read_write" ${permission === 'read_write' ? 'selected' : ''}>읽기 + 쓰기 (Read & Write)</option>
+                </select>
+                <button type="button" id="revoke-api-key-btn" class="btn btn-danger" style="font-size: 13px;">
+                    키 삭제
+                </button>
+            </div>
+        `;
+
+        // Copy key button
+        document.getElementById('copy-api-key-btn')?.addEventListener('click', async () => {
+            try {
+                await navigator.clipboard.writeText(rawKey);
+                const btn = document.getElementById('copy-api-key-btn');
+                if (btn) { btn.textContent = '복사됨!'; setTimeout(() => { btn.textContent = '클립보드에 복사'; }, 2000); }
+            } catch {
+                prompt('API 키를 복사하세요:', rawKey);
+            }
+        });
+
+        // Copy snippet button
+        document.getElementById('copy-created-snippet-btn')?.addEventListener('click', () => {
+            const snippet = `curl -H "Authorization: Bearer ${rawKey}" \\\n  ${window.location.origin}/api/files/${currentProjectId}/items`;
+            navigator.clipboard.writeText(snippet).then(() => {
+                const btn = document.getElementById('copy-created-snippet-btn');
+                if (btn) { btn.textContent = '복사됨!'; setTimeout(() => { btn.textContent = '복사'; }, 2000); }
+            });
+        });
+
+        document.getElementById('api-key-permission')?.addEventListener('change', handleApiKeyPermissionChange);
+        document.getElementById('revoke-api-key-btn')?.addEventListener('click', handleRevokeApiKey);
+    };
+
+    const handleGenerateApiKey = async (): Promise<void> => {
+        const currentProjectId = postgresApi.getCurrentProject();
+        if (!currentProjectId) return;
+
+        const authResult = await showPasswordModal(currentProjectId);
+        if (!authResult) return;
+
+        const btn = document.getElementById('generate-api-key-btn') as HTMLButtonElement;
+        if (btn) { btn.disabled = true; btn.textContent = '생성 중...'; }
+
+        try {
+            const result = await postgresApi.generateApiKey(currentProjectId, authResult.password);
+            showApiKeyCreated(result.key, result.permission);
+        } catch (error: any) {
+            alert(`API 키 생성 실패: ${error.message}`);
+            if (btn) { btn.disabled = false; btn.textContent = 'API 키 생성'; }
+        }
+    };
+
+    const handleRevokeApiKey = async (): Promise<void> => {
+        const currentProjectId = postgresApi.getCurrentProject();
+        if (!currentProjectId) return;
+
+        if (!confirm('API 키를 삭제하시겠습니까? 이 키를 사용하는 모든 연동이 즉시 중단됩니다.')) return;
+
+        const authResult = await showPasswordModal(currentProjectId);
+        if (!authResult) return;
+
+        try {
+            await postgresApi.revokeApiKey(currentProjectId, authResult.password);
+            renderApiKeySettings();
+        } catch (error: any) {
+            alert(`API 키 삭제 실패: ${error.message}`);
+        }
+    };
+
+    const handleRegenerateApiKey = async (): Promise<void> => {
+        const currentProjectId = postgresApi.getCurrentProject();
+        if (!currentProjectId) return;
+
+        if (!confirm('키를 재발급하면 기존 키는 즉시 무효화됩니다. 계속하시겠습니까?')) return;
+
+        const authResult = await showPasswordModal(currentProjectId);
+        if (!authResult) return;
+
+        try {
+            const result = await postgresApi.regenerateApiKey(currentProjectId, authResult.password);
+            showApiKeyCreated(result.key, result.permission);
+        } catch (error: any) {
+            alert(`API 키 재발급 실패: ${error.message}`);
+        }
+    };
+
+    const handleApiKeyPermissionChange = async (): Promise<void> => {
+        const currentProjectId = postgresApi.getCurrentProject();
+        if (!currentProjectId) return;
+
+        const select = document.getElementById('api-key-permission') as HTMLSelectElement;
+        if (!select) return;
+        const newPermission = select.value;
+
+        const authResult = await showPasswordModal(currentProjectId);
+        if (!authResult) {
+            // Revert selection
+            select.value = newPermission === 'read' ? 'read_write' : 'read';
+            return;
+        }
+
+        try {
+            await postgresApi.updateApiKeyPermission(currentProjectId, newPermission, authResult.password);
+        } catch (error: any) {
+            alert(`권한 변경 실패: ${error.message}`);
+            select.value = newPermission === 'read' ? 'read_write' : 'read';
+        }
+    };
+
+    const formatRelativeTime = (dateStr: string): string => {
+        const date = new Date(dateStr);
+        const now = new Date();
+        const diffMs = now.getTime() - date.getTime();
+        const diffMin = Math.floor(diffMs / 60000);
+        const diffHour = Math.floor(diffMin / 60);
+        const diffDay = Math.floor(diffHour / 24);
+
+        if (diffMin < 1) return '방금 전';
+        if (diffMin < 60) return `${diffMin}분 전`;
+        if (diffHour < 24) return `${diffHour}시간 전`;
+        if (diffDay < 30) return `${diffDay}일 전`;
+        return date.toLocaleDateString('ko-KR');
     };
 
     /**

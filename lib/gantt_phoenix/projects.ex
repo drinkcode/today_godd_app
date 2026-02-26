@@ -254,8 +254,12 @@ defmodule GanttPhoenix.Projects do
       |> Repo.update()
 
     case result do
-      {:ok, _} -> GanttPhoenix.Cache.invalidate_project(project.id)
-      _ -> :ok
+      {:ok, _} ->
+        GanttPhoenix.Cache.invalidate_project(project.id)
+        # E2E 활성화 시 기존 API 키 자동 무효화 (서버가 복호화 불가)
+        GanttPhoenix.ApiKeys.revoke_key(project.id)
+      _ ->
+        :ok
     end
 
     result
