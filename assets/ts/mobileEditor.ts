@@ -18,6 +18,7 @@ import { addTask, deleteSelectedTasks, getTaskIdsByTag } from './tasks';
 import { reorderTasksForHierarchy, isTaskEffectivelyVisible, getTaskDepth, convertYouTubeLinks } from './utils';
 import { decryptRenderedImages } from './imageDecrypt';
 import { renderMermaidBlocks } from './mermaidRenderer';
+import { isHtmlContent, isMhtmlContent, parseMhtml, renderHtmlPreview } from './htmlRenderer';
 import { initImageUpload } from './imageUpload';
 import { initTagInput, getTagLeafName } from './tagInput';
 import { colorManager } from './colorManager';
@@ -1265,6 +1266,21 @@ function setupInlineEditorEvents(): void {
         const el = document.getElementById(id);
         el?.addEventListener('input', () => scheduleAutoSave());
     });
+
+    // 웹페이지 복사-붙여넣기: text/html 클립보드 감지 → HTML 소스 삽입
+    const descTextarea = document.getElementById('mobileEditTaskDescription') as HTMLTextAreaElement;
+    descTextarea?.addEventListener('paste', (e: ClipboardEvent) => {
+        const htmlData = e.clipboardData?.getData('text/html');
+        if (!htmlData) return;
+        if (!/<(html|head|body|style|div|table|section)/i.test(htmlData)) return;
+
+        e.preventDefault();
+        const start = descTextarea.selectionStart;
+        const end = descTextarea.selectionEnd;
+        descTextarea.value = descTextarea.value.slice(0, start) + htmlData + descTextarea.value.slice(end);
+        descTextarea.selectionStart = descTextarea.selectionEnd = start + htmlData.length;
+        descTextarea.dispatchEvent(new Event('input', { bubbles: true }));
+    });
 }
 
 function scheduleAutoSave(): void {
@@ -1358,14 +1374,22 @@ function setupMarkdownToggle(): void {
         const preview = document.getElementById('mobileEditDescriptionPreview') as HTMLElement;
 
         if (isMarkdownPreviewActive && descTextarea && preview) {
-            let content = descTextarea.value || '';
-            content = convertYouTubeLinks(content);
-            if (typeof marked !== 'undefined') {
-                preview.innerHTML = marked.parse(content);
-                decryptRenderedImages(preview);
-                renderMermaidBlocks(preview);
+            const rawContent = descTextarea.value || '';
+
+            // HTML/MHTML 감지 → sandboxed iframe 렌더링
+            if (isMhtmlContent(rawContent)) {
+                renderHtmlPreview(preview, parseMhtml(rawContent));
+            } else if (isHtmlContent(rawContent)) {
+                renderHtmlPreview(preview, rawContent);
             } else {
-                preview.textContent = content;
+                let content = convertYouTubeLinks(rawContent);
+                if (typeof marked !== 'undefined') {
+                    preview.innerHTML = marked.parse(content);
+                    decryptRenderedImages(preview);
+                    renderMermaidBlocks(preview);
+                } else {
+                    preview.textContent = content;
+                }
             }
             descTextarea.style.display = 'none';
             preview.style.display = 'block';
@@ -1420,14 +1444,22 @@ function activateMarkdownPreview(): void {
     const toggleBtn = document.getElementById('mobileMarkdownToggleBtn');
 
     if (descTextarea && preview) {
-        let content = descTextarea.value || '';
-        content = convertYouTubeLinks(content);
-        if (typeof marked !== 'undefined') {
-            preview.innerHTML = marked.parse(content);
-            decryptRenderedImages(preview);
-            renderMermaidBlocks(preview);
+        const rawContent = descTextarea.value || '';
+
+        // HTML/MHTML 감지 → sandboxed iframe 렌더링
+        if (isMhtmlContent(rawContent)) {
+            renderHtmlPreview(preview, parseMhtml(rawContent));
+        } else if (isHtmlContent(rawContent)) {
+            renderHtmlPreview(preview, rawContent);
         } else {
-            preview.textContent = content;
+            let content = convertYouTubeLinks(rawContent);
+            if (typeof marked !== 'undefined') {
+                preview.innerHTML = marked.parse(content);
+                decryptRenderedImages(preview);
+                renderMermaidBlocks(preview);
+            } else {
+                preview.textContent = rawContent;
+            }
         }
         descTextarea.style.display = 'none';
         preview.style.display = 'block';

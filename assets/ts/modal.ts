@@ -16,6 +16,7 @@ import { MonacoEditorAdapter, loadMonaco, shouldUseMonaco } from './monacoAdapte
 import { decryptRenderedImages } from './imageDecrypt';
 import { renderMermaidBlocks } from './mermaidRenderer';
 import { registerMathExtensions } from './mathRenderer';
+import { isHtmlContent, isMhtmlContent, parseMhtml, renderHtmlPreview } from './htmlRenderer';
 
 /* ==========================================================================
    CDN 라이브러리 타입 선언
@@ -731,6 +732,16 @@ let desktopAutoSaveTimer: ReturnType<typeof setTimeout> | null = null;
  * YouTube 링크 변환, 연속 빈 줄 처리, 코드 하이라이팅을 포함합니다.
  */
 function renderMarkdownPreview(element: HTMLElement, rawContent: string): void {
+    // HTML/MHTML 감지 → sandboxed iframe 렌더링
+    if (isMhtmlContent(rawContent)) {
+        renderHtmlPreview(element, parseMhtml(rawContent));
+        return;
+    }
+    if (isHtmlContent(rawContent)) {
+        renderHtmlPreview(element, rawContent);
+        return;
+    }
+
     let content = convertYouTubeLinks(rawContent);
     content = content.replace(/\n\n(\n+)/g, (match) => {
         const extra = match.length - 2;

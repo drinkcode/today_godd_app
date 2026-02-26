@@ -456,3 +456,13 @@
     border-radius: 50%;
     animation: spin 1s linear infinite;
 }
+
+/* HTML/MHTML 미리보기 iframe */
+.markdown-preview .html-preview-frame,
+.html-preview-frame {
+    width: 100%;
+    border: none;
+    min-height: 200px;
+    background-color: white;
+    border-radius: 4px;
+}

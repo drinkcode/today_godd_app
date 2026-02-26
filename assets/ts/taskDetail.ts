@@ -15,6 +15,7 @@ import { registerColorExtensions } from './colorMarkdown';
 import { decryptRenderedImages } from './imageDecrypt';
 import { renderMermaidBlocks } from './mermaidRenderer';
 import { registerMathExtensions } from './mathRenderer';
+import { isHtmlContent, isMhtmlContent, parseMhtml, renderHtmlPreview } from './htmlRenderer';
 
 declare const hljs: {
   highlight: (code: string, options: { language: string }) => { value: string };
@@ -31,6 +32,16 @@ function renderMarkdownContent(): void {
 
   const raw = el.dataset.raw || '';
   if (!raw) return;
+
+  // HTML/MHTML 감지 → sandboxed iframe 렌더링
+  if (isMhtmlContent(raw)) {
+    renderHtmlPreview(el, parseMhtml(raw));
+    return;
+  }
+  if (isHtmlContent(raw)) {
+    renderHtmlPreview(el, raw);
+    return;
+  }
 
   if (typeof marked !== 'undefined') {
     marked.setOptions({

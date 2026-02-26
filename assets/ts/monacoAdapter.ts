@@ -166,6 +166,23 @@ export class MonacoEditorAdapter {
             }]);
         });
 
+        // 웹페이지 복사-붙여넣기: text/html 클립보드 감지 → HTML 소스 삽입
+        this.container.addEventListener('paste', (e: ClipboardEvent) => {
+            const htmlData = e.clipboardData?.getData('text/html');
+            if (!htmlData) return;
+            // 최소한의 HTML 구조가 있는지 확인 (단순 서식 텍스트 제외)
+            if (!/<(html|head|body|style|div|table|section)/i.test(htmlData)) return;
+
+            e.preventDefault();
+            e.stopPropagation();
+
+            this.editor!.executeEdits('paste-html', [{
+                range: this.editor!.getSelection()!,
+                text: htmlData,
+                forceMoveMarkers: true,
+            }]);
+        }, true);
+
         // 내용 변경 시 hidden textarea 동기화 + input 이벤트 dispatch
         this.editor.onDidChangeModelContent(() => {
             if (this._suppressSync) return;
