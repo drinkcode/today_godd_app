@@ -84,7 +84,7 @@
             <div style="margin-bottom: 36px;">
                 <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px;">
                     <span style="background: #4caf50; color: #fff; padding: 3px 10px; border-radius: 4px; font-size: 12px; font-weight: 700; font-family: monospace;">GET</span>
-                    <code style="font-size: 14px;">/api/files/:project_id/items</code>
+                    <code style="font-size: 14px;">/api/files/{project_id}/items</code>
                 </div>
                 <p>프로젝트의 모든 태스크를 조회합니다.</p>
                 <p style="color: #666; font-size: 13px;">권한: <code>read</code></p>
@@ -98,7 +98,7 @@
             <div style="margin-bottom: 36px;">
                 <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px;">
                     <span style="background: #ff9800; color: #fff; padding: 3px 10px; border-radius: 4px; font-size: 12px; font-weight: 700; font-family: monospace;">POST</span>
-                    <code style="font-size: 14px;">/api/files/:project_id/items/create</code>
+                    <code style="font-size: 14px;">/api/files/{project_id}/items/create</code>
                 </div>
                 <p>새로운 태스크를 생성합니다.</p>
                 <p style="color: #666; font-size: 13px;">권한: <code>read_write</code></p>
@@ -106,8 +106,25 @@
                     <pre style="margin: 0;">curl -X POST \
   -H "Authorization: Bearer gnt_YOUR_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"id":"unique-id","name":"새 태스크","start":"2025-03-01","end":"2025-03-15","sortOrder":0}' \
+  -d '{"id":"task_1740000000000_a1b2c3d4e","name":"새 태스크","start":"2025-03-01","end":"2025-03-15","sortOrder":0}' \
   https://today.godd.app/api/files/PROJECT_ID/items/create</pre>
+                </div>
+
+                <div style="background: #f0f7ff; border: 1px solid #b3d4fc; border-radius: 8px; padding: 16px; margin: 16px 0;">
+                    <p style="margin: 0 0 8px; font-weight: 600; color: #1a56db;">id 필드 안내</p>
+                    <p style="margin: 0 0 12px; font-size: 14px;"><code>id</code>는 클라이언트가 직접 생성해야 하는 <strong>필수 필드</strong>입니다. 서버에서 자동 생성되지 않습니다.</p>
+                    <p style="margin: 0 0 8px; font-size: 13px; color: #555;">권장 형식: <code>task_{타임스탬프}_{랜덤문자열}</code></p>
+                    <div style="background: #1e1e1e; color: #d4d4d4; border-radius: 6px; padding: 12px; font-family: monospace; font-size: 12px; overflow-x: auto;">
+                        <pre style="margin: 0;"><span style="color: #6a9955;">// JavaScript</span>
+const id = 'task_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+
+<span style="color: #6a9955;"># Python</span>
+import time, random, string
+id = f"task_{int(time.time()*1000)}_{''.join(random.choices(string.ascii_lowercase + string.digits, k=9))}"
+
+<span style="color: #6a9955;"># Shell (bash)</span>
+id="task_$(date +%s%3N)_$(cat /dev/urandom | tr -dc 'a-z0-9' | head -c 9)"</pre>
+                    </div>
                 </div>
             </div>
 
@@ -115,7 +132,7 @@
             <div style="margin-bottom: 36px;">
                 <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px;">
                     <span style="background: #2196f3; color: #fff; padding: 3px 10px; border-radius: 4px; font-size: 12px; font-weight: 700; font-family: monospace;">PATCH</span>
-                    <code style="font-size: 14px;">/api/files/:project_id/items/:id</code>
+                    <code style="font-size: 14px;">/api/files/{project_id}/items/{id}</code>
                 </div>
                 <p>태스크의 일부 필드를 수정합니다. 변경할 필드만 포함하면 됩니다.</p>
                 <p style="color: #666; font-size: 13px;">권한: <code>read_write</code></p>
@@ -132,7 +149,7 @@
             <div style="margin-bottom: 36px;">
                 <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px;">
                     <span style="background: #f44336; color: #fff; padding: 3px 10px; border-radius: 4px; font-size: 12px; font-weight: 700; font-family: monospace;">DELETE</span>
-                    <code style="font-size: 14px;">/api/files/:project_id/items/:id</code>
+                    <code style="font-size: 14px;">/api/files/{project_id}/items/{id}</code>
                 </div>
                 <p>태스크와 모든 하위 항목을 삭제합니다.</p>
                 <p style="color: #666; font-size: 13px;">권한: <code>read_write</code></p>
@@ -147,7 +164,7 @@
             <div style="margin-bottom: 36px;">
                 <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px;">
                     <span style="background: #9c27b0; color: #fff; padding: 3px 10px; border-radius: 4px; font-size: 12px; font-weight: 700; font-family: monospace;">PUT</span>
-                    <code style="font-size: 14px;">/api/files/:project_id/items/reorder</code>
+                    <code style="font-size: 14px;">/api/files/{project_id}/items/reorder</code>
                 </div>
                 <p>태스크 순서를 일괄 변경합니다. 변경된 항목만 배열로 전달합니다.</p>
                 <p style="color: #666; font-size: 13px;">권한: <code>read_write</code></p>
@@ -173,7 +190,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    <tr><td style="padding: 8px 12px; border: 1px solid #e0e0e0;"><code>id</code></td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">string</td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">고유 식별자</td></tr>
+                    <tr><td style="padding: 8px 12px; border: 1px solid #e0e0e0;"><code>id</code></td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">string</td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">고유 식별자 (클라이언트가 생성, 필수)</td></tr>
                     <tr><td style="padding: 8px 12px; border: 1px solid #e0e0e0;"><code>name</code></td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">string</td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">태스크 이름</td></tr>
                     <tr><td style="padding: 8px 12px; border: 1px solid #e0e0e0;"><code>isGroup</code></td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">boolean</td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">그룹(폴더) 여부</td></tr>
                     <tr><td style="padding: 8px 12px; border: 1px solid #e0e0e0;"><code>parentId</code></td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">string | null</td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">부모 항목 ID (최상위면 null)</td></tr>
@@ -240,7 +257,7 @@
                 <li>API 키는 <strong>Premium</strong> 프로젝트에서만 사용 가능합니다.</li>
                 <li>완전 암호화(E2E)가 활성화된 프로젝트에서는 API 키를 사용할 수 없습니다.</li>
                 <li>API를 통한 변경사항은 WebSocket으로 실시간 브로드캐스트됩니다.</li>
-                <li>태스크 생성 시 <code>id</code> 필드에 고유한 값을 직접 지정해야 합니다 (UUID 권장).</li>
+                <li>태스크 생성 시 <code>id</code> 필드는 필수이며, 클라이언트가 직접 생성해야 합니다. 권장 형식: <code>task_{타임스탬프}_{랜덤문자열}</code></li>
                 <li>날짜 형식은 <code>YYYY-MM-DD</code>입니다.</li>
             </ul>
         </section>

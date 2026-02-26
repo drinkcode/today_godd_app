@@ -22,7 +22,7 @@ defmodule GanttPhoenix.ApiKeys.ApiKey do
     |> cast(attrs, [:project_id, :key_hash, :key_prefix, :permission])
     |> validate_required([:project_id, :key_hash, :key_prefix, :permission])
     |> validate_inclusion(:permission, ["read", "read_write"])
-    |> unique_constraint(:project_id)
+    |> unique_constraint(:project_id, name: :api_keys_project_id_active_index)
   end
 
   def update_permission_changeset(api_key, attrs) do
