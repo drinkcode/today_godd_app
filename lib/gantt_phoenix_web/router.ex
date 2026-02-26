@@ -94,6 +94,10 @@ defmodule GanttPhoenixWeb.Router do
     get "/files/:project_id/tag-weights", TagWeightController, :index
     put "/files/:project_id/tag-weights", TagWeightController, :batch_update
 
+    # Context Recall
+    get "/files/:project_id/context-recall", ContextRecallController, :index
+    put "/files/:project_id/context-recall", ContextRecallController, :update
+
     # Payments
     post "/payments/orders", PaymentController, :create_order
     post "/payments/billing-auth", PaymentController, :create_billing_auth

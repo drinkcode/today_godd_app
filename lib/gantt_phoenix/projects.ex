@@ -326,6 +326,32 @@ defmodule GanttPhoenix.Projects do
   end
 
   # ===========================================================================
+  # Context Recall
+  # ===========================================================================
+
+  @doc "Get context recall data for a project."
+  def get_context_recall_data(project_id) do
+    case Repo.get(Project, project_id) do
+      nil -> {:error, :not_found}
+      project -> {:ok, project}
+    end
+  end
+
+  @doc "Update context recall data (non-E2E: JSONB map)."
+  def update_context_recall_data(%Project{} = project, data) when is_map(data) do
+    project
+    |> Ecto.Changeset.change(%{context_recall_data: data})
+    |> Repo.update()
+  end
+
+  @doc "Update encrypted context recall data (E2E: binary blob)."
+  def update_encrypted_context_recall_data(%Project{} = project, encrypted_binary) do
+    project
+    |> Ecto.Changeset.change(%{encrypted_context_recall_data: encrypted_binary})
+    |> Repo.update()
+  end
+
+  # ===========================================================================
   # Premium Management
   # ===========================================================================
 

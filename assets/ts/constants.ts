@@ -46,6 +46,12 @@ export const LS_KEY_PRIORITY_SORT_MODE = 'ganttPrioritySortMode';
 export const LS_KEY_TAG_SORT_MODE = 'ganttTagSortMode';
 export const TAG_WEIGHT_SAVE_DEBOUNCE_MS = 500;
 
+// ===== Context Recall =====
+export const CONTEXT_RECALL_DEBOUNCE_MS = 300;
+export const CONTEXT_RECALL_SAVE_DEBOUNCE_MS = 5000;
+export const CONTEXT_RECALL_MAX_RESULTS = 5;
+export const CONTEXT_RECALL_MIN_SCORE = 0.15;
+
 // ===== API 경로 =====
 export const API_FILES_TEMPLATE = '/api/files/{projectId}';
 export const API_POSTGRES_BASE = '/api/postgres';

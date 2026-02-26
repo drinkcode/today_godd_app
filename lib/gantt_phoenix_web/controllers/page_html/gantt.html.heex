@@ -72,6 +72,16 @@
         <div class="mobile-edit-form" id="mobileEditForm" style="display: none;">
             <input type="hidden" id="mobileEditTaskId">
 
+            <div class="mobile-recall-back-bar" id="mobileRecallBackBar" style="display:none;">
+                <button class="mobile-recall-back-btn" id="mobileRecallBackBtn">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                    </svg>
+                    <span id="mobileRecallBackLabel">이전 작업</span>
+                </button>
+            </div>
+
             <!-- Task Name (large, like Obsidian note title) -->
             <input type="text" class="mobile-edit-title" id="mobileEditTaskName"
                    placeholder="작업 이름...">
@@ -418,6 +428,12 @@
 <div class="modal-overlay" id="taskEditModal">
     <div class="modal-content">
         <div class="modal-header">
+            <button class="modal-back-btn" id="modalBackBtn" style="display:none;" title="이전 작업">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="15 18 9 12 15 6"></polyline>
+                </svg>
+            </button>
             <h3 id="modalTitle">작업 편집</h3>
             <div class="modal-header-actions">
                 <a id="modalDetailPageLink" class="modal-detail-link" target="_blank" rel="noopener" style="display:none;"></a>
@@ -436,11 +452,6 @@
             <div class="modal-edit-layout">
                 <!-- 왼쪽: 메타데이터 사이드바 -->
                 <div class="modal-edit-sidebar">
-                    <div class="form-group">
-                        <label for="editTaskName">이름</label>
-                        <input type="text" id="editTaskName">
-                    </div>
-
                     <!-- 모바일에서 bottom sheet로 변환될 영역 -->
                     <div id="taskEditExtraSettingsBackdrop" class="bottom-sheet-backdrop"></div>
                     <div id="taskEditExtraSettings" class="extra-settings">
@@ -515,8 +526,8 @@
                 </div>
                 <!-- 오른쪽: 설명 에디터 (전체 높이) -->
                 <div class="modal-edit-main">
+                    <input type="text" id="editTaskName" class="modal-edit-title-input" placeholder="작업 이름...">
                     <div class="form-group modal-edit-main-inner">
-                        <label for="editTaskDescription">내용</label>
                         <div class="textarea-wrapper">
                             <textarea id="editTaskDescription" rows="20"></textarea>
                             <div id="editTaskDescriptionMonaco" class="monaco-editor-container" style="display:none;"></div>

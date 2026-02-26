@@ -335,6 +335,24 @@ export async function decryptTagWeights(encryptedBase64: string): Promise<Record
 }
 
 // ============================================================================
+// Context Recall 데이터 암호화/복호화
+// ============================================================================
+
+/** Context Recall 데이터를 암호화하여 base64 문자열로 반환 */
+export async function encryptContextRecallData(data: Record<string, any>): Promise<string> {
+    if (!currentKeys) throw new Error('Encryption not initialized');
+    const encrypted = await encryptField(JSON.stringify(data), currentKeys.dek);
+    return arrayBufferToBase64(encrypted);
+}
+
+/** 암호화된 Context Recall 데이터를 복호화하여 객체로 반환 */
+export async function decryptContextRecallData(encryptedBase64: string): Promise<Record<string, any>> {
+    if (!currentKeys) throw new Error('Encryption not initialized');
+    const decrypted = await decryptField(base64ToArrayBuffer(encryptedBase64), currentKeys.dek);
+    return JSON.parse(decrypted);
+}
+
+// ============================================================================
 // 초기화 / 정리
 // ============================================================================
 

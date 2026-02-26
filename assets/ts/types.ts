@@ -231,6 +231,42 @@ export interface AppState {
 }
 
 /**
+ * Context Recall 매칭 결과 인터페이스
+ */
+export interface RecallResult {
+    /** 매칭된 태스크 ID */
+    taskId: string;
+    /** 매칭된 태스크 이름 */
+    taskName: string;
+    /** 매칭된 문장/문구 (최대 100자) */
+    snippet: string;
+    /** 정규화 점수 (0-1) */
+    score: number;
+    /** 매칭 타입 */
+    matchType: 'keyword' | 'tag-bridge' | 'cooccurrence' | 'synonym';
+    /** 매칭된 토큰들 */
+    matchedTokens: string[];
+}
+
+/**
+ * Context Recall 상태 인터페이스
+ */
+export interface ContextRecallState {
+    /** 역 인덱스: 토큰 → Set<taskId> */
+    tokenIndex: Map<string, Set<string>>;
+    /** 동시출현 행렬: "tokenA|tokenB" → count */
+    cooccurrence: Map<string, number>;
+    /** 유의어 사전: 대표어 → Set<동의어> */
+    synonyms: Map<string, Set<string>>;
+    /** 태그 → Set<taskId> */
+    tagIndex: Map<string, Set<string>>;
+    /** 태스크별 토큰 캐시: taskId → tokens[] */
+    taskTokens: Map<string, string[]>;
+    /** 태스크별 문장 캐시: taskId → sentences[] */
+    taskSentences: Map<string, string[]>;
+}
+
+/**
  * 선언형 유효성 검증 규칙 인터페이스
  *
  * 데이터 검증 로직을 선언적으로 정의합니다.

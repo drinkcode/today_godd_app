@@ -19,6 +19,7 @@ import {
     TAG_WEIGHT_SAVE_DEBOUNCE_MS,
 } from './constants';
 import { recomputeGlobalPriorities } from './priority';
+import { initContextRecall, loadContextRecallData, buildCooccurrenceMatrix, updateTaskInIndex, removeTaskFromIndex, scheduleRecallSave } from './contextRecall';
 import {
     isE2EEnabled,
     isInitialized as isCryptoInitialized,
@@ -85,6 +86,10 @@ let saveTaskTimer: ReturnType<typeof setTimeout> | null = null;
 let reorderTimer: ReturnType<typeof setTimeout> | null = null;
 let previousOrder: Map<string, { sortOrder: number; parentId: string | null }> = new Map();
 
+// Context Recall 인덱스 업데이트 디바운스
+let recallUpdateTimer: ReturnType<typeof setTimeout> | null = null;
+const pendingRecallUpdates = new Set<string>();
+
 // 자기 에코 방지: 최근 PATCH한 태스크 ID (TTL 기반)
 const recentlySavedTaskIds = new Map<string, number>(); // taskId → expiry timestamp
 const SELF_ECHO_GUARD_MS = 3000;
@@ -122,6 +127,18 @@ export function markDirtyTask(taskId: string): void {
     dirtyTasks.add(taskId);
     if (saveTaskTimer) clearTimeout(saveTaskTimer);
     saveTaskTimer = setTimeout(() => { flushDirtyTasks(); }, SAVE_DEBOUNCE_MS);
+
+    // Context Recall 인덱스 증분 업데이트 — 2초 디바운스 배치 처리
+    pendingRecallUpdates.add(taskId);
+    if (recallUpdateTimer) clearTimeout(recallUpdateTimer);
+    recallUpdateTimer = setTimeout(() => {
+        for (const id of pendingRecallUpdates) {
+            const task = state.tasks.find(t => t.id === id);
+            if (task) updateTaskInIndex(task);
+        }
+        pendingRecallUpdates.clear();
+        scheduleRecallSave();
+    }, 2000);
 }
 
 /** 리오더를 dirty로 표시 — 300ms 디바운스 후 변경된 항목만 PUT 전송 */
@@ -526,6 +543,23 @@ export async function loadTasksOrder(): Promise<void> {
 
     // 태그 가중치 로드
     loadTagWeights();
+
+    // Context Recall 초기화
+    const apiUrl = getApiBaseUrl();
+    if (apiUrl) {
+        loadContextRecallData(apiUrl).then(() => {
+            initContextRecall(state.tasks);
+            buildCooccurrenceMatrix();
+        }).catch(err => {
+            console.warn('[Data] Context recall load failed:', err);
+            // 서버 데이터 없어도 인덱스는 빌드
+            initContextRecall(state.tasks);
+            buildCooccurrenceMatrix();
+        });
+    } else {
+        initContextRecall(state.tasks);
+        buildCooccurrenceMatrix();
+    }
 }
 
 /**

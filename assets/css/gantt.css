@@ -1411,11 +1411,11 @@ body.gantt-layout {
 /* Modal extra settings styling */
 .extra-settings {
     display: block; /* Visible on desktop */
-    margin-bottom: 20px;
-    padding: 12px;
-    background: #f8f9fa;
-    border-radius: 8px;
-    border: 1px solid #eee;
+    margin-bottom: 0;
+    padding: 0;
+    background: transparent;
+    border-radius: 0;
+    border: none;
 }
 
 .bottom-sheet-header {
@@ -1495,16 +1495,24 @@ body.gantt-layout {
 }
 
 .modal-close {
-    transition: color 0.2s;
+    transition: all 0.15s;
     cursor: pointer;
     border: none;
     background: none;
-    color: #777;
-    font-size: 22px;
+    color: var(--text-muted, #6b7280);
+    font-size: 18px;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    line-height: 1;
 }
 
 .modal-close:hover {
-    color: #333;
+    color: var(--text-primary, #111827);
+    background: var(--bg-tertiary, #f3f4f6);
 }
 
 .modal-body {
@@ -1889,9 +1897,11 @@ body.gantt-layout {
 .textarea-buttons {
     display: flex;
     position: absolute;
-    right: 8px;
+    left: 8px;
     bottom: 8px;
-    gap: 8px;
+    right: auto;
+    top: auto;
+    gap: 6px;
     z-index: 10;
 }
 
@@ -1899,12 +1909,13 @@ body.gantt-layout {
     display: flex;
     justify-content: center;
     align-items: center;
-    transition: all 0.2s;
+    transition: all 0.15s;
     cursor: pointer;
-    border: 1px solid #ddd;
-    border-radius: 4px;
-    background: rgba(255, 255, 255, 0.9);
-    padding: 6px 8px;
+    border: 1px solid var(--border-light, #e5e7eb);
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.95);
+    padding: 5px 7px;
+    color: var(--text-muted, #6b7280);
 }
 
 .btn-icon:hover {
@@ -1932,10 +1943,17 @@ body.gantt-layout {
     }
 
     #taskEditModal .modal-header {
-        padding: 16px 24px;
+        padding: 10px 20px;
         margin-bottom: 0;
-        border-bottom: 1px solid #e0e0e0;
+        border-bottom: 1px solid var(--border-light, #e5e7eb);
         flex-shrink: 0;
+    }
+
+    #taskEditModal .modal-header h3 {
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--text-muted, #6b7280);
+        letter-spacing: 0.02em;
     }
 
     #taskEditModal .modal-body {
@@ -1950,20 +1968,52 @@ body.gantt-layout {
     }
 
     .modal-edit-sidebar {
-        width: 300px;
-        min-width: 280px;
+        width: 280px;
+        min-width: 260px;
         padding: 20px;
-        border-right: 1px solid #e0e0e0;
+        border-right: 1px solid var(--border-light, #e5e7eb);
         overflow-y: auto;
-        background: #fafafa;
+        background: var(--bg-primary, #fff);
     }
 
     .modal-edit-main {
         flex: 1;
-        padding: 20px;
+        padding: 24px 28px;
         display: flex;
         flex-direction: column;
         overflow: hidden;
+    }
+
+    /* 제목 입력: Notion/Linear 스타일 */
+    .modal-edit-title-input {
+        width: 100%;
+        border: none;
+        font-size: 26px;
+        font-weight: 700;
+        padding: 0 0 12px;
+        margin-bottom: 0;
+        background: transparent;
+        font-family: 'Noto Sans KR', sans-serif;
+        outline: none;
+        box-sizing: border-box;
+        flex-shrink: 0;
+        letter-spacing: -0.02em;
+        color: var(--text-primary, #111827);
+        line-height: 1.3;
+    }
+    .modal-edit-title-input:focus {
+        outline: none;
+        border: none;
+        box-shadow: none;
+    }
+    .modal-edit-title-input::placeholder {
+        color: var(--color-gray-300, #d1d5db);
+        font-weight: 400;
+    }
+    .modal-edit-title-input:disabled {
+        color: var(--text-primary, #111827);
+        opacity: 1;
+        -webkit-text-fill-color: var(--text-primary, #111827);
     }
 
     /* inner form-group fills full height */
@@ -2031,7 +2081,7 @@ body.gantt-layout {
 
     .textarea-wrapper.split-mode .textarea-buttons {
         bottom: 8px;
-        right: 8px;
+        left: 8px;
     }
 
     /* Split 모드 스크롤 동기화 버튼 — preview 우상단 */
@@ -2302,6 +2352,7 @@ body.gantt-layout {
     border-radius: 12px;
     background: #f8f9fa;
     padding: 20px;
+    overflow: hidden;
 }
 
 .section-title {
@@ -2313,6 +2364,95 @@ body.gantt-layout {
     font-weight: 600;
     font-size: 16px;
 }
+
+.section-desc {
+    color: #666;
+    font-size: 13px;
+    margin-bottom: 16px;
+    line-height: 1.5;
+}
+
+/* 유의어 사전 */
+.synonym-list { margin-bottom: 14px; }
+.synonym-empty { color: #999; font-size: 13px; margin: 0; }
+
+.synonym-pair-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.synonym-pair {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    background: white;
+    border: 1px solid #e9ecef;
+    border-radius: 8px;
+    font-size: 13px;
+}
+
+.synonym-word { font-weight: 500; color: #333; }
+.synonym-arrow { color: #aaa; font-size: 12px; flex-shrink: 0; }
+
+.synonym-remove-btn {
+    margin-left: auto;
+    background: none;
+    border: none;
+    color: #bbb;
+    cursor: pointer;
+    font-size: 14px;
+    padding: 0 4px;
+    transition: color 0.15s;
+}
+.synonym-remove-btn:hover { color: #e53935; }
+
+.synonym-input-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.synonym-input {
+    flex: 1 1 80px;
+    min-width: 0;
+    padding: 8px 12px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    font-size: 13px;
+    box-sizing: border-box;
+    transition: border-color 0.15s;
+}
+.synonym-input:focus { outline: none; border-color: #007bff; }
+
+.synonym-add-btn {
+    padding: 8px 16px;
+    font-size: 13px;
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.synonym-cooccurrence-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.synonym-rebuild-btn {
+    font-size: 12px;
+    padding: 6px 14px;
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.15s;
+    flex-shrink: 0;
+}
+.synonym-rebuild-btn:hover { background: #f0f0f0; border-color: #ccc; }
+.synonym-rebuild-desc { color: #999; font-size: 12px; }
 
 .date-setting-container {
     display: flex;
@@ -6327,4 +6467,247 @@ body.gantt-layout {
 /* 데스크톱에서 숨김 */
 @media (min-width: 769px) {
     .pwa-banner { display: none !important; }
+}
+
+/* ============================================================================
+   Context Recall 플로팅 카드
+   ============================================================================ */
+
+.context-recall-card {
+    position: fixed;
+    z-index: 10001;
+    background: rgba(255, 255, 255, 0.97);
+    border: 1px solid #e0e0e0;
+    border-radius: 10px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.12);
+    max-height: 360px;
+    overflow-y: auto;
+    animation: recallFadeIn 0.2s ease;
+    backdrop-filter: blur(8px);
+    min-width: 260px;
+}
+
+@keyframes recallFadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+.context-recall-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px 4px;
+    border-bottom: 1px solid #f0f0f0;
+}
+
+.context-recall-title {
+    font-size: 11px;
+    font-weight: 600;
+    color: #888;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.context-recall-close {
+    background: none;
+    border: none;
+    font-size: 16px;
+    color: #999;
+    cursor: pointer;
+    padding: 0 2px;
+    line-height: 1;
+}
+
+.context-recall-close:hover {
+    color: #333;
+}
+
+.context-recall-list {
+    padding: 4px 0;
+}
+
+.context-recall-item {
+    padding: 8px 12px;
+    cursor: pointer;
+    transition: background 0.15s;
+    border-bottom: 1px solid #f5f5f5;
+}
+
+.context-recall-item:last-child {
+    border-bottom: none;
+}
+
+.context-recall-item:hover {
+    background: #f8f9fa;
+}
+
+.context-recall-item-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 3px;
+}
+
+.context-recall-task-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: #333;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 1;
+    cursor: pointer;
+}
+
+.context-recall-task-name:hover {
+    text-decoration: underline;
+    color: #1976d2;
+}
+
+.context-recall-match-type {
+    font-size: 9px;
+    padding: 1px 5px;
+    border-radius: 8px;
+    font-weight: 500;
+    flex-shrink: 0;
+}
+
+.context-recall-match-type.keyword {
+    background: #e3f2fd;
+    color: #1976d2;
+}
+
+.context-recall-match-type.tag-bridge {
+    background: #f3e5f5;
+    color: #7b1fa2;
+}
+
+.context-recall-match-type.cooccurrence {
+    background: #fff3e0;
+    color: #e65100;
+}
+
+.context-recall-match-type.synonym {
+    background: #e8f5e9;
+    color: #2e7d32;
+}
+
+.context-recall-snippet {
+    font-size: 12px;
+    color: #666;
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.context-recall-snippet mark {
+    background: #fff9c4;
+    color: inherit;
+    padding: 0 1px;
+    border-radius: 2px;
+}
+
+/* 다크모드 */
+@media (prefers-color-scheme: dark) {
+    .context-recall-card {
+        background: rgba(40, 40, 40, 0.97);
+        border-color: #444;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+    }
+    .context-recall-header { border-bottom-color: #444; }
+    .context-recall-close { color: #888; }
+    .context-recall-close:hover { color: #ddd; }
+    .context-recall-item { border-bottom-color: #383838; }
+    .context-recall-item:hover { background: #333; }
+    .context-recall-task-name { color: #eee; }
+    .context-recall-snippet { color: #aaa; }
+    .context-recall-snippet mark { background: #5c4d00; }
+}
+
+/* 데스크톱: 에디터 우측 상단 플로팅 */
+@media (min-width: 769px) {
+    .context-recall-card {
+        max-height: 240px;
+        max-width: 280px;
+        border-radius: 10px;
+        opacity: 0.95;
+    }
+}
+
+/* 모바일 레이아웃 */
+@media (max-width: 768px) {
+    .context-recall-card {
+        max-height: 200px;
+        border-radius: 12px 12px 0 0;
+        min-width: auto;
+    }
+}
+
+/* ============================================================================
+   Context Recall 뒤로가기 버튼
+   ============================================================================ */
+
+/* 데스크톱 모달 헤더 뒤로가기 */
+.modal-back-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    cursor: pointer;
+    padding: 4px 6px;
+    margin-right: 8px;
+    color: #888;
+    transition: all 0.15s;
+    flex-shrink: 0;
+}
+.modal-back-btn:hover {
+    color: #333;
+    background: #f0f0f0;
+    border-color: #ddd;
+}
+
+/* 모바일 뒤로가기 바 */
+.mobile-recall-back-bar {
+    padding: 4px 0 8px;
+}
+.mobile-recall-back-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: none;
+    border: 1px solid #e0e0e0;
+    border-radius: 16px;
+    padding: 4px 12px 4px 8px;
+    font-size: 12px;
+    color: #888;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+.mobile-recall-back-btn:hover {
+    color: #333;
+    background: #f5f5f5;
+}
+#mobileRecallBackLabel {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 200px;
+}
+
+@media (prefers-color-scheme: dark) {
+    .modal-back-btn { color: #888; }
+    .modal-back-btn:hover { color: #ddd; background: #333; border-color: #555; }
+    .mobile-recall-back-btn { border-color: #555; color: #888; }
+    .mobile-recall-back-btn:hover { color: #ddd; background: #333; }
+    .synonym-pair { background: #2a2a2a; border-color: #444; }
+    .synonym-word { color: #eee; }
+    .synonym-input { background: #2a2a2a; border-color: #555; color: #eee; }
+    .synonym-rebuild-btn { background: #2a2a2a; border-color: #555; color: #ccc; }
+    .modal-edit-title-input { color: #f3f4f6; }
+    .modal-edit-title-input:disabled { color: #f3f4f6; -webkit-text-fill-color: #f3f4f6; }
+    .modal-edit-title-input::placeholder { color: #4b5563; }
 }

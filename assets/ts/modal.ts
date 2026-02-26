@@ -17,6 +17,7 @@ import { decryptRenderedImages } from './imageDecrypt';
 import { renderMermaidBlocks } from './mermaidRenderer';
 import { registerMathExtensions } from './mathRenderer';
 import { isHtmlContent, isMhtmlContent, parseMhtml, renderHtmlPreview } from './htmlRenderer';
+import { onEditorInput, hideRecallCard, isRecallInitialized } from './contextRecall';
 
 /* ==========================================================================
    CDN 라이브러리 타입 선언
@@ -179,18 +180,17 @@ export function openEditTaskModal(taskId: string, readOnly: boolean = false): vo
     const isGroupCheckbox = document.getElementById('editIsGroup') as HTMLInputElement;
 
     // 읽기 전용 모드 설정
+    const sidebar = modal.querySelector('.modal-edit-sidebar') as HTMLElement;
     if (readOnly) {
         // 모달 제목 변경
         modalTitle.textContent = task.isGroup ? '그룹 보기' : '작업 보기';
 
-        // 모든 입력 필드 비활성화
+        // 이름/내용 비활성화
         taskNameInput.disabled = true;
-        taskStartDateInput.disabled = true;
-        taskEndDateInput.disabled = true;
         taskDescriptionTextarea.disabled = true;
-        taskColorInput.disabled = true;
-        pinToTodayCheckbox.disabled = true;
-        pinToTopCheckbox.disabled = true;
+
+        // 사이드바(날짜/색상/태그 등) 숨김
+        if (sidebar) sidebar.style.display = 'none';
 
         // 모달에 읽기 전용 클래스 추가
         modal.setAttribute('data-readonly', 'true');
@@ -206,6 +206,9 @@ export function openEditTaskModal(taskId: string, readOnly: boolean = false): vo
         taskColorInput.disabled = false;
         pinToTodayCheckbox.disabled = false;
         pinToTopCheckbox.disabled = false;
+
+        // 사이드바 표시
+        if (sidebar) sidebar.style.display = '';
 
         // 읽기 전용 클래스 제거
         modal.removeAttribute('data-readonly');
@@ -364,7 +367,23 @@ export function openEditTaskModal(taskId: string, readOnly: boolean = false): vo
     // 자동 저장 이벤트 바인딩 (읽기 전용이 아닐 때만)
     if (!readOnly) {
         taskNameInput.addEventListener('input', () => scheduleDesktopAutoSave());
-        taskDescriptionTextarea.addEventListener('input', () => scheduleDesktopAutoSave());
+        // Context Recall + 자동저장 리스너 (named function으로 모달 닫을 때 제거)
+        if (descRecallHandler) {
+            taskDescriptionTextarea.removeEventListener('input', descRecallHandler);
+        }
+        descRecallHandler = () => {
+            scheduleDesktopAutoSave();
+            if (suppressRecallOnInsert) return;
+            if (isRecallInitialized()) {
+                const text = taskDescriptionTextarea.value;
+                const cursorPos = taskDescriptionTextarea.selectionStart;
+                const currentTaskId = (document.getElementById('editTaskId') as HTMLInputElement)?.value;
+                if (currentTaskId && text) {
+                    onEditorInput(text, currentTaskId, taskDescriptionTextarea, cursorPos);
+                }
+            }
+        };
+        taskDescriptionTextarea.addEventListener('input', descRecallHandler);
         pinToTodayCheckbox?.addEventListener('change', () => scheduleDesktopAutoSave());
         pinToTopCheckbox?.addEventListener('change', () => scheduleDesktopAutoSave());
         isGroupCheckbox?.addEventListener('change', () => {
@@ -519,6 +538,9 @@ export function openEditTaskModal(taskId: string, readOnly: boolean = false): vo
             }
         });
     }
+
+    // Context Recall 뒤로가기 버튼 상태 갱신
+    updateBackBtn();
 }
 
 /**
@@ -549,6 +571,14 @@ async function closeEditTaskModal(): Promise<void> {
 
     // 모달 숨기기
     if (modal) modal.style.display = 'none';
+
+    // Context Recall 카드 숨기기 + 리스너 제거
+    hideRecallCard();
+    if (descRecallHandler) {
+        const textarea = document.getElementById('editTaskDescription') as HTMLTextAreaElement;
+        if (textarea) textarea.removeEventListener('input', descRecallHandler);
+        descRecallHandler = null;
+    }
 
     // 마크다운 모드 초기화
     isMarkdownMode = false;
@@ -591,6 +621,12 @@ async function closeEditTaskModal(): Promise<void> {
     const extraSettingsBackdrop = document.getElementById('taskEditExtraSettingsBackdrop');
     if (extraSettings) extraSettings.classList.remove('show');
     if (extraSettingsBackdrop) extraSettingsBackdrop.classList.remove('show');
+
+    // 수동 닫기 시 recall 네비게이션 스택 초기화
+    if (!isRecallNavigating) {
+        recallNavStack.length = 0;
+        updateBackBtn();
+    }
 }
 
 /**
@@ -726,6 +762,34 @@ let currentFullscreenAdapter: MonacoEditorAdapter | null = null;
 
 /** 데스크톱 모달 자동 저장 디바운스 타이머 */
 let desktopAutoSaveTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Context Recall input 리스너 참조 (모달 닫을 때 제거) */
+let descRecallHandler: ((e: Event) => void) | null = null;
+
+/** 스니펫 삽입 중 recall 재트리거 방지 플래그 */
+let suppressRecallOnInsert = false;
+
+/** Context Recall 네비게이션 히스토리 스택 (taskId[]) */
+let recallNavStack: string[] = [];
+
+/** recall 카드 경유 이동 중 플래그 (수동 닫기와 구분용) */
+let isRecallNavigating = false;
+
+/**
+ * Context Recall 뒤로가기 버튼 표시/숨김을 갱신합니다.
+ */
+function updateBackBtn(): void {
+    const btn = document.getElementById('modalBackBtn');
+    if (!btn) return;
+    if (recallNavStack.length > 0) {
+        btn.style.display = '';
+        const prevId = recallNavStack[recallNavStack.length - 1];
+        const prevTask = state.tasks.find(t => t.id === prevId);
+        btn.title = prevTask ? prevTask.name : '이전 작업';
+    } else {
+        btn.style.display = 'none';
+    }
+}
 
 /**
  * 마크다운 텍스트를 HTML로 렌더링하여 요소에 삽입합니다.
@@ -1383,6 +1447,71 @@ document.addEventListener('DOMContentLoaded', () => {
     initModalEventListeners();
     initDefaultValueModalEventListeners();
 
+    // Context Recall: 태스크 이름 클릭 → 해당 태스크 편집 모달 열기 (히스토리 push)
+    document.addEventListener('context-recall-navigate', ((e: CustomEvent) => {
+        const taskId = e.detail?.taskId;
+        if (!taskId) return;
+        // 현재 태스크를 스택에 push
+        const currentId = (document.getElementById('editTaskId') as HTMLInputElement)?.value;
+        if (currentId && currentId !== taskId) {
+            recallNavStack.push(currentId);
+            if (recallNavStack.length > 20) recallNavStack.shift();
+        }
+        isRecallNavigating = true;
+        closeEditTaskModal().then(() => {
+            openEditTaskModal(taskId);
+            isRecallNavigating = false;
+            updateBackBtn();
+        });
+    }) as EventListener);
+
+    // Context Recall: 뒤로가기 버튼 클릭
+    document.getElementById('modalBackBtn')?.addEventListener('click', () => {
+        if (recallNavStack.length === 0) return;
+        // 삭제된 태스크 건너뛰기
+        let prevId: string | undefined;
+        while (recallNavStack.length > 0) {
+            prevId = recallNavStack.pop();
+            if (state.tasks.find(t => t.id === prevId)) break;
+            prevId = undefined;
+        }
+        if (!prevId) { updateBackBtn(); return; }
+        isRecallNavigating = true;
+        closeEditTaskModal().then(() => {
+            openEditTaskModal(prevId!);
+            isRecallNavigating = false;
+            updateBackBtn();
+        });
+    });
+
+    // Context Recall: 스니펫 클릭 → 에디터 커서 위치에 텍스트 삽입
+    document.addEventListener('context-recall-insert', ((e: CustomEvent) => {
+        const text = e.detail?.text;
+        if (!text) return;
+
+        suppressRecallOnInsert = true;
+
+        if (currentDesktopAdapter) {
+            // Monaco 에디터: 커서 위치에 삽입
+            const pos = currentDesktopAdapter.selectionStart;
+            const current = currentDesktopAdapter.value;
+            currentDesktopAdapter.value = current.slice(0, pos) + text + current.slice(pos);
+        } else {
+            // textarea: 커서 위치에 삽입
+            const textarea = document.getElementById('editTaskDescription') as HTMLTextAreaElement;
+            if (textarea) {
+                const pos = textarea.selectionStart;
+                textarea.value = textarea.value.slice(0, pos) + text + textarea.value.slice(pos);
+                textarea.selectionStart = textarea.selectionEnd = pos + text.length;
+                textarea.focus();
+            }
+        }
+
+        // 자동저장 트리거 (recall 없이)
+        scheduleDesktopAutoSave();
+        setTimeout(() => { suppressRecallOnInsert = false; }, 500);
+    }) as EventListener);
+
     // 마크다운 도움말 팝오버 닫기 핸들러
     const helpCloseBtn = document.getElementById('markdownHelpClose');
     if (helpCloseBtn) helpCloseBtn.onclick = closeMarkdownHelp;
@@ -1417,6 +1546,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // 모달이 열려있지 않으면 리턴
         if (!isAnyModalOpen) return;
+
+        // Alt+Left: Context Recall 뒤로가기
+        if (keyEvent.altKey && keyEvent.key === 'ArrowLeft' && isTaskEditModalOpen && recallNavStack.length > 0) {
+            keyEvent.preventDefault();
+            (document.getElementById('modalBackBtn') as HTMLButtonElement)?.click();
+            return;
+        }
 
         // ESC 키: 팝오버가 열려있으면 먼저 닫기, 아니면 모달 닫기
         if (keyEvent.key === 'Escape') {

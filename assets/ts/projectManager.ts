@@ -14,6 +14,7 @@ import {
     restoreDEKFromSession,
     clearDEKFromSession,
 } from './crypto';
+import { addSynonym, removeSynonym, getAllSynonyms, buildCooccurrenceMatrix, scheduleRecallSave } from './contextRecall';
 
 /**
  * 프로젝트 관리 UI 컴포넌트
@@ -660,6 +661,28 @@ const createProjectManager = () => {
                 </div>
             </div>
 
+            <!-- 맥락 회상: 유의어 사전 -->
+            <div class="settings-section" id="synonym-section">
+                <h4 class="section-title">🔗 맥락 회상 — 유의어 사전</h4>
+                <p class="section-desc">
+                    같은 의미지만 다른 단어를 연결하면, 글을 쓸 때 관련 내용을 더 정확하게 찾아줍니다.<br>
+                    예: "로그인" ↔ "인증", "결제" ↔ "구매"
+                </p>
+                <div id="synonym-list" class="synonym-list"></div>
+                <div class="synonym-input-row">
+                    <input type="text" id="synonym-word-input" class="synonym-input" placeholder="단어">
+                    <span class="synonym-arrow">↔</span>
+                    <input type="text" id="synonym-pair-input" class="synonym-input" placeholder="유의어">
+                    <button type="button" id="add-synonym-btn" class="btn btn-primary synonym-add-btn">추가</button>
+                </div>
+                <div class="synonym-cooccurrence-row">
+                    <button type="button" id="rebuild-cooccurrence-btn" class="btn synonym-rebuild-btn">
+                        연관어 분석
+                    </button>
+                    <span class="synonym-rebuild-desc">내 태스크에서 자주 함께 쓰이는 단어를 찾아 연결합니다</span>
+                </div>
+            </div>
+
             <!-- 위험 구역 -->
             <div class="settings-section danger-zone">
                 <h4>위험 구역</h4>
@@ -678,6 +701,9 @@ const createProjectManager = () => {
 
         // 프로젝트 설정 로드
         await loadProjectSettings();
+
+        // 유의어 사전 UI 초기화
+        setupSynonymUI();
     };
 
     /* ===== 프로젝트 선택 모달 (초기 진입/폴백용) ===== */
@@ -734,6 +760,92 @@ const createProjectManager = () => {
 
     // 하위 호환성 별칭
     const showProjectModal = showProjectSelectionModal;
+
+    /* ===== 유의어 사전 UI ===== */
+
+    const setupSynonymUI = (): void => {
+        renderSynonymList();
+
+        // 추가 버튼
+        document.getElementById('add-synonym-btn')?.addEventListener('click', () => {
+            const wordInput = document.getElementById('synonym-word-input') as HTMLInputElement;
+            const pairInput = document.getElementById('synonym-pair-input') as HTMLInputElement;
+            const word = wordInput?.value?.trim();
+            const pair = pairInput?.value?.trim();
+            if (word && pair && word !== pair) {
+                addSynonym(word, pair);
+                wordInput.value = '';
+                pairInput.value = '';
+                renderSynonymList();
+            }
+        });
+
+        // Enter 키로 추가
+        const handleEnter = (e: KeyboardEvent) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                document.getElementById('add-synonym-btn')?.click();
+            }
+        };
+        document.getElementById('synonym-word-input')?.addEventListener('keypress', handleEnter);
+        document.getElementById('synonym-pair-input')?.addEventListener('keypress', handleEnter);
+
+        // 동시출현 재학습 버튼
+        document.getElementById('rebuild-cooccurrence-btn')?.addEventListener('click', () => {
+            buildCooccurrenceMatrix();
+            scheduleRecallSave();
+            alert('동시출현 학습이 완료되었습니다.');
+        });
+    };
+
+    const renderSynonymList = (): void => {
+        const container = document.getElementById('synonym-list');
+        if (!container) return;
+
+        const synonyms = getAllSynonyms();
+        if (synonyms.size === 0) {
+            container.innerHTML = '<p class="synonym-empty">등록된 유의어가 없습니다.</p>';
+            return;
+        }
+
+        // 중복 방지: 이미 표시한 쌍 추적
+        const displayed = new Set<string>();
+        let html = '<div class="synonym-pair-list">';
+
+        for (const [word, syns] of synonyms) {
+            for (const syn of syns) {
+                const pairKey = [word, syn].sort().join('|');
+                if (displayed.has(pairKey)) continue;
+                displayed.add(pairKey);
+
+                html += `
+                    <div class="synonym-pair">
+                        <span class="synonym-word">${escapeHtmlStr(word)}</span>
+                        <span class="synonym-arrow">↔</span>
+                        <span class="synonym-word">${escapeHtmlStr(syn)}</span>
+                        <button class="synonym-remove-btn" data-word="${escapeHtmlStr(word)}" data-syn="${escapeHtmlStr(syn)}">✕</button>
+                    </div>`;
+            }
+        }
+        html += '</div>';
+        container.innerHTML = html;
+
+        // 삭제 버튼 이벤트
+        container.querySelectorAll('.synonym-remove-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const w = (btn as HTMLElement).dataset.word || '';
+                const s = (btn as HTMLElement).dataset.syn || '';
+                removeSynonym(w, s);
+                renderSynonymList();
+            });
+        });
+    };
+
+    const escapeHtmlStr = (str: string): string => {
+        const div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+    };
 
     /**
      * 프로젝트 설정 로드

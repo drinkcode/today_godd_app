@@ -4,7 +4,7 @@ defmodule GanttPhoenix.Projects.Project do
 
   @derive {Jason.Encoder, except: [:__meta__, :password_hash, :encrypted_dek, :dek_iv,
     :kek_salt, :recovery_encrypted_dek, :recovery_dek_iv, :recovery_key_hash,
-    :encrypted_tag_weights]}
+    :encrypted_tag_weights, :encrypted_context_recall_data]}
   @primary_key {:id, :string, autogenerate: false}
   @foreign_key_type :string
   schema "projects" do
@@ -30,6 +30,10 @@ defmodule GanttPhoenix.Projects.Project do
     field :recovery_key_hash, :string
     field :encryption_version, :integer, default: 1
     field :encrypted_tag_weights, :binary
+
+    # Context Recall data
+    field :context_recall_data, :map, default: %{}
+    field :encrypted_context_recall_data, :binary
 
     timestamps(type: :utc_datetime, inserted_at: :created_at, updated_at: :updated_at)
   end

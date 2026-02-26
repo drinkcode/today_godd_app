@@ -28,6 +28,7 @@ import { registerColorExtensions } from './colorMarkdown';
 import { updateBatchToolbarVisibility, closeAllPopovers } from './batchActions';
 import { highlightMatch, getDescriptionSnippet } from './searchEngine';
 import { recomputeGlobalPriorities } from './priority';
+import { onEditorInput, hideRecallCard, isRecallInitialized } from './contextRecall';
 
 /* ==========================================================================
    CDN 라이브러리 타입 선언
@@ -51,6 +52,11 @@ let mobileCurrentTags: string[] = [];
 let mobileTagFilter: string | null = null;
 let mobileTagTreeCollapsed: Record<string, boolean> = {};
 let mobileSearchQuery = '';
+
+/** Context Recall 네비게이션 히스토리 스택 (taskId[]) */
+let recallNavStack: string[] = [];
+/** recall 카드 경유 이동 중 플래그 */
+let isRecallNavigating = false;
 let mobileColorFilter = new Set<string>();
 let mobileSearchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 let mobileTagSearchQuery = '';
@@ -58,6 +64,23 @@ let mobileTagSearchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 let mobilePrioritySortActive = false;
 let mobileReorderMode = false;
 let mobileReorderTag: string | null = null;
+
+/**
+ * 모바일 Context Recall 뒤로가기 바 표시/숨김을 갱신합니다.
+ */
+function updateMobileBackBar(): void {
+    const bar = document.getElementById('mobileRecallBackBar');
+    const label = document.getElementById('mobileRecallBackLabel');
+    if (!bar) return;
+    if (recallNavStack.length > 0) {
+        bar.style.display = '';
+        const prevId = recallNavStack[recallNavStack.length - 1];
+        const prevTask = state.tasks.find(t => t.id === prevId);
+        if (label) label.textContent = prevTask ? prevTask.name : '이전 작업';
+    } else {
+        bar.style.display = 'none';
+    }
+}
 
 function escapeHtmlMobile(text: string): string {
     return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -112,6 +135,48 @@ export function initMobileEditor(): void {
 
     syncProjectName();
     updateMobileLockIcon();
+
+    // Context Recall: 태스크 이름 클릭 → 해당 태스크로 이동 (히스토리 push)
+    document.addEventListener('context-recall-navigate', ((e: CustomEvent) => {
+        const taskId = e.detail?.taskId;
+        if (!taskId) return;
+        if (currentEditingTaskId && currentEditingTaskId !== taskId) {
+            recallNavStack.push(currentEditingTaskId);
+            if (recallNavStack.length > 20) recallNavStack.shift();
+        }
+        loadTaskInEditor(taskId);
+        updateMobileBackBar();
+    }) as EventListener);
+
+    // Context Recall: 뒤로가기 버튼 클릭
+    document.getElementById('mobileRecallBackBtn')?.addEventListener('click', () => {
+        if (recallNavStack.length === 0) return;
+        let prevId: string | undefined;
+        while (recallNavStack.length > 0) {
+            prevId = recallNavStack.pop();
+            if (state.tasks.find(t => t.id === prevId)) break;
+            prevId = undefined;
+        }
+        if (!prevId) { updateMobileBackBar(); return; }
+        loadTaskInEditor(prevId);
+        updateMobileBackBar();
+    });
+
+    // Context Recall: 스니펫 클릭 → 에디터 커서 위치에 텍스트 삽입
+    document.addEventListener('context-recall-insert', ((e: CustomEvent) => {
+        const text = e.detail?.text;
+        if (!text) return;
+        const textarea = document.getElementById('mobileEditTaskDescription') as HTMLTextAreaElement;
+        if (textarea) {
+            const pos = textarea.selectionStart;
+            const before = textarea.value.slice(0, pos);
+            const after = textarea.value.slice(pos);
+            textarea.value = before + text + after;
+            textarea.selectionStart = textarea.selectionEnd = pos + text.length;
+            textarea.dispatchEvent(new Event('input'));
+            textarea.focus();
+        }
+    }) as EventListener);
 
     if (state.tasks.length > 0) {
         const ordered = reorderTasksForHierarchy(state.tasks);
@@ -532,7 +597,10 @@ export function renderSidebarList(): void {
 
 function handleSidebarItemClick(taskId: string): void {
     autoSaveCurrentTask();
+    // 사이드바 직접 선택 시 recall 네비게이션 스택 초기화
+    recallNavStack.length = 0;
     loadTaskInEditor(taskId);
+    updateMobileBackBar();
     closeSidebar();
 }
 
@@ -1166,6 +1234,7 @@ export function loadTaskInEditor(taskId: string): void {
     const task = state.tasks.find(t => t.id === taskId);
     if (!task) return;
 
+    hideRecallCard();
     currentEditingTaskId = taskId;
 
     // 선택 상태 업데이트
@@ -1264,7 +1333,19 @@ function setupInlineEditorEvents(): void {
 
     fieldsToWatch.forEach(id => {
         const el = document.getElementById(id);
-        el?.addEventListener('input', () => scheduleAutoSave());
+        el?.addEventListener('input', () => {
+            scheduleAutoSave();
+            // Context Recall 트리거 (설명 필드만)
+            if (id === 'mobileEditTaskDescription' && isRecallInitialized()) {
+                const textarea = el as HTMLTextAreaElement;
+                const text = textarea.value;
+                const cursorPos = textarea.selectionStart;
+                const taskIdInput = document.getElementById('mobileEditTaskId') as HTMLInputElement;
+                if (taskIdInput?.value && text) {
+                    onEditorInput(text, taskIdInput.value, el as HTMLElement, cursorPos);
+                }
+            }
+        });
     });
 
     // 웹페이지 복사-붙여넣기: text/html 클립보드 감지 → HTML 소스 삽입
