@@ -829,7 +829,7 @@ export async function addTask(parentId: string | null = null, type: 'task' | 'gr
     const endDate: Date = new Date(startDate);
     endDate.setDate(startDate.getDate() + (defaultValues.taskDuration || 1) - 1);
     // 작업/그룹 이름 설정
-    const taskName: string = name || (type === 'task' ? '새 작업' : '새 그룹');
+    const taskName: string = name || (type === 'task' ? '무제' : '새 그룹');
 
     // 새 작업/그룹 객체 생성
     const newTask: Task = {
