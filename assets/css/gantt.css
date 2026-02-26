@@ -1781,20 +1781,51 @@ body.gantt-layout {
     height: 24px;
 }
 
-/* Color picker and palette styles */
-.color-picker-container {
+/* Color picker — modern redesign */
+.color-native-hidden {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.color-current {
     display: flex;
     align-items: center;
-    gap: 8px;
-    margin-bottom: 10px;
+    gap: 10px;
+    margin-bottom: 12px;
+    cursor: pointer;
+}
+
+.color-current-swatch {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 2px solid rgba(0, 0, 0, 0.08);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.color-current:hover .color-current-swatch {
+    transform: scale(1.08);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+
+.color-current-hex {
+    font-family: 'SF Mono', 'Cascadia Code', 'Consolas', monospace;
+    font-size: 12px;
+    color: #888;
+    letter-spacing: 0.02em;
 }
 
 .color-palette {
-    margin-top: 10px;
-    border: 1px solid #ddd;
-    border-radius: 6px;
-    background: #f8f9fa;
-    padding: 12px;
+    border: none;
+    border-top: 1px solid var(--border-light, #eee);
+    border-radius: 0;
+    background: transparent;
+    padding: 12px 0 0;
 }
 
 .palette-section {
@@ -1821,22 +1852,22 @@ body.gantt-layout {
 
 .color-chip {
     position: relative;
-    transition: all 0.2s;
+    transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
     cursor: pointer;
     border: 2px solid transparent;
-    border-radius: 4px;
-    width: 28px;
-    height: 28px;
+    border-radius: 50%;
+    width: 26px;
+    height: 26px;
 }
 
 .color-chip:hover {
-    transform: scale(1.1);
-    border-color: var(--primary-color);
+    transform: scale(1.15);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
 }
 
 .color-chip.selected {
-    box-shadow: 0 0 0 3px rgba(67, 97, 238, 0.2);
-    border-color: var(--primary-color);
+    border-color: var(--text-primary, #222);
+    box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.08);
 }
 
 .color-chip-count {
@@ -5264,19 +5295,21 @@ body.gantt-layout {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px;
-    border: 1px solid #ddd;
-    border-radius: 4px;
-    padding: 4px 8px;
-    min-height: 36px;
-    background: #fff;
+    gap: 6px;
+    border: 1px solid var(--border-light, #e5e7eb);
+    border-radius: 8px;
+    padding: 6px 10px;
+    min-height: 38px;
+    background: var(--bg-secondary, #f9fafb);
     position: relative;
     cursor: text;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
 }
 
 .tags-input-container:focus-within {
-    border-color: #4CAF50;
-    box-shadow: 0 0 0 2px rgba(76, 175, 80, 0.15);
+    border-color: var(--theme-primary, #FF4081);
+    box-shadow: 0 0 0 3px rgba(255, 64, 129, 0.08);
+    background: #fff;
 }
 
 .tags-chips {
@@ -5288,16 +5321,17 @@ body.gantt-layout {
 .tag-chip {
     display: inline-flex;
     align-items: center;
-    gap: 2px;
+    gap: 4px;
     background: #e8f5e9;
-    border: 1px solid #c8e6c9;
-    border-left: 3px solid #4CAF50;
-    border-radius: 3px;
-    padding: 2px 6px;
+    border: none;
+    border-radius: 999px;
+    padding: 3px 10px;
     font-size: 12px;
     line-height: 1.4;
     max-width: 200px;
     white-space: nowrap;
+    color: #2e7d32;
+    transition: background 0.12s ease;
 }
 
 .tag-chip-label {
@@ -5308,53 +5342,65 @@ body.gantt-layout {
 .tag-chip-remove {
     cursor: pointer;
     color: #999;
-    font-size: 14px;
-    font-weight: bold;
+    font-size: 13px;
+    font-weight: 600;
     line-height: 1;
-    padding: 0 2px;
+    padding: 0;
     margin-left: 2px;
-    border-radius: 2px;
+    border-radius: 50%;
+    width: 16px;
+    height: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.12s ease;
 }
 
 .tag-chip-remove:hover {
-    color: #e53935;
-    background: rgba(229, 57, 53, 0.1);
+    color: #fff;
+    background: #ef4444;
 }
 
 .tags-input {
-    border: none;
+    border: none !important;
     outline: none;
     flex: 1;
-    min-width: 120px;
+    min-width: 100px;
     font-size: 13px;
-    padding: 2px 0;
-    background: transparent;
+    padding: 2px 0 !important;
+    background: transparent !important;
+    border-radius: 0 !important;
+    width: auto !important;
+    box-shadow: none !important;
 }
 
 .tags-autocomplete {
     position: absolute;
-    top: 100%;
+    top: calc(100% + 4px);
     left: 0;
     right: 0;
     background: #fff;
-    border: 1px solid #ddd;
-    border-top: none;
-    border-radius: 0 0 4px 4px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    border: 1px solid var(--border-light, #e5e7eb);
+    border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
     z-index: 100;
     max-height: 200px;
     overflow-y: auto;
+    padding: 2px;
 }
 
 .tags-autocomplete-item {
-    padding: 6px 10px;
+    padding: 8px 12px;
     font-size: 13px;
     cursor: pointer;
+    border-radius: 4px;
+    margin: 2px;
+    transition: background 0.1s ease;
 }
 
 .tags-autocomplete-item:hover,
 .tags-autocomplete-item.active {
-    background: #e3f2fd;
+    background: var(--bg-secondary, #f3f4f6);
 }
 
 /* 작업 목록 미니 태그 칩 */
@@ -6710,4 +6756,12 @@ body.gantt-layout {
     .modal-edit-title-input { color: #f3f4f6; }
     .modal-edit-title-input:disabled { color: #f3f4f6; -webkit-text-fill-color: #f3f4f6; }
     .modal-edit-title-input::placeholder { color: #4b5563; }
+    .color-current-swatch { border-color: rgba(255, 255, 255, 0.12); }
+    .color-current-hex { color: #888; }
+    .color-palette { border-top-color: #444; }
+    .tags-input-container { background: #1f1f1f; border-color: #444; }
+    .tags-input-container:focus-within { background: #2a2a2a; border-color: var(--theme-primary, #FF4081); }
+    .tag-chip { background: #1b3a1f; color: #81c784; }
+    .tags-autocomplete { background: #2a2a2a; border-color: #444; }
+    .tags-autocomplete-item:hover, .tags-autocomplete-item.active { background: #333; }
 }

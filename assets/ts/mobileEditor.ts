@@ -1646,6 +1646,13 @@ function openMobileActionSheet(): void {
     // 핀 체크박스를 현재 상태로 동기화
     syncPinCheckboxes();
 
+    // 잠금 모드일 때 편집 전용 항목 숨기기
+    const locked = state.isEditLocked;
+    const setDefaultsBtn = document.getElementById('mobileActionSetDefaults');
+    const deleteBtn = document.getElementById('mobileActionDelete');
+    if (setDefaultsBtn) setDefaultsBtn.style.display = locked ? 'none' : '';
+    if (deleteBtn) deleteBtn.style.display = locked ? 'none' : '';
+
     const sheet = document.getElementById('mobileActionSheet');
     const backdrop = document.getElementById('mobileActionSheetBackdrop');
     sheet?.classList.add('active');

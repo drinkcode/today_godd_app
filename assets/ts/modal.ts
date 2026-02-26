@@ -236,6 +236,8 @@ export function openEditTaskModal(taskId: string, readOnly: boolean = false): vo
     const defaultColors = getDefaultValues();
     taskColorInput.value = task.color || (task.isGroup ? defaultColors.groupColor : defaultColors.taskColor);
     colorPreviewElement.style.backgroundColor = taskColorInput.value;
+    const hexLabelInit = document.getElementById('colorHexLabel');
+    if (hexLabelInit) hexLabelInit.textContent = taskColorInput.value.toUpperCase();
 
     // pinToToday 체크박스 설정
     if (pinToTodayCheckbox) {
@@ -253,11 +255,26 @@ export function openEditTaskModal(taskId: string, readOnly: boolean = false): vo
         isGroupCheckbox.disabled = readOnly;
     }
 
-    // 색상 변경 이벤트 핸들러
+    // 색상 UI 동기화 함수
+    const syncColorUI = (color: string) => {
+        colorPreviewElement.style.backgroundColor = color;
+        const hexLabel = document.getElementById('colorHexLabel');
+        if (hexLabel) hexLabel.textContent = color.toUpperCase();
+    };
+    syncColorUI(taskColorInput.value);
+
+    // 네이티브 색상 input 변경
     taskColorInput.oninput = function() {
-        colorPreviewElement.style.backgroundColor = (this as HTMLInputElement).value;
+        const val = (this as HTMLInputElement).value;
+        syncColorUI(val);
         if (!readOnly) scheduleDesktopAutoSave();
     };
+
+    // 현재 색상 클릭 → 네이티브 피커 열기
+    const colorCurrent = document.getElementById('colorCurrent');
+    if (colorCurrent) {
+        colorCurrent.onclick = () => { if (!readOnly) taskColorInput.click(); };
+    }
 
     // 상세 페이지 링크 업데이트
     const detailLink = document.getElementById('modalDetailPageLink') as HTMLAnchorElement;
@@ -871,6 +888,8 @@ export function refreshEditTaskModal(): void {
         colorInput.value = task.color || '';
         const colorPreview = document.getElementById('colorPreview') as HTMLElement;
         if (colorPreview) colorPreview.style.backgroundColor = colorInput.value;
+        const hexLabel = document.getElementById('colorHexLabel');
+        if (hexLabel) hexLabel.textContent = colorInput.value.toUpperCase();
     }
 
     // 핀 체크박스

@@ -47,6 +47,8 @@ const taskMap: Map<string, Task> = new Map();
 let initialized = false;
 let recallSaveTimer: ReturnType<typeof setTimeout> | null = null;
 let recallCardEl: HTMLElement | null = null;
+let currentRecallAnchor: HTMLElement | null = null;
+let vvListenerRegistered = false;
 let isE2EProject = false;
 
 // ============================================================================
@@ -575,14 +577,26 @@ export function showRecallCard(results: RecallResult[], anchor: HTMLElement): vo
         });
     });
 
+    currentRecallAnchor = anchor;
     positionCard(card, anchor);
     card.style.display = 'block';
+
+    // visualViewport 리스너 등록 (키보드 높이 변화 대응, 한 번만)
+    if (!vvListenerRegistered && window.visualViewport) {
+        window.visualViewport.addEventListener('resize', () => {
+            if (recallCardEl && recallCardEl.style.display !== 'none' && currentRecallAnchor) {
+                positionCard(recallCardEl, currentRecallAnchor);
+            }
+        });
+        vvListenerRegistered = true;
+    }
 }
 
 export function hideRecallCard(): void {
     if (recallCardEl) {
         recallCardEl.style.display = 'none';
     }
+    currentRecallAnchor = null;
 }
 
 function positionCard(card: HTMLElement, anchor: HTMLElement): void {
@@ -596,7 +610,9 @@ function positionCard(card: HTMLElement, anchor: HTMLElement): void {
         card.style.position = 'fixed';
         card.style.left = '8px';
         card.style.right = '8px';
-        card.style.bottom = '8px';
+        const vv = window.visualViewport;
+        const keyboardOffset = vv ? window.innerHeight - vv.height : 0;
+        card.style.bottom = (keyboardOffset + 8) + 'px';
         card.style.top = 'auto';
         card.style.maxWidth = 'none';
     } else {
