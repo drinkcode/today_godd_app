@@ -147,21 +147,27 @@ defmodule GanttPhoenixWeb.PaymentController do
       now = DateTime.utc_now() |> DateTime.truncate(:second)
       period_end = DateTime.add(now, 30, :day) |> DateTime.truncate(:second)
 
-      # 구독 생성
+      # 구독 생성 또는 업데이트
+      sub_attrs = %{
+        project_id: project_id,
+        billing_key: billing_key,
+        customer_key: customer_key,
+        card_company: billing_response["card"]["company"],
+        card_number: billing_response["card"]["number"],
+        status: "active",
+        current_period_start: now,
+        current_period_end: period_end,
+        next_charge_at: period_end,
+        last_charged_at: now,
+        retry_count: 0,
+        toss_response: billing_response
+      }
+
       {:ok, _subscription} =
-        Subscriptions.create_subscription(%{
-          project_id: project_id,
-          billing_key: billing_key,
-          customer_key: customer_key,
-          card_company: billing_response["card"]["company"],
-          card_number: billing_response["card"]["number"],
-          status: "active",
-          current_period_start: now,
-          current_period_end: period_end,
-          next_charge_at: period_end,
-          last_charged_at: now,
-          toss_response: billing_response
-        })
+        case Subscriptions.get_subscription_by_project(project_id) do
+          nil -> Subscriptions.create_subscription(sub_attrs)
+          existing -> Subscriptions.update_subscription(existing, sub_attrs)
+        end
 
       # 결제 기록 생성
       payment_key = charge_response["paymentKey"]

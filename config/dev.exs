@@ -82,5 +82,5 @@ config :phoenix_live_view, :debug_heex_annotations, true
 
 # Toss Payments 테스트 키 (TODO: 실제 테스트 키로 교체)
 config :gantt_phoenix,
-  toss_client_key: "test_ck_GjLJoQ1aVZKOGDWxxMpwrw6KYe2R",
-  toss_secret_key: "test_sk_ALnQvDd2VJmE1JQk0O7e3Mj7X41m"
+  toss_client_key: "test_ck_ALnQvDd2VJPa9OzQKx1e8Mj7X41m",
+  toss_secret_key: "test_sk_0RnYX2w532oL17WNWZwkVNeyqApQ"

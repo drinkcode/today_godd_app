@@ -25,6 +25,12 @@ defmodule GanttPhoenix.Subscriptions do
     |> Repo.insert()
   end
 
+  def update_subscription(%Subscription{} = subscription, attrs) do
+    subscription
+    |> Subscription.changeset(attrs)
+    |> Repo.update()
+  end
+
   def cancel_subscription(%Subscription{} = subscription) do
     subscription
     |> Subscription.cancel_changeset()

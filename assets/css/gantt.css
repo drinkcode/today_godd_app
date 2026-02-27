@@ -2072,6 +2072,14 @@ body.gantt-layout {
         resize: none;
     }
 
+    .modal-edit-main .markdown-preview {
+        user-select: text;
+    }
+
+    [data-readonly="true"] .modal-edit-main .markdown-preview {
+        user-select: none;
+    }
+
     /* Footer hidden on desktop — save button is in header */
     #taskEditModal .modal-footer {
         display: none;
