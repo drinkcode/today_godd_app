@@ -66,23 +66,21 @@ const createProjectManager = () => {
      * 프로젝트 전환 버튼 추가
      */
     const addProjectSwitchButton = (): void => {
-        const header = document.querySelector('#ganttControlsPanel .controls-panel-left');
-        if (!header) return;
+        const rightPanel = document.querySelector('#ganttControlsPanel .controls-panel-right');
+        if (!rightPanel) return;
 
         const projectButton = document.createElement('button');
         projectButton.id = 'project-switch-btn';
         projectButton.className = 'btn btn-secondary';
-        projectButton.innerHTML = '🗂️ 프로젝트';
-        projectButton.style.cssText = 'margin-left: 8px;';
+        projectButton.innerHTML = '<span class="btn-icon">🗂️</span><span class="btn-label">프로젝트</span>';
         projectButton.onclick = (e) => { e.stopPropagation(); showProjectMenu(projectButton); };
+        rightPanel.appendChild(projectButton);
 
-        header.appendChild(projectButton);
-
-        // 현재 프로젝트 표시
+        // 현재 프로젝트 표시 (가장 오른쪽)
         const projectDisplay = document.createElement('span');
         projectDisplay.id = 'current-project-display';
-        projectDisplay.style.cssText = 'margin-left: 10px; font-weight: bold;';
-        header.appendChild(projectDisplay);
+        projectDisplay.style.cssText = 'font-weight: bold;';
+        rightPanel.appendChild(projectDisplay);
 
         // 모바일 프로젝트 버튼 연결
         const mobileProjectBtn = document.getElementById('project-switch-btn-mobile');

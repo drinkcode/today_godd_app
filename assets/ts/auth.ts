@@ -94,21 +94,18 @@ export function showPasswordModal(title?: string, label?: string): Promise<strin
  * @description 잠금 상태에 따라 편집 관련 버튼들을 활성화/비활성화합니다
  */
 export function updateEditButtonStates(): void {
-    // 추가/삭제 버튼: 다른 코드에서 disabled를 제어하므로 opacity 방식 유지
-    const disableButtons = [
+    // 추가/삭제 버튼: 잠금 시 숨기고, 해제 시 disabled도 제거
+    const addDeleteButtons = [
         document.getElementById('addRootTaskButton'),
         document.getElementById('deleteSelectedButton')
     ];
-    disableButtons.forEach(button => {
+    addDeleteButtons.forEach(button => {
         if (button) {
             if (state.isEditLocked) {
-                button.setAttribute('disabled', 'disabled');
-                button.style.opacity = '0.5';
-                button.style.cursor = 'not-allowed';
+                button.style.display = 'none';
             } else {
+                button.style.display = '';
                 button.removeAttribute('disabled');
-                button.style.opacity = '1';
-                button.style.cursor = 'pointer';
             }
         }
     });
