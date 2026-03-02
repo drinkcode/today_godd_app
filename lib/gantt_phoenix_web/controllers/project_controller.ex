@@ -130,14 +130,20 @@ defmodule GanttPhoenixWeb.ProjectController do
       try do
         project = Projects.get_project!(id)
 
-        if project.require_password_for_access && id not in pw_verified do
-          # 비밀번호 필수인데 비밀번호 인증 이력 없음
+        member_sessions = get_session(conn, :member_sessions) || %{}
+        has_member_session = Map.has_key?(member_sessions, id)
+
+        if project.require_password_for_access && id not in pw_verified && !has_member_session do
+          # 비밀번호 필수인데 비밀번호 인증 이력도 멤버 세션도 없음
           conn
           |> put_status(:unauthorized)
           |> json(%{error: "비밀번호가 필요합니다.", requiresPassword: true})
         else
           token = generate_project_token(id)
-          json(conn, %{success: true, project: project, token: token})
+          member_info = Map.get(member_sessions, id)
+          response = %{success: true, project: project, token: token}
+          response = if member_info, do: Map.put(response, :member, member_info), else: response
+          json(conn, response)
         end
       rescue
         Ecto.NoResultsError ->

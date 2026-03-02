@@ -12,6 +12,7 @@ import { renderGantt } from './render';
 import { getSelectedTaskIds, clearSelection, deleteSelectedTasks } from './tasks';
 import { getAllProjectTags } from './tagInput';
 import { isVirtualTagGroup } from './tagSidebar';
+import { canEditTask } from './permissions';
 
 import { colorManager } from './colorManager';
 import { isMobile, exitMobileSelectMode, renderSidebarList } from './mobileEditor';
@@ -82,21 +83,35 @@ export function initBatchActionToolbar(): void {
 
     document.body.appendChild(toolbarEl);
 
+    // 공통 권한 체크
+    const checkBatchPermission = (): boolean => {
+        const ids = getRealSelectedIds();
+        const blocked = ids.filter(id => {
+            const t = state.tasks.find(task => task.id === id);
+            return t && !canEditTask(t);
+        });
+        if (blocked.length > 0) {
+            alert('🔒 선택한 태스크 중 편집할 수 없는 항목이 있습니다');
+            return false;
+        }
+        return true;
+    };
+
     // 버튼 이벤트 바인딩
     toolbarEl.querySelector('#batchTagAddBtn')!.addEventListener('click', () => {
-        if (state.isEditLocked) { alert('🔒 편집하려면 잠금을 해제하세요'); return; }
+        if (!checkBatchPermission()) return;
         openBatchTagPopover('add');
     });
     toolbarEl.querySelector('#batchTagRemoveBtn')!.addEventListener('click', () => {
-        if (state.isEditLocked) { alert('🔒 편집하려면 잠금을 해제하세요'); return; }
+        if (!checkBatchPermission()) return;
         openBatchTagPopover('remove');
     });
     toolbarEl.querySelector('#batchColorBtn')!.addEventListener('click', () => {
-        if (state.isEditLocked) { alert('🔒 편집하려면 잠금을 해제하세요'); return; }
+        if (!checkBatchPermission()) return;
         openBatchColorPopover();
     });
     toolbarEl.querySelector('#batchDeleteBtn')!.addEventListener('click', async () => {
-        if (state.isEditLocked) { alert('🔒 편집하려면 잠금을 해제하세요'); return; }
+        if (!checkBatchPermission()) return;
         const count = getRealSelectedIds().length;
         if (count === 0) return;
         // deleteSelectedTasks()에 자체 confirm이 있으므로 바로 호출
@@ -123,10 +138,15 @@ export function updateBatchToolbarVisibility(): void {
     const countEl = toolbarEl.querySelector('#batchSelectedCount');
     if (countEl) countEl.textContent = String(count);
 
-    // 편집 잠금 시 액션 버튼 비활성화
+    // 편집 불가 태스크 포함 시 액션 버튼 비활성화
+    const ids = getRealSelectedIds();
+    const hasUneditable = ids.some(id => {
+        const t = state.tasks.find(task => task.id === id);
+        return t && !canEditTask(t);
+    });
     const actionBtns = toolbarEl.querySelectorAll('#batchTagAddBtn, #batchTagRemoveBtn, #batchColorBtn, #batchDeleteBtn');
     actionBtns.forEach(btn => {
-        (btn as HTMLButtonElement).disabled = state.isEditLocked;
+        (btn as HTMLButtonElement).disabled = hasUneditable;
     });
 
     if (count >= 2) {

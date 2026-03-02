@@ -177,7 +177,8 @@ defmodule GanttPhoenix.Tasks do
       pin_to_today: item["pinToToday"] || false,
       pin_to_top: item["pinToTop"] || false,
       tags: item["tags"] || [],
-      tag_priorities: item["tagPriorities"] || %{}
+      tag_priorities: item["tagPriorities"] || %{},
+      assignee_member_id: item["assigneeMemberId"]
     }
 
     if e2e_enabled do
@@ -223,7 +224,8 @@ defmodule GanttPhoenix.Tasks do
       "pinToToday" => item.pin_to_today || false,
       "pinToTop" => item.pin_to_top || false,
       "tags" => item.tags || [],
-      "tagPriorities" => item.tag_priorities || %{}
+      "tagPriorities" => item.tag_priorities || %{},
+      "assigneeMemberId" => item.assignee_member_id
     }
 
     if e2e_enabled do

@@ -6,6 +6,7 @@ import { state } from './config';
 import {
     fetchEncryptionMeta,
     initializeEncryption,
+    initializeEncryptionFromMember,
     isInitialized as isCryptoInitialized,
     isE2EEnabled,
     clearKeys,
@@ -13,6 +14,8 @@ import {
     persistDEKToSession,
     restoreDEKFromSession,
     clearDEKFromSession,
+    wrapDEKForMember,
+    getRawDEK,
 } from './crypto';
 import { addSynonym, removeSynonym, getAllSynonyms, buildCooccurrenceMatrix, scheduleRecallSave } from './contextRecall';
 
@@ -660,6 +663,25 @@ const createProjectManager = () => {
                 </div>
             </div>
 
+            <!-- 멤버 관리 -->
+            <div class="settings-section" id="member-section">
+                <h4>멤버 관리 <span class="premium-badge-inline">Premium</span></h4>
+                <p style="color: #666; font-size: 13px; margin-bottom: 15px;">
+                    멤버를 추가하고 고유 링크를 공유하면, 로그인 없이 각자의 신원으로 프로젝트에 참여할 수 있습니다.
+                </p>
+                <div id="member-list-container">
+                    <!-- 동적 렌더링 -->
+                </div>
+                <div id="member-add-form" style="margin-top: 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                    <input type="text" id="new-member-name" placeholder="멤버 이름" style="flex: 1; min-width: 120px; padding: 8px 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 13px;">
+                    <select id="new-member-role" style="padding: 8px 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 13px;">
+                        <option value="editor">편집자</option>
+                        <option value="viewer">뷰어</option>
+                    </select>
+                    <button type="button" id="add-member-btn" class="btn btn-primary" style="white-space: nowrap;">멤버 추가</button>
+                </div>
+            </div>
+
             <!-- 맥락 회상: 유의어 사전 -->
             <div class="settings-section" id="synonym-section">
                 <h4 class="section-title">🔗 맥락 회상 — 유의어 사전</h4>
@@ -703,6 +725,140 @@ const createProjectManager = () => {
 
         // 유의어 사전 UI 초기화
         setupSynonymUI();
+
+        // 멤버 관리 UI 초기화
+        setupMemberUI();
+    };
+
+    /* ===== 멤버 관리 UI ===== */
+
+    const MEMBER_COLORS = ['#4A90D9', '#E74C3C', '#2ECC71', '#F39C12', '#9B59B6', '#1ABC9C', '#E67E22', '#3498DB'];
+
+    const setupMemberUI = async (): Promise<void> => {
+        const currentProjectId = postgresApi.getCurrentProject();
+        if (!currentProjectId) return;
+
+        const container = document.getElementById('member-list-container');
+        const addBtn = document.getElementById('add-member-btn');
+        if (!container) return;
+
+        // 멤버 목록 로드
+        const loadMembers = async () => {
+            try {
+                const data = await postgresApi.listMembers(currentProjectId);
+                const members = data.members || [];
+                state.projectMembers = members;
+
+                if (members.length === 0) {
+                    container.innerHTML = '<p style="color: #999; font-size: 13px;">아직 멤버가 없습니다.</p>';
+                    return;
+                }
+
+                container.innerHTML = members.map((m: any) => `
+                    <div class="member-row" data-member-id="${m.id}" style="display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #f0f0f0;">
+                        <div style="width: 32px; height: 32px; border-radius: 50%; background: ${m.color}; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 13px; font-weight: 700; flex-shrink: 0;">
+                            ${m.name.charAt(0)}
+                        </div>
+                        <div style="flex: 1; min-width: 0;">
+                            <div style="font-size: 14px; font-weight: 500;">${m.name}</div>
+                            <div style="font-size: 11px; color: #999;">${m.role === 'editor' ? '편집자' : m.role === 'viewer' ? '뷰어' : '소유자'} · ${m.tokenPrefix}...</div>
+                        </div>
+                        <button class="member-copy-link-btn" data-mid="${m.id}" style="background: none; border: 1px solid #ddd; border-radius: 6px; padding: 4px 10px; font-size: 12px; cursor: pointer; color: #555;" title="링크 재발급 & 복사">링크 복사</button>
+                        <button class="member-delete-btn" data-mid="${m.id}" style="background: none; border: none; font-size: 16px; cursor: pointer; color: #ccc; padding: 4px;" title="삭제">&times;</button>
+                    </div>
+                `).join('');
+
+                // 링크 복사 버튼
+                container.querySelectorAll('.member-copy-link-btn').forEach(btn => {
+                    btn.addEventListener('click', async (e) => {
+                        const mid = (e.currentTarget as HTMLElement).dataset.mid;
+                        if (!mid) return;
+                        const btnEl = e.currentTarget as HTMLButtonElement;
+                        const origText = btnEl.textContent || '링크 복사';
+                        const origStyle = btnEl.style.cssText;
+                        btnEl.disabled = true;
+                        btnEl.textContent = '처리중...';
+                        try {
+                            const result = await postgresApi.regenerateMemberToken(currentProjectId, parseInt(mid));
+
+                            // 토큰 재발급 시 DEK도 새 토큰으로 재래핑
+                            const rawDek = getRawDEK();
+                            if (isE2EEnabled() && rawDek && result.token) {
+                                try {
+                                    const dekMeta = await wrapDEKForMember(result.token, rawDek);
+                                    await postgresApi.uploadMemberDEK(currentProjectId, parseInt(mid), dekMeta);
+                                } catch (e) {
+                                    console.error('[Member] DEK 재래핑 실패:', e);
+                                }
+                            }
+
+                            const link = `${window.location.origin}/project/${currentProjectId}?m=${result.token}`;
+                            await navigator.clipboard.writeText(link);
+                            btnEl.textContent = '복사됨!';
+                            btnEl.style.cssText = origStyle.replace(/color:[^;]+/, 'color: #fff').replace(/background:[^;]+/, 'background: #4CAF50') + '; border-color: #4CAF50;';
+                            setTimeout(() => { btnEl.textContent = origText; btnEl.style.cssText = origStyle; btnEl.disabled = false; }, 2000);
+                        } catch (err) {
+                            console.error('링크 복사 실패:', err);
+                            btnEl.textContent = '실패';
+                            btnEl.style.cssText = origStyle.replace(/color:[^;]+/, 'color: #fff').replace(/background:[^;]+/, 'background: #e53935') + '; border-color: #e53935;';
+                            setTimeout(() => { btnEl.textContent = origText; btnEl.style.cssText = origStyle; btnEl.disabled = false; }, 2000);
+                        }
+                    });
+                });
+
+                // 삭제 버튼
+                container.querySelectorAll('.member-delete-btn').forEach(btn => {
+                    btn.addEventListener('click', async (e) => {
+                        const mid = (e.currentTarget as HTMLElement).dataset.mid;
+                        if (!mid) return;
+                        if (!confirm('이 멤버를 삭제하시겠습니까? 해당 멤버의 링크가 무효화됩니다.')) return;
+                        try {
+                            await postgresApi.deleteMember(currentProjectId, parseInt(mid));
+                            await loadMembers();
+                        } catch (err) {
+                            console.error('멤버 삭제 실패:', err);
+                        }
+                    });
+                });
+            } catch (err) {
+                container.innerHTML = '<p style="color: #999; font-size: 13px;">멤버 목록을 불러올 수 없습니다.</p>';
+            }
+        };
+
+        // 멤버 추가 버튼
+        addBtn?.addEventListener('click', async () => {
+            const nameInput = document.getElementById('new-member-name') as HTMLInputElement;
+            const roleSelect = document.getElementById('new-member-role') as HTMLSelectElement;
+            const name = nameInput?.value.trim();
+            if (!name) { nameInput?.focus(); return; }
+
+            const color = MEMBER_COLORS[state.projectMembers.length % MEMBER_COLORS.length];
+            try {
+                const result = await postgresApi.createMember(currentProjectId, name, color, roleSelect.value);
+
+                // E2E 프로젝트면 멤버용 DEK 래핑 후 서버에 저장
+                const rawDek = getRawDEK();
+                if (isE2EEnabled() && rawDek && result.token && result.member?.id) {
+                    try {
+                        const dekMeta = await wrapDEKForMember(result.token, rawDek);
+                        await postgresApi.uploadMemberDEK(currentProjectId, result.member.id, dekMeta);
+                    } catch (e) {
+                        console.error('[Member] DEK 래핑 실패:', e);
+                    }
+                }
+
+                // 최초 생성 시 토큰을 보여주고 링크 복사
+                const link = `${window.location.origin}/project/${currentProjectId}?m=${result.token}`;
+                await navigator.clipboard.writeText(link);
+                nameInput.value = '';
+                await loadMembers();
+                alert(`멤버 "${name}"이(가) 추가되었습니다.\n고유 링크가 클립보드에 복사되었습니다.`);
+            } catch (err: any) {
+                alert(err.message || '멤버 추가에 실패했습니다.');
+            }
+        });
+
+        await loadMembers();
     };
 
     /* ===== 프로젝트 선택 모달 (초기 진입/폴백용) ===== */
@@ -1886,12 +2042,66 @@ const createProjectManager = () => {
     const selectProject = async (projectId: string, skipUrlUpdate: boolean = false): Promise<void> => {
         // 이전 프로젝트의 E2E 키 정리 (프로젝트 전환 시 키 충돌 방지)
         clearKeys();
+        // 멤버 상태 초기화 (이전 세션의 멤버 정보가 잔존하지 않도록)
+        state.currentMember = null;
+        state.projectMembers = [];
+
+        // 멤버 토큰 확인 (?m= 파라미터)
+        let memberAuthResult: any = null;
+        let memberRawToken: string | null = null;
+        const urlParams = new URLSearchParams(window.location.search);
+        const memberToken = urlParams.get('m');
+        if (memberToken && memberToken.startsWith('mbr_')) {
+            try {
+                const memberResult = await postgresApi.authMember(projectId, memberToken);
+                if (memberResult.success && memberResult.member) {
+                    state.currentMember = memberResult.member;
+                    memberAuthResult = memberResult;
+                    memberRawToken = memberToken;
+                    // URL에서 토큰 제거 (보안)
+                    const cleanUrl = window.location.pathname;
+                    window.history.replaceState({}, '', cleanUrl);
+                    // 뷰어는 편집 잠금
+                    if (memberResult.member.role === 'viewer') {
+                        state.isEditLocked = true;
+                    }
+                    // 멤버는 잠금 버튼 숨김 (역할 기반 권한 사용)
+                    if (memberResult.member.role !== 'owner') {
+                        const lockBtn = document.getElementById('editLockButton');
+                        if (lockBtn) lockBtn.style.display = 'none';
+                    }
+                }
+            } catch (err) {
+                console.warn('[Member] 멤버 토큰 인증 실패:', err);
+                state.currentMember = null;
+            }
+        }
 
         try {
-            // 프로젝트 인증 시도
-            const result = await postgresApi.authenticateProject(projectId);
+            // authMember 성공 시 authenticateProject 건너뜀 (세션 쿠키 타이밍 문제 방지)
+            const result = memberAuthResult || await postgresApi.authenticateProject(projectId);
+
+            // memberAuthResult 사용 시 authenticateProject가 하는 내부 작업 수동 처리
+            if (memberAuthResult) {
+                postgresApi.setCurrentProject(projectId);
+                if (memberAuthResult.token) {
+                    localStorage.setItem(`project_token_${projectId}`, memberAuthResult.token);
+                }
+            }
 
             if (result.success) {
+                // 멤버 정보가 응답에 포함되어 있으면 state에 저장
+                if (memberAuthResult && result.member && !state.currentMember) {
+                    state.currentMember = result.member;
+                    if (result.member.role === 'viewer') {
+                        state.isEditLocked = true;
+                    }
+                    if (result.member.role !== 'owner') {
+                        const lockBtn = document.getElementById('editLockButton');
+                        if (lockBtn) lockBtn.style.display = 'none';
+                    }
+                }
+
                 // 프로젝트 정보를 currentProjects에 추가 또는 업데이트
                 const projectName = result.project?.name || currentProjects.find(p => p.id === projectId)?.name || '이름 없음';
                 const existingIdx = currentProjects.findIndex(p => p.id === projectId);
@@ -1945,15 +2155,52 @@ const createProjectManager = () => {
                     window.history.pushState({ projectId }, '', newUrl);
                 }
 
-                // E2E crypto 초기화 확인 (비밀번호 없이 인증 성공한 경우)
-                if (!await ensureCryptoInitialized(projectId)) {
-                    return; // 사용자가 비밀번호 입력 취소
+                // 멤버 토큰으로 E2E 초기화 (memberEncryptionMeta가 있으면)
+                if (memberRawToken && memberAuthResult?.memberEncryptionMeta && !isCryptoInitialized()) {
+                    try {
+                        let meta: any;
+                        try {
+                            meta = await fetchEncryptionMeta(projectId);
+                        } catch {
+                            // 멤버가 encryption-meta API에 접근 못할 수 있음 — 기본 meta 사용
+                            meta = { e2eEnabled: true, encryptedDek: null, dekIv: null, kekSalt: null, kekIterations: 100_000, encryptionVersion: 1, hasRecoveryKey: false };
+                        }
+                        if (meta.e2eEnabled) {
+                            await initializeEncryptionFromMember(memberRawToken, memberAuthResult.memberEncryptionMeta, meta);
+                            persistDEKToSession(projectId);
+                            currentProjectE2E = true;
+                        }
+                    } catch (e) {
+                        console.error('[Member] 멤버 DEK 초기화 실패:', e);
+                    }
+                }
+
+                // E2E crypto 초기화 확인
+                if (memberAuthResult) {
+                    // 멤버 접속: 비밀번호 모달 대신 멤버 DEK로만 처리
+                    if (result.project?.e2e_enabled && !isCryptoInitialized()) {
+                        currentProjectE2E = true;
+                        alert('이 프로젝트는 E2E 암호화가 적용되어 있으나, 멤버 암호화 키가 설정되지 않았습니다.\n관리자에게 멤버 링크를 재발급 받으세요.');
+                    }
+                } else {
+                    // 일반 접속 (owner/비밀번호) → 기존 로직
+                    if (!await ensureCryptoInitialized(projectId)) {
+                        return; // 사용자가 비밀번호 입력 취소
+                    }
                 }
 
                 // 데이터 다시 로드
                 await loadTasksOrder();
-                lockEditing(false);
-                await tryRestoreUnlockState();
+
+                // 비밀번호가 없는 프로젝트는 바로 편집 가능, 있으면 잠금 후 복원 시도
+                const requiresPw = result.project?.require_password_for_access;
+                if (requiresPw) {
+                    lockEditing(false);
+                    await tryRestoreUnlockState();
+                } else {
+                    unlockEditing();
+                }
+
                 renderGantt();
             }
         } catch (error: any) {

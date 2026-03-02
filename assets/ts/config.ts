@@ -1,4 +1,4 @@
-import type { AppState, ViewMode, PrioritySortMode, TagSortMode, CalendarViewSettings } from './types';
+import type { AppState, ViewMode, PrioritySortMode, TagSortMode, CalendarViewSettings, Member } from './types';
 
 /**
  * 간트 차트 애플리케이션의 전역 설정 및 상태 관리
@@ -114,4 +114,8 @@ export const state: AppState = {
     prioritySortMode: 'default' as PrioritySortMode,
     globalPriorityCache: new Map<string, number>(),
     tagSortMode: 'alpha' as TagSortMode,
+
+    // 멤버 시스템
+    projectMembers: [] as Member[],
+    currentMember: null as Member | null,
 };

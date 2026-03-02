@@ -460,6 +460,96 @@ const createPostgresApiService = () => {
                 throw new Error(error.error || `HTTP error! status: ${response.status}`);
             }
             return response.json();
+        },
+
+        // ===== Members =====
+
+        listMembers: async (projectId: string): Promise<any> => {
+            const response = await fetch(`${window.location.origin}/api/projects/${projectId}/members`, {
+                credentials: 'include',
+            });
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+            return response.json();
+        },
+
+        createMember: async (projectId: string, name: string, color: string, role: string): Promise<any> => {
+            const response = await fetch(`${window.location.origin}/api/projects/${projectId}/members`, {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, color, role }),
+            });
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.error || `HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        },
+
+        updateMember: async (projectId: string, memberId: number, attrs: { name?: string; color?: string; role?: string }): Promise<any> => {
+            const response = await fetch(`${window.location.origin}/api/projects/${projectId}/members/${memberId}`, {
+                method: 'PUT',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(attrs),
+            });
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.error || `HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        },
+
+        deleteMember: async (projectId: string, memberId: number): Promise<any> => {
+            const response = await fetch(`${window.location.origin}/api/projects/${projectId}/members/${memberId}`, {
+                method: 'DELETE',
+                credentials: 'include',
+            });
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.error || `HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        },
+
+        regenerateMemberToken: async (projectId: string, memberId: number): Promise<any> => {
+            const response = await fetch(`${window.location.origin}/api/projects/${projectId}/members/${memberId}/regenerate`, {
+                method: 'POST',
+                credentials: 'include',
+            });
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.error || `HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        },
+
+        uploadMemberDEK: async (projectId: string, memberId: number, dekMeta: { memberEncryptedDek: string; memberDekIv: string; memberKekSalt: string }): Promise<any> => {
+            const response = await fetch(`${window.location.origin}/api/projects/${projectId}/members/${memberId}/dek`, {
+                method: 'PUT',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(dekMeta),
+            });
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.error || `HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        },
+
+        authMember: async (projectId: string, token: string): Promise<any> => {
+            const response = await fetch(`${window.location.origin}/api/projects/${projectId}/auth/member`, {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ token }),
+            });
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.error || `HTTP error! status: ${response.status}`);
+            }
+            return response.json();
         }
     };
 };

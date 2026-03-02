@@ -129,7 +129,10 @@ defmodule GanttPhoenixWeb.EncryptionController do
   defp check_authorization(conn, project) do
     if project.require_password_for_access do
       pw_verified = get_session(conn, :password_verified_projects) || []
-      if project.id in pw_verified do
+      member_sessions = get_session(conn, :member_sessions) || %{}
+      has_member_session = Map.has_key?(member_sessions, project.id)
+
+      if project.id in pw_verified or has_member_session do
         :ok
       else
         {:error, :unauthorized}

@@ -186,6 +186,7 @@ async function flushDirtyTasks(): Promise<void> {
                 pinToTop: task.pinToTop,
                 tags: task.tags || [],
                 tagPriorities: task.tagPriorities || {},
+                assigneeMemberId: task.assigneeMemberId ?? null,
             };
 
             if (e2e) {
@@ -276,6 +277,7 @@ export async function createTaskOnServer(task: Task, sortOrder: number): Promise
             pinToTop: task.pinToTop || false,
             tags: task.tags || [],
             sortOrder: sortOrder,
+            assigneeMemberId: task.assigneeMemberId ?? null,
         };
 
         if (isE2EEnabled() && isCryptoInitialized()) {

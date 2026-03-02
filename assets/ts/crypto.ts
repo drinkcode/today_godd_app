@@ -206,6 +206,7 @@ export async function encryptTask(task: Task): Promise<Record<string, any>> {
         end: task.end,
         pinToToday: task.pinToToday,
         pinToTop: task.pinToTop,
+        assigneeMemberId: task.assigneeMemberId ?? null,
     };
 }
 
@@ -271,6 +272,7 @@ export async function decryptTask(payload: any): Promise<Task> {
         pinToTop: payload.pinToTop,
         tags,
         tagPriorities,
+        assigneeMemberId: payload.assigneeMemberId ?? null,
     };
 }
 
@@ -435,6 +437,53 @@ export async function restoreDEKFromSession(projectId: string, meta: EncryptionM
 /** sessionStorage에서 DEK 삭제 */
 export function clearDEKFromSession(projectId: string): void {
     sessionStorage.removeItem(`e2e_dek_${projectId}`);
+}
+
+// ============================================================================
+// 멤버 DEK 래핑/언래핑 (멤버 토큰 기반)
+// ============================================================================
+
+export interface MemberEncryptionMeta {
+    memberEncryptedDek: string;  // base64
+    memberDekIv: string;         // base64
+    memberKekSalt: string;       // base64
+}
+
+/** 멤버 토큰으로 DEK를 래핑 (멤버 생성 시 owner가 호출) */
+export async function wrapDEKForMember(rawToken: string, rawDEK: ArrayBuffer): Promise<MemberEncryptionMeta> {
+    const salt = crypto.getRandomValues(new Uint8Array(32));
+    const memberKEK = await deriveKEK(rawToken, salt, 100_000);
+    const { encrypted, iv } = await wrapDEK(rawDEK, memberKEK);
+    return {
+        memberEncryptedDek: arrayBufferToBase64(encrypted),
+        memberDekIv: arrayBufferToBase64(iv.buffer as ArrayBuffer),
+        memberKekSalt: arrayBufferToBase64(salt.buffer as ArrayBuffer),
+    };
+}
+
+/** 멤버 토큰으로 DEK 언래핑 후 암호화 초기화 (멤버 접속 시 호출) */
+export async function initializeEncryptionFromMember(
+    rawToken: string,
+    memberMeta: MemberEncryptionMeta,
+    encryptionMeta: EncryptionMeta
+): Promise<void> {
+    const salt = new Uint8Array(base64ToArrayBuffer(memberMeta.memberKekSalt));
+    const memberKEK = await deriveKEK(rawToken, salt, 100_000);
+
+    const encDek = base64ToArrayBuffer(memberMeta.memberEncryptedDek);
+    const dekIv = new Uint8Array(base64ToArrayBuffer(memberMeta.memberDekIv));
+
+    const { key: dek, raw: rawDek } = await unwrapDEK(encDek, dekIv, memberKEK);
+
+    currentKeys = { kek: memberKEK, dek, rawDek };
+    currentMeta = encryptionMeta;
+
+    console.log('[Crypto] 멤버 토큰으로 E2E 암호화 초기화 완료');
+}
+
+/** 현재 메모리의 rawDek 반환 (멤버 DEK 래핑용) */
+export function getRawDEK(): ArrayBuffer | null {
+    return currentKeys?.rawDek ?? null;
 }
 
 // ============================================================================

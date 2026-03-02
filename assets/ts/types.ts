@@ -48,6 +48,22 @@ export interface Task {
 
     /** 태그별 우선순위 순위 (태그경로 → 0-based 순위, 작을수록 높은 우선순위) */
     tagPriorities?: Record<string, number>;
+
+    /** 담당 멤버 ID */
+    assigneeMemberId?: number | null;
+}
+
+/**
+ * 프로젝트 멤버 인터페이스
+ */
+export interface Member {
+    id: number;
+    name: string;
+    color: string;
+    role: 'owner' | 'editor' | 'viewer';
+    tokenPrefix: string;
+    lastAccessedAt?: string;
+    createdAt: string;
 }
 
 /**
@@ -228,6 +244,12 @@ export interface AppState {
     globalPriorityCache: Map<string, number>;
     /** 태그 사이드바 정렬 모드 */
     tagSortMode: TagSortMode;
+
+    /* ===== 멤버 시스템 ===== */
+    /** 현재 프로젝트의 멤버 목록 */
+    projectMembers: Member[];
+    /** 현재 접속한 멤버 정보 (null = 프로젝트 오너/비멤버) */
+    currentMember: Member | null;
 }
 
 /**

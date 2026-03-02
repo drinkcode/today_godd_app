@@ -8,6 +8,7 @@ import type { Task } from './types';
 import { state, DAY_WIDTH } from './config';
 import { formatDate, addDaysToDate, dateDiffInDays } from './utils';
 import { markDirtyTask } from './data';
+import { canEditTask } from './permissions';
 import { renderVisibleTasks, taskListPanel } from './render';
 import { LS_KEY_TASK_LIST_WIDTH } from './constants';
 
@@ -86,8 +87,8 @@ export function enableTaskBarResizing(): void {
             const taskId: string = (resizer as HTMLElement).dataset.taskId || '';
             originalTaskDataRef = state.tasks.find(t => t.id === taskId) || null;
 
-            // 그룹은 리사이징 불가
-            if (!originalTaskDataRef || originalTaskDataRef.isGroup) return;
+            // 그룹 또는 편집 불가 태스크는 리사이징 불가
+            if (!originalTaskDataRef || originalTaskDataRef.isGroup || !canEditTask(originalTaskDataRef)) return;
 
             // 리사이징 상태 초기화
             currentResizingTask = taskId;

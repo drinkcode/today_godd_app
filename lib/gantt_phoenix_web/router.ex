@@ -70,6 +70,15 @@ defmodule GanttPhoenixWeb.Router do
     put "/projects/:id/api-key/permission", ApiKeyController, :update_permission
     post "/projects/:id/api-key/regenerate", ApiKeyController, :regenerate
 
+    # Members
+    get "/projects/:id/members", MemberController, :index
+    post "/projects/:id/members", MemberController, :create
+    put "/projects/:id/members/:member_id", MemberController, :update
+    delete "/projects/:id/members/:member_id", MemberController, :delete
+    post "/projects/:id/members/:member_id/regenerate", MemberController, :regenerate
+    put "/projects/:id/members/:member_id/dek", MemberController, :update_dek
+    post "/projects/:id/auth/member", MemberController, :auth_member
+
     # E2E Encryption
     get "/projects/:id/encryption-meta", EncryptionController, :meta
     post "/projects/:id/enable-e2e", EncryptionController, :enable

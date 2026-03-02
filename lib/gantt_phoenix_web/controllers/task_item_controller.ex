@@ -31,7 +31,8 @@ defmodule GanttPhoenixWeb.TaskItemController do
 
   def update_all(conn, %{"project_id" => project_id, "_json" => items_params}) do
     with {:ok, project} <- fetch_project(project_id),
-         :ok <- check_authorization(conn, project, :write) do
+         :ok <- check_authorization(conn, project, :write),
+         :ok <- check_owner_only(conn, project_id) do
       e2e = project.e2e_enabled || false
       case Tasks.replace_all_items(project_id, items_params, e2e) do
         {:ok, _} ->
@@ -50,6 +51,8 @@ defmodule GanttPhoenixWeb.TaskItemController do
         conn |> put_status(:forbidden) |> json(%{error: "Access denied"})
       {:error, :forbidden_read_only} ->
         conn |> put_status(:forbidden) |> json(%{error: "API key has read-only permission"})
+      {:error, :forbidden_viewer} ->
+        conn |> put_status(:forbidden) |> json(%{error: "Only project owner can perform bulk operations"})
     end
   end
 
@@ -59,8 +62,10 @@ defmodule GanttPhoenixWeb.TaskItemController do
 
   def create_one(conn, %{"project_id" => project_id} = params) do
     with {:ok, project} <- fetch_project(project_id),
-         :ok <- check_authorization(conn, project, :write) do
+         :ok <- check_authorization(conn, project, :write),
+         :ok <- check_member_create_access(conn, project_id) do
       e2e = project.e2e_enabled || false
+      params = maybe_auto_assign(conn, project_id, params)
       attrs = Tasks.convert_frontend_to_db(params, project_id, params["sortOrder"] || 0, e2e)
 
       case Tasks.create_item(attrs) do
@@ -82,6 +87,8 @@ defmodule GanttPhoenixWeb.TaskItemController do
         conn |> put_status(:forbidden) |> json(%{error: "Access denied"})
       {:error, :forbidden_read_only} ->
         conn |> put_status(:forbidden) |> json(%{error: "API key has read-only permission"})
+      {:error, :forbidden_viewer} ->
+        conn |> put_status(:forbidden) |> json(%{error: "Viewer cannot modify tasks"})
     end
   end
 
@@ -91,7 +98,8 @@ defmodule GanttPhoenixWeb.TaskItemController do
 
   def update_one(conn, %{"project_id" => project_id, "id" => id} = params) do
     with {:ok, project} <- fetch_project(project_id),
-         :ok <- check_authorization(conn, project, :write) do
+         :ok <- check_authorization(conn, project, :write),
+         :ok <- check_member_write_access(conn, project_id, id) do
       e2e = project.e2e_enabled || false
       attrs = convert_patch_params(params, e2e)
 
@@ -114,6 +122,10 @@ defmodule GanttPhoenixWeb.TaskItemController do
         conn |> put_status(:forbidden) |> json(%{error: "Access denied"})
       {:error, :forbidden_read_only} ->
         conn |> put_status(:forbidden) |> json(%{error: "API key has read-only permission"})
+      {:error, :forbidden_viewer} ->
+        conn |> put_status(:forbidden) |> json(%{error: "Viewer cannot modify tasks"})
+      {:error, :forbidden_not_assignee} ->
+        conn |> put_status(:forbidden) |> json(%{error: "You can only edit tasks assigned to you"})
     end
   end
 
@@ -182,7 +194,8 @@ defmodule GanttPhoenixWeb.TaskItemController do
 
   def delete(conn, %{"project_id" => project_id, "id" => id}) do
     with {:ok, project} <- fetch_project(project_id),
-         :ok <- check_authorization(conn, project, :write) do
+         :ok <- check_authorization(conn, project, :write),
+         :ok <- check_member_write_access(conn, project_id, id) do
       case Tasks.delete_item_with_descendants(project_id, id) do
         {:ok, _count} ->
           Broadcast.notify(project_id, "task:deleted", %{taskId: id})
@@ -199,6 +212,10 @@ defmodule GanttPhoenixWeb.TaskItemController do
         conn |> put_status(:forbidden) |> json(%{error: "Access denied"})
       {:error, :forbidden_read_only} ->
         conn |> put_status(:forbidden) |> json(%{error: "API key has read-only permission"})
+      {:error, :forbidden_viewer} ->
+        conn |> put_status(:forbidden) |> json(%{error: "Viewer cannot modify tasks"})
+      {:error, :forbidden_not_assignee} ->
+        conn |> put_status(:forbidden) |> json(%{error: "You can only edit tasks assigned to you"})
     end
   end
 
@@ -219,7 +236,8 @@ defmodule GanttPhoenixWeb.TaskItemController do
     "pinToToday" => :pin_to_today,
     "pinToTop" => :pin_to_top,
     "tags" => :tags,
-    "tagPriorities" => :tag_priorities
+    "tagPriorities" => :tag_priorities,
+    "assigneeMemberId" => :assignee_member_id
   }
 
   @e2e_camel_to_snake %{
@@ -286,6 +304,86 @@ defmodule GanttPhoenixWeb.TaskItemController do
     end
   end
 
+  # ===========================================================================
+  # 멤버 역할 기반 권한 검증
+  # ===========================================================================
+
+  # 세션에서 멤버 역할 추출. nil → :owner (비밀번호 접속 = 관리자)
+  defp get_member_role(conn, project_id) do
+    member_sessions = get_session(conn, :member_sessions) || %{}
+    case Map.get(member_sessions, project_id) do
+      nil -> :owner
+      info -> info
+    end
+  end
+
+  # 태스크 수정/삭제 권한: owner 항상 OK, viewer 차단, editor 본인 담당만
+  defp check_member_write_access(conn, project_id, task_id) do
+    # API 키 인증은 멤버 역할 체크 우회
+    if conn.assigns[:api_key] != nil do
+      :ok
+    else
+      case get_member_role(conn, project_id) do
+        :owner -> :ok
+        %{role: "owner"} -> :ok
+        %{role: "viewer"} -> {:error, :forbidden_viewer}
+        %{role: "editor", id: member_id} ->
+          case Tasks.get_item(project_id, task_id) do
+            nil -> {:error, :not_found}
+            item ->
+              if item.assignee_member_id == member_id do
+                :ok
+              else
+                {:error, :forbidden_not_assignee}
+              end
+          end
+        _ -> {:error, :unauthorized}
+      end
+    end
+  end
+
+  # 태스크 생성 권한: owner/editor OK, viewer 차단
+  defp check_member_create_access(conn, project_id) do
+    if conn.assigns[:api_key] != nil do
+      :ok
+    else
+      case get_member_role(conn, project_id) do
+        :owner -> :ok
+        %{role: "owner"} -> :ok
+        %{role: "editor"} -> :ok
+        %{role: "viewer"} -> {:error, :forbidden_viewer}
+        _ -> {:error, :unauthorized}
+      end
+    end
+  end
+
+  # 벌크 작업: owner만 허용
+  defp check_owner_only(conn, project_id) do
+    if conn.assigns[:api_key] != nil do
+      :ok
+    else
+      case get_member_role(conn, project_id) do
+        :owner -> :ok
+        %{role: "owner"} -> :ok
+        _ -> {:error, :forbidden_viewer}
+      end
+    end
+  end
+
+  # Editor가 태스크 생성 시 자동 담당 할당
+  defp maybe_auto_assign(conn, project_id, params) do
+    if conn.assigns[:api_key] != nil do
+      params
+    else
+      case get_member_role(conn, project_id) do
+        %{role: "editor", id: member_id} ->
+          Map.put(params, "assigneeMemberId", member_id)
+        _ ->
+          params
+      end
+    end
+  end
+
   defp check_authorization(conn, project, required_permission \\ :read) do
     cond do
       # API key auth
@@ -306,7 +404,10 @@ defmodule GanttPhoenixWeb.TaskItemController do
       # Session-cookie auth
       project.require_password_for_access ->
         pw_verified = get_session(conn, :password_verified_projects) || []
-        if project.id in pw_verified do
+        member_sessions = get_session(conn, :member_sessions) || %{}
+        has_member_session = Map.has_key?(member_sessions, project.id)
+
+        if project.id in pw_verified or has_member_session do
           :ok
         else
           {:error, :unauthorized}

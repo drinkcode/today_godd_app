@@ -12,8 +12,18 @@ import { renderMiniTagChips } from './tagInput';
 import { reorderTasksForTagGrouping, isVirtualTagGroup } from './tagSidebar';
 import { highlightMatch, getDescriptionSnippet } from './searchEngine';
 import { recomputeGlobalPriorities } from './priority';
+import { canEditTask } from './permissions';
 
 const SEARCH_ROW_HEIGHT = 56;
+
+/** 담당자 아바타 HTML 생성 */
+function renderAssigneeAvatar(task: Task): string {
+    if (!task.assigneeMemberId) return '';
+    const member = state.projectMembers.find(m => m.id === task.assigneeMemberId);
+    if (!member) return '';
+    const initial = member.name.charAt(0).toUpperCase();
+    return `<span class="assignee-avatar" style="background:${member.color}" title="${member.name}">${initial}</span>`;
+}
 
 function getEffectiveRowHeight(): number {
     return state.searchQuery ? SEARCH_ROW_HEIGHT : ROW_HEIGHT;
@@ -533,6 +543,7 @@ function renderTaskListItems(visibleTasks: Task[], startIndex: number, endIndex:
                 task.isGroup ? 'task-group' : '',
                 isVirtual ? 'tag-group-header' : '',
                 state.selectedTaskIds.has(task.id) ? 'selected' : '',
+                !canEditTask(task) && state.currentMember ? 'task-readonly' : '',
             ].filter(Boolean).join(' '),
             dataset: { taskId: task.id, taskIndex: i.toString() },
             style: {
@@ -567,9 +578,10 @@ function renderTaskListItems(visibleTasks: Task[], startIndex: number, endIndex:
             }
         }
 
+        const assigneeHtml = renderAssigneeAvatar(task);
         const actionsDiv = el.querySelector('.task-item-actions');
         if (actionsDiv) {
-            actionsDiv.insertAdjacentHTML('beforebegin', `${toggleHtml}${nameHtml}${tagsHtml}${priorityHtml}`);
+            actionsDiv.insertAdjacentHTML('beforebegin', `${toggleHtml}${nameHtml}${tagsHtml}${priorityHtml}${assigneeHtml}`);
         }
 
         // 검색 시 description 매칭 스니펫
@@ -710,9 +722,10 @@ function renderTaskBars(visibleTasks: Task[], startIndex: number, endIndex: numb
         }
 
         // 컨테이너 설정
+        const isReadonly = !canEditTask(task) && state.currentMember;
         const containerConfig: ElementConfig = {
             tag: 'div',
-            className: 'task-bar-container',
+            className: 'task-bar-container' + (isReadonly ? ' task-readonly' : ''),
             style: { top: `${i * getEffectiveRowHeight()}px`, height: getEffectiveRowHeight() + 'px' } as any,
             dataset: { taskId: task.id, taskIndex: i.toString() },
             children: [],
@@ -775,6 +788,20 @@ function renderTaskBars(visibleTasks: Task[], startIndex: number, endIndex: numb
                     text: task.name,
                     style: { position: 'absolute', left: labelLeft + 'px', top: '50%' } as any,
                 });
+            }
+
+            // 담당자 아바타 (바 안쪽 오른쪽)
+            if (task.assigneeMemberId && !task.isGroup) {
+                const member = state.projectMembers.find(m => m.id === task.assigneeMemberId);
+                if (member) {
+                    barChildren.push({
+                        tag: 'span',
+                        className: 'task-bar-assignee',
+                        text: member.name.charAt(0).toUpperCase(),
+                        style: { background: member.color } as any,
+                        attrs: { title: member.name },
+                    });
+                }
             }
         } else if (task.isGroup) {
             // 날짜 없는 그룹: 토글 버튼만
@@ -962,7 +989,7 @@ function createTaskCard(task: Task, index: number): HTMLElement {
         cardStyle.border = '2px solid #333';
     }
 
-    return createElement({
+    const el = createElement({
         tag: 'div',
         className: `calendar-task-card ${task.isGroup ? 'group-card' : 'task-card'} ${isSelected ? 'selected' : ''}`,
         dataset: { taskId: task.id },
@@ -970,6 +997,14 @@ function createTaskCard(task: Task, index: number): HTMLElement {
         text: task.name,
         attrs: { title: task.name + (task.description ? '\n\n' + task.description : '') }
     });
+
+    // 캘린더 카드에 담당자 아바타 추가
+    const avatarHtml = renderAssigneeAvatar(task);
+    if (avatarHtml) {
+        el.insertAdjacentHTML('beforeend', avatarHtml);
+    }
+
+    return el;
 }
 
 /**

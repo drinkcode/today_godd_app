@@ -79,10 +79,6 @@ export const keyboardShortcuts: KeyboardShortcut[] = [
         description: '선택된 작업 삭제',
         when: () => state.selectedTaskIds.size > 0,
         handler: (e) => {
-            if (state.isEditLocked) {
-                alert('🔒 편집하려면 잠금을 해제하세요');
-                return;
-            }
             deleteSelectedTasks();
         },
     },

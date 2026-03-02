@@ -26,17 +26,34 @@ defmodule GanttPhoenixWeb.ProjectChannel do
       is_password_authorized = verify_password(project, password)
       is_token_authorized = verify_token(token, client_project_id)
 
-      Logger.info("ProjectChannel: Auth Check - Session: #{is_session_authorized}, Password: #{is_password_authorized}, Token: #{is_token_authorized}, HasHash: #{project.password_hash != nil}")
+      # 멤버 토큰 인증
+      member_token = payload["member_token"] || payload[:member_token]
+      is_member_authorized = verify_member_token(member_token, client_project_id)
+
+      Logger.info("ProjectChannel: Auth Check - Session: #{is_session_authorized}, Password: #{is_password_authorized}, Token: #{is_token_authorized}, Member: #{is_member_authorized}, HasHash: #{project.password_hash != nil}")
 
       is_authorized =
         not project.require_password_for_access or
         is_session_authorized or
         is_password_authorized or
-        is_token_authorized
+        is_token_authorized or
+        is_member_authorized
 
       if is_authorized do
         Logger.info("ProjectChannel: JOIN ALLOWED for #{project_id}")
-        {:ok, assign(socket, :project_id, client_project_id)}
+
+        # 멤버 역할 결정
+        member_role = cond do
+          is_password_authorized -> "owner"
+          is_session_authorized -> "owner"
+          is_token_authorized -> "owner"
+          is_member_authorized -> get_member_role_from_token(member_token, client_project_id)
+          true -> "viewer"
+        end
+
+        {:ok, socket
+          |> assign(:project_id, client_project_id)
+          |> assign(:member_role, member_role)}
       else
         Logger.warning("ProjectChannel: JOIN DENIED for #{project_id} - Unauthorized")
         {:error, %{reason: "unauthorized"}}
@@ -72,30 +89,45 @@ defmodule GanttPhoenixWeb.ProjectChannel do
   # 작업 생성 이벤트 (클라이언트가 보내는 이벤트)
   @impl true
   def handle_in("task:create", %{"task" => task}, socket) do
-    IO.inspect(task, label: "Broadcasting task:created")
-    broadcast_from!(socket, "task:created", %{task: task})
-    {:reply, :ok, socket}
+    if socket.assigns[:member_role] == "viewer" do
+      {:reply, {:error, %{reason: "viewer_cannot_write"}}, socket}
+    else
+      broadcast_from!(socket, "task:created", %{task: task})
+      {:reply, :ok, socket}
+    end
   end
 
   # 작업 수정 이벤트 (클라이언트가 보내는 이벤트)
   @impl true
   def handle_in("task:update", %{"task" => task}, socket) do
-    broadcast_from!(socket, "task:updated", %{task: task})
-    {:reply, :ok, socket}
+    if socket.assigns[:member_role] == "viewer" do
+      {:reply, {:error, %{reason: "viewer_cannot_write"}}, socket}
+    else
+      broadcast_from!(socket, "task:updated", %{task: task})
+      {:reply, :ok, socket}
+    end
   end
 
   # 작업 삭제 이벤트 (클라이언트가 보내는 이벤트)
   @impl true
   def handle_in("task:delete", %{"taskId" => task_id}, socket) do
-    broadcast_from!(socket, "task:deleted", %{taskId: task_id})
-    {:reply, :ok, socket}
+    if socket.assigns[:member_role] == "viewer" do
+      {:reply, {:error, %{reason: "viewer_cannot_write"}}, socket}
+    else
+      broadcast_from!(socket, "task:deleted", %{taskId: task_id})
+      {:reply, :ok, socket}
+    end
   end
 
   # 작업 순서 변경 이벤트 (클라이언트가 보내는 이벤트)
   @impl true
   def handle_in("tasks:reorder", %{"tasks" => tasks}, socket) do
-    broadcast_from!(socket, "tasks:reordered", %{tasks: tasks})
-    {:reply, :ok, socket}
+    if socket.assigns[:member_role] == "viewer" do
+      {:reply, {:error, %{reason: "viewer_cannot_write"}}, socket}
+    else
+      broadcast_from!(socket, "tasks:reordered", %{tasks: tasks})
+      {:reply, :ok, socket}
+    end
   end
 
   # 디버깅용 ping/pong — 채널이 살아있는지 확인
@@ -104,6 +136,22 @@ defmodule GanttPhoenixWeb.ProjectChannel do
     Logger.info("[ProjectChannel] sync:ping received, broadcasting sync:pong")
     broadcast!(socket, "sync:pong", %{time: DateTime.utc_now() |> to_string()})
     {:reply, :ok, socket}
+  end
+
+  defp get_member_role_from_token(nil, _project_id), do: "viewer"
+  defp get_member_role_from_token(raw_token, project_id) do
+    case GanttPhoenix.Members.verify_token(raw_token) do
+      {:ok, member} when member.project_id == project_id -> member.role
+      _ -> "viewer"
+    end
+  end
+
+  defp verify_member_token(nil, _project_id), do: false
+  defp verify_member_token(raw_token, project_id) do
+    case GanttPhoenix.Members.verify_token(raw_token) do
+      {:ok, member} when member.project_id == project_id -> true
+      _ -> false
+    end
   end
 
   # 헬퍼 함수: 세션에서 값 가져오기

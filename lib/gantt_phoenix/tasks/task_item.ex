@@ -18,6 +18,7 @@ defmodule GanttPhoenix.Tasks.TaskItem do
     field :pin_to_top, :boolean, default: false
     field :tags, {:array, :string}, default: []
     field :tag_priorities, :map, default: %{}
+    field :assignee_member_id, :integer
 
     # E2E encrypted fields
     field :encrypted_name, :binary
@@ -42,6 +43,7 @@ defmodule GanttPhoenix.Tasks.TaskItem do
     :pin_to_top,
     :tags,
     :tag_priorities,
+    :assignee_member_id,
     :encrypted_name,
     :encrypted_description,
     :encrypted_tags,

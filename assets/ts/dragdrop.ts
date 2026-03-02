@@ -6,6 +6,7 @@ import { renderGantt, renderVisibleTasks, taskListScrollable, timelineScrollable
 import { selectTask } from './tasks';
 
 import { FRAME_THROTTLE_MS, MIN_DRAG_DISTANCE } from './constants';
+import { canEditTask } from './permissions';
 
 /* ===================================
  * 유틸리티 함수 섹션
@@ -90,9 +91,12 @@ export function enableTimeLineDragAndDrop(): void {
                 selectTask(taskId, mouseEvent);
             }
 
-            // 편집 잠금 상태에서는 드래그 시작하지 않음
-            if (state.isEditLocked) {
-                return; // 드래그는 막지만 작업 선택은 이미 완료됨
+            // 편집 불가 태스크는 드래그 시작하지 않음
+            {
+                const dragTask = state.tasks.find(t => t.id === taskId);
+                if (!dragTask || !canEditTask(dragTask)) {
+                    return;
+                }
             }
 
             // 클릭한 작업이 선택된 항목이 아니면 드래그하지 않음 (다중 선택 지원)
@@ -432,9 +436,12 @@ export function enableTaskListDragAndDrop(): void {
             selectTask(taskId, mouseEvent);
         }
 
-        // 편집 잠금 상태에서는 드래그 시작하지 않음
-        if (state.isEditLocked) {
-            return; // 드래그는 막지만 작업 선택은 이미 완료됨
+        // 편집 불가 태스크는 드래그 시작하지 않음
+        {
+            const dragTask = state.tasks.find(t => t.id === taskId);
+            if (!dragTask || !canEditTask(dragTask)) {
+                return;
+            }
         }
 
         // 클릭한 작업이 선택된 항목이 아니면 드래그하지 않음 (다중 선택 지원)
@@ -908,13 +915,13 @@ export function enableTagGroupDragAndDrop(): void {
             return;
         }
 
-        if (state.isEditLocked) return;
-
         const taskId = (this as HTMLElement).dataset.taskId || '';
         if (!taskId) return;
 
         const task = state.visibleTasksCache.find(t => t.id === taskId);
         if (!task || task.isGroup) return;
+
+        if (!canEditTask(task)) return;
 
         // 이 작업이 속한 태그 그룹 찾기
         const parentId = task.parentId;

@@ -8,6 +8,7 @@ import { initImageUpload } from './imageUpload';
 import { MOBILE_BREAKPOINT } from './constants';
 import { openDefaultValueModal, initDefaultValueModalEventListeners, closeDefaultValueModal } from './defaultValueModal';
 import { isMobile, loadTaskInEditor } from './mobileEditor';
+import { canEditTask } from './permissions';
 import { initTagInput, renderTagChips } from './tagInput';
 import { registerInlineTagExtension, extractInlineTags, wrapSelectionWithTagSyntax, toggleTagSyntax } from './inlineTagSyntax';
 import { renderTagSidebar } from './tagSidebar';
@@ -147,16 +148,16 @@ export function openEditTaskModal(taskId: string, readOnly: boolean = false): vo
         return;
     }
 
-    // 잠금 상태면 읽기 전용으로 열기
-    if (state.isEditLocked && !readOnly) {
-        readOnly = true;
-    }
-
     // 작업 찾기
     const task: Task | undefined = state.tasks.find(t => t.id === taskId);
     if (!task) {
         console.error('편집할 작업을 찾을 수 없습니다. ID:', taskId);
         return;
+    }
+
+    // 권한 기반 읽기 전용 판단
+    if (!canEditTask(task) && !readOnly) {
+        readOnly = true;
     }
 
     // 모달 요소 가져오기
@@ -378,6 +379,22 @@ export function openEditTaskModal(taskId: string, readOnly: boolean = false): vo
             editTagsGroup.style.display = 'none';
         } else if (editTagsGroup) {
             editTagsGroup.style.display = '';
+        }
+    }
+
+    // 담당자 드롭다운 초기화
+    const assigneeGroup = document.getElementById('editAssigneeGroup') as HTMLElement;
+    const assigneeSelect = document.getElementById('editAssignee') as HTMLSelectElement;
+    if (assigneeGroup && assigneeSelect && state.projectMembers.length > 0) {
+        assigneeGroup.style.display = '';
+        assigneeSelect.innerHTML = '<option value="">없음</option>' +
+            state.projectMembers.map(m =>
+                `<option value="${m.id}" ${task.assigneeMemberId === m.id ? 'selected' : ''}>${m.name}</option>`
+            ).join('');
+        if (!readOnly) {
+            assigneeSelect.addEventListener('change', () => scheduleDesktopAutoSave());
+        } else {
+            assigneeSelect.disabled = true;
         }
     }
 
@@ -668,6 +685,10 @@ async function saveTaskChanges(): Promise<void> {
     const pinToTop = pinToTopCheckbox ? pinToTopCheckbox.checked : false;
     const isGroupCheckbox = (document.getElementById('editIsGroup') as HTMLInputElement);
     const isGroup = isGroupCheckbox ? isGroupCheckbox.checked : false;
+    const assigneeSelect = document.getElementById('editAssignee') as HTMLSelectElement;
+    const assigneeMemberId = assigneeSelect?.value
+        ? parseInt(assigneeSelect.value, 10)
+        : (state.tasks.find(t => t.id === taskId)?.assigneeMemberId ?? null);
 
     // 전체 화면 모드인 경우 전체 화면에서 값 가져와 원본에 복사
     if (isFullscreenMode) {
@@ -709,6 +730,7 @@ async function saveTaskChanges(): Promise<void> {
     taskToUpdate.pinToToday = pinToToday;
     taskToUpdate.pinToTop = pinToTop;
     taskToUpdate.isGroup = isGroup;
+    taskToUpdate.assigneeMemberId = assigneeMemberId;
 
     // 태그 업데이트 (모달 data attribute에서 읽기)
     const modal = document.getElementById('taskEditModal') as HTMLElement;

@@ -7,6 +7,7 @@ import { openEditTaskModal } from './modal';
 
 import { DOUBLE_TAP_DELAY_MS, HEADER_HEIGHT_BASELINE } from './constants';
 import { updateBatchToolbarVisibility, closeAllPopovers } from './batchActions';
+import { canEditTask, canCreateTask, isEditor } from './permissions';
 
 /* ========================================================================
  * 작업 선택 관련 함수들 (Task Selection Functions)
@@ -227,12 +228,6 @@ export const expandAllGroups = (): void => setAllGroupsCollapsed(false);
  *              삭제 전 사용자에게 확인을 요청합니다.
  */
 export async function deleteSelectedTasks(): Promise<void> {
-    // 편집 잠금 상태 확인
-    if (state.isEditLocked) {
-        alert('🔒 편집하려면 잠금을 해제하세요');
-        return;
-    }
-
     // 선택된 작업이 없으면 종료
     if (state.selectedTaskIds.size === 0) return;
 
@@ -241,6 +236,13 @@ export async function deleteSelectedTasks(): Promise<void> {
     // 삭제할 작업들 찾기
     const tasksToDelete: Task[] = state.tasks.filter(t => selectedIds.includes(t.id));
     if (tasksToDelete.length === 0) return;
+
+    // 권한 확인 — 편집 불가 태스크가 포함되어 있으면 차단
+    const unauthorizedTasks = tasksToDelete.filter(t => !canEditTask(t));
+    if (unauthorizedTasks.length > 0) {
+        alert(`🔒 ${unauthorizedTasks.length}개의 태스크는 삭제할 수 없습니다 (권한 부족)`);
+        return;
+    }
 
     // 총 삭제될 항목 수 계산 (그룹의 하위 항목 포함)
     let totalItemsToDelete = 0;
@@ -806,9 +808,9 @@ async function addSubGroupBtnClickHandler(this: Element, e: Event): Promise<void
  * @description 베이스라인 위치를 고려하여 새 작업/그룹을 적절한 위치에 삽입합니다.
  */
 export async function addTask(parentId: string | null = null, type: 'task' | 'group' = 'task', name: string | null = null): Promise<string | undefined> {
-    // 편집 잠금 상태 확인
-    if (state.isEditLocked) {
-        alert('🔒 편집하려면 잠금을 해제하세요');
+    // 권한 확인
+    if (!canCreateTask()) {
+        alert('🔒 작업을 추가할 권한이 없습니다');
         return;
     }
 
@@ -840,6 +842,11 @@ export async function addTask(parentId: string | null = null, type: 'task' | 'gr
         description: '',
         color: type === 'task' ? defaultValues.taskColor : defaultValues.groupColor,
     };
+
+    // Editor 자동 담당 할당
+    if (state.currentMember && isEditor()) {
+        newTask.assigneeMemberId = state.currentMember.id;
+    }
 
     // 날짜 정보 설정
     newTask.start = formatDate(startDate);
@@ -936,6 +943,11 @@ export async function addSubTask(parentId: string, subTaskName: string = '새 �
         color: defaultValues.taskColor,
         parentId: parentId
     };
+
+    // Editor 자동 담당 할당
+    if (state.currentMember && isEditor()) {
+        newSubTask.assigneeMemberId = state.currentMember.id;
+    }
 
     // 부모 바로 다음 위치에 삽입
     const parentIndex: number = state.tasks.findIndex(t => t.id === parentId);

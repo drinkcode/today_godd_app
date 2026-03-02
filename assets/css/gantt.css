@@ -5666,6 +5666,53 @@ body.gantt-layout {
     flex-shrink: 0;
 }
 
+/* === 담당자 아바타 === */
+
+.assignee-avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 600;
+    margin-left: 4px;
+    flex-shrink: 0;
+    vertical-align: middle;
+    line-height: 1;
+}
+
+.task-bar-assignee {
+    position: absolute;
+    right: 2px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    color: #fff;
+    font-size: 9px;
+    font-weight: 600;
+    line-height: 1;
+    pointer-events: none;
+    z-index: 2;
+}
+
+/* === 편집 불가 태스크 (readonly) === */
+
+.task-readonly {
+    opacity: 0.65;
+}
+
+.task-readonly .task-bar {
+    cursor: default;
+}
+
 .tag-tree-children {
     /* 하위 노드 들여쓰기 */
 }

@@ -12,6 +12,7 @@ import { initRealtimeSync } from './syncManager';
 import { lsKeyEditUnlocked, getProjectToken } from './constants';
 import { isMobile, updateMobileSidebarButtonStates, updateMobileLockIcon, refreshMobileEditor } from './mobileEditor';
 import { fetchEncryptionMeta, initializeEncryption, isInitialized as isCryptoInitialized, persistDEKToSession, restoreDEKFromSession } from './crypto';
+import { canCreateTask } from './permissions';
 
 /* ===== 비밀번호 입력 모달 기능 ===== */
 
@@ -94,14 +95,16 @@ export function showPasswordModal(title?: string, label?: string): Promise<strin
  * @description 잠금 상태에 따라 편집 관련 버튼들을 활성화/비활성화합니다
  */
 export function updateEditButtonStates(): void {
-    // 추가/삭제 버튼: 잠금 시 숨기고, 해제 시 disabled도 제거
+    const canCreate = canCreateTask();
+
+    // 추가/삭제 버튼: 권한 없으면 숨기고, 있으면 disabled도 제거
     const addDeleteButtons = [
         document.getElementById('addRootTaskButton'),
         document.getElementById('deleteSelectedButton')
     ];
     addDeleteButtons.forEach(button => {
         if (button) {
-            if (state.isEditLocked) {
+            if (!canCreate) {
                 button.style.display = 'none';
             } else {
                 button.style.display = '';
@@ -110,7 +113,7 @@ export function updateEditButtonStates(): void {
         }
     });
 
-    // 나머지 편집 전용 버튼: 잠금 시 숨기기
+    // 나머지 편집 전용 버튼: 권한 없으면 숨기기
     const hideButtons = [
         document.getElementById('toggleTaskNameBtn'),
         document.getElementById('setDefaultValuesButton'),
@@ -119,7 +122,7 @@ export function updateEditButtonStates(): void {
     ];
     hideButtons.forEach(button => {
         if (button) {
-            button.style.display = state.isEditLocked ? 'none' : '';
+            button.style.display = !canCreate ? 'none' : '';
         }
     });
 }
@@ -207,7 +210,9 @@ async function attemptUnlock(): Promise<void> {
 
     try {
         await postgresApi.authenticateProject(projectId, password);
-        // 인증 성공 — E2E 프로젝트면 DEK를 sessionStorage에 저장
+        // 비밀번호 인증 성공 = 관리자 → 멤버 상태 제거
+        state.currentMember = null;
+        // E2E 프로젝트면 DEK를 sessionStorage에 저장
         persistDEKToSession(projectId);
         state.isEditLocked = false;
         localStorage.setItem(lsKeyEditUnlocked(projectId), 'true');
@@ -226,6 +231,8 @@ async function attemptUnlock(): Promise<void> {
             console.error('[Main] Failed to re-initialize realtime sync:', error);
         });
 
+        // 멤버 상태 제거 후 readonly 스타일 갱신
+        renderGantt();
         alert('편집 모드가 활성화되었습니다.');
     } catch (error: any) {
         alert(`잠금 해제 실패: ${error.message}`);
