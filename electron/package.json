@@ -1,0 +1,38 @@
+{
+  "name": "gantt-desktop",
+  "version": "1.0.0",
+  "description": "오행시 간트 데스크톱",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win",
+    "build:mac": "electron-builder --mac",
+    "build:linux": "electron-builder --linux"
+  },
+  "dependencies": {
+    "electron-store": "^8.1.0"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  },
+  "build": {
+    "appId": "app.godd.gantt",
+    "productName": "오행시",
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "../priv/static/images/icons/icon-512x512.png"
+    },
+    "mac": {
+      "target": "zip",
+      "icon": "../priv/static/images/icons/icon-512x512.png"
+    },
+    "linux": {
+      "target": "tar.gz",
+      "icon": "../priv/static/images/icons/icon-512x512.png"
+    }
+  }
+}

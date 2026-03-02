@@ -28,6 +28,7 @@
         <div class="intro-nav-links">
             <a href="/introduce" class="active">소개</a>
             <a href="/pricing">가격</a>
+            <a href="#download">다운로드</a>
             <a href="/projects">프로젝트</a>
             <a href="/" class="intro-cta-button">시작하기</a>
         </div>
@@ -375,6 +376,85 @@
     </div>
 </section>
 
+<!-- 데스크톱 앱 다운로드 섹션 -->
+<section id="download" class="intro-download">
+    <h2 class="intro-section-title">데스크톱 앱으로 더 빠르게</h2>
+    <p class="intro-section-subtitle">브라우저 없이, 바로 실행하세요</p>
+
+    <div class="intro-download-content">
+        <div class="intro-download-preview">
+            <div class="download-window-frame">
+                <div class="download-window-titlebar">
+                    <span class="download-window-title">오행시</span>
+                    <span class="download-window-controls">
+                        <span class="win-btn">&#8212;</span>
+                        <span class="win-btn">&#9633;</span>
+                        <span class="win-btn close">&#10005;</span>
+                    </span>
+                </div>
+                <div class="download-window-body">
+                    <div class="download-gantt-mini">
+                        <div class="dg-row"><span class="dg-label"></span><span class="dg-bar" style="left:5%;width:30%;background:var(--theme-primary);"></span></div>
+                        <div class="dg-row"><span class="dg-label"></span><span class="dg-bar" style="left:15%;width:40%;background:#2196F3;"></span></div>
+                        <div class="dg-row"><span class="dg-label"></span><span class="dg-bar" style="left:25%;width:25%;background:#4CAF50;"></span></div>
+                        <div class="dg-row"><span class="dg-label"></span><span class="dg-bar" style="left:10%;width:35%;background:#FF9800;"></span></div>
+                        <div class="dg-row"><span class="dg-label"></span><span class="dg-bar" style="left:30%;width:20%;background:#9C27B0;"></span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="intro-download-actions">
+            <a href="#" id="downloadMainBtn" class="intro-primary-button download-btn">
+                <svg class="download-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+                    <polyline points="7 10 12 15 17 10"/>
+                    <line x1="12" y1="15" x2="12" y2="3"/>
+                </svg>
+                <span id="downloadMainText">Windows 다운로드</span>
+            </a>
+            <span class="download-version" id="downloadVersion">v1.0.0 · Windows 10+</span>
+
+            <div class="download-platforms">
+                <button class="download-platform-btn active" data-platform="windows" id="dlWindows">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M0 3.449L9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.9-1.801"/>
+                    </svg>
+                    <span>Windows</span>
+                </button>
+                <button class="download-platform-btn disabled" data-platform="mac" id="dlMac">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/>
+                    </svg>
+                    <span>macOS</span>
+                    <span class="coming-soon-badge">곧 출시</span>
+                </button>
+                <button class="download-platform-btn" data-platform="linux" id="dlLinux">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12.5 2c-.6 0-1.2.1-1.8.3C8.4 3 8.9 5.7 8.8 7.2c-.1 1.1-.3 2-1 3-1 1.1-2.1 2.8-2.7 4.5-.3.9-.4 1.7-.3 2.5.7.3 1.3.8 1.7 1.4.5.7.8 1.6.8 2.5 0 .5-.1 1-.3 1.4h2.7c.5 0 .9-.1 1.3-.4.3-.2.6-.5.8-.9.1-.2.2-.4.2-.6.3 0 .6-.1.9-.3.5-.3.9-.7 1.2-1.3.1-.2.2-.5.2-.7.4-.1.8-.3 1.1-.5.5-.4.9-.9 1.1-1.4.2-.5.3-1.1.2-1.7 0-.2 0-.3-.1-.5.1-.1.1-.2.2-.3.1-.3.2-.7.2-1s-.1-.7-.2-1c-.1-.1-.1-.2-.2-.3 0-.2.1-.3.1-.5 0-.7-.4-1.3-.9-1.7-.6-.3-1.2-.3-1.8 0-.2.1-.4.3-.6.5-.2-.1-.5-.2-.7-.3-.5-.1-1-.1-1.4 0-.3.1-.5.2-.7.3-.2-.2-.4-.4-.6-.5-.6-.3-1.2-.3-1.8 0-.5.4-.9 1-.9 1.7 0 .2 0 .3.1.5-.1.1-.1.2-.2.3-.1.3-.2.7-.2 1s.1.7.2 1c.1.1.1.2.2.3 0 .2-.1.3-.1.5 0 .6.1 1.2.3 1.7.2.5.6 1 1.1 1.4.3.2.7.4 1.1.5 0 .2.1.5.2.7.3.6.7 1 1.2 1.3.3.2.6.3.9.3 0 .2.1.4.2.6.2.4.5.7.8.9.4.3.8.4 1.3.4h2.7c-.2-.4-.3-.9-.3-1.4 0-.9.3-1.8.8-2.5.4-.6 1-1.1 1.7-1.4.1-.8 0-1.6-.3-2.5-.6-1.7-1.7-3.4-2.7-4.5-.7-1-.9-1.9-1-3-.1-1.5.4-4.2-1.9-4.9-.6-.2-1.2-.3-1.8-.3z"/>
+                    </svg>
+                    <span>Linux</span>
+                </button>
+            </div>
+
+            <div class="download-features-list">
+                <div class="download-feature-item">
+                    <span class="download-feature-check">&#10003;</span>
+                    <span>브라우저 없이 독립 실행</span>
+                </div>
+                <div class="download-feature-item">
+                    <span class="download-feature-check">&#10003;</span>
+                    <span>시작 시 항상 최신 버전</span>
+                </div>
+                <div class="download-feature-item">
+                    <span class="download-feature-check">&#10003;</span>
+                    <span>웹 버전과 완전 동기화</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
 <!-- CTA 섹션 -->
 <section class="intro-cta-section">
     <div class="intro-cta-content">
@@ -422,11 +502,22 @@
         observer.observe(card);
     });
 
+    // 다운로드 섹션 애니메이션
+    const dlContent = document.querySelector('.intro-download-content');
+    if (dlContent) {
+        dlContent.style.opacity = '0';
+        dlContent.style.transform = 'translateY(20px)';
+        dlContent.style.transition = 'all 0.6s ease';
+        observer.observe(dlContent);
+    }
+
     // 부드러운 스크롤
     document.querySelectorAll('a[href^="#"]').forEach(anchor => {
         anchor.addEventListener('click', function (e) {
+            const href = this.getAttribute('href');
+            if (!href || !href.startsWith('#')) return;
             e.preventDefault();
-            const target = document.querySelector(this.getAttribute('href'));
+            const target = document.querySelector(href);
             if (target) {
                 target.scrollIntoView({
                     behavior: 'smooth',
@@ -909,4 +1000,56 @@
     // 페이지 로드 시 모바일 시연 자동 시작
     labelMobile.classList.add('active');
     startDemoAnimation();
+
+    // === 데스크톱 앱 다운로드 OS 감지 ===
+    (function() {
+        const DOWNLOAD_URLS = {
+            windows: 'https://github.com/drinkcode/today_godd_app/releases/download/v1.0.0/Setup.1.0.0.exe',
+            mac: null,
+            linux: 'https://github.com/drinkcode/today_godd_app/releases/download/v1.0.0/gantt-desktop-1.0.0.tar.gz'
+        };
+
+        const mainBtn = document.getElementById('downloadMainBtn');
+        const mainText = document.getElementById('downloadMainText');
+        const versionText = document.getElementById('downloadVersion');
+        if (!mainBtn) return;
+
+        const ua = navigator.userAgent;
+        let detectedOS = 'windows';
+        if (ua.indexOf('Mac') !== -1) detectedOS = 'mac';
+        else if (ua.indexOf('Linux') !== -1) detectedOS = 'linux';
+
+        function updateMainButton(os) {
+            const labels = { windows: 'Windows 다운로드', mac: 'macOS 다운로드', linux: 'Linux 다운로드' };
+            const versions = { windows: 'v1.0.0 · Windows 10+', mac: 'macOS 출시 예정', linux: 'v1.0.0 · tar.gz' };
+
+            mainText.textContent = labels[os] || labels.windows;
+            versionText.textContent = versions[os] || versions.windows;
+
+            if (DOWNLOAD_URLS[os]) {
+                mainBtn.href = DOWNLOAD_URLS[os];
+                mainBtn.classList.remove('btn-disabled');
+            } else {
+                mainBtn.removeAttribute('href');
+                mainBtn.classList.add('btn-disabled');
+            }
+
+            document.querySelectorAll('.download-platform-btn').forEach(function(btn) {
+                if (btn.dataset.platform === os) {
+                    btn.classList.add('active');
+                } else {
+                    btn.classList.remove('active');
+                }
+            });
+        }
+
+        updateMainButton(detectedOS);
+
+        document.querySelectorAll('.download-platform-btn').forEach(function(btn) {
+            btn.addEventListener('click', function(e) {
+                e.preventDefault();
+                updateMainButton(this.dataset.platform);
+            });
+        });
+    })();
 </script>

@@ -1,25 +1,55 @@
-# 오행시 (오늘의 행복한 시간)
+# 오행시
 
-일상을 기록하는 일정표와 메모판
+**오늘도 행복한 시간을 기록하세요.**
 
-## 서버 시작하기
+가입 없이, 로그인 없이, 열자마자 바로 쓰는 일정 관리 앱.
+당신의 소중한 기록을 철벽 보안으로 지킵니다.
 
-  * `mix setup` 실행하여 의존성 설치 및 설정
-  * `mix phx.server` 또는 `iex -S mix phx.server`로 Phoenix 서버 시작
+[지금 시작하기](https://today.godd.app) &nbsp;|&nbsp; [소개 페이지](https://today.godd.app/introduce) &nbsp;|&nbsp; [데스크톱 앱 다운로드](https://github.com/drinkcode/today_godd_app/releases)
 
-브라우저에서 [`localhost:4000`](http://localhost:4000)으로 접속하세요.
+---
 
-## 주요 기능
+## 왜 오행시인가요?
 
-* 📅 **일정표 뷰**: 하루를 시각적으로 계획하고 관리
-* 📝 **메모판 뷰**: 자유롭게 생각을 기록하고 연결
-* 🔄 **실시간 동기화**: 여러 기기에서 동시에 작업
-* 🎨 **다양한 테마**: 나만의 공간으로 꾸미기
+기존 일정 관리 앱은 이메일, 이름, 전화번호부터 물어봅니다.
+오행시는 아무것도 묻지 않습니다. 누구인지 모르고, 알 필요도 없습니다.
 
-## Phoenix 프레임워크
+**클릭, 작성, 끝.** 3초 안에 사라지는 생각을 바로 붙잡으세요.
 
-  * 공식 웹사이트: https://www.phoenixframework.org/
-  * 가이드: https://hexdocs.pm/phoenix/overview.html
-  * 문서: https://hexdocs.pm/phoenix
-  * 포럼: https://elixirforum.com/c/phoenix-forum
-  * 소스: https://github.com/phoenixframework/phoenix
+---
+
+## 핵심 기능
+
+**간트 차트 일정표** &mdash; 드래그 한 번으로 일정을 조정하고, 오늘의 계획을 한눈에 확인하세요.
+
+**마크다운 메모** &mdash; 감정, 아이디어, 업무 노트를 자유롭게 기록하세요. 코드 하이라이팅, 수식, 다이어그램까지 지원합니다.
+
+**실시간 동기화** &mdash; 웹, 데스크톱, 모바일 어디서든 작성하면 모든 기기에 즉시 반영됩니다.
+
+**맥락 회상** &mdash; 지금 쓰는 내용과 관련된 과거 기록을 자동으로 찾아줍니다. 흩어진 생각이 하나로 연결됩니다.
+
+**나만의 공간** &mdash; 테마와 8가지 컬러 팔레트로 매일을 특별하게 꾸미세요.
+
+---
+
+## 보안
+
+**뚫리면 1억 보상** &mdash; 그만큼 자신 있습니다.
+
+- 개인정보 수집 0건. 이름, 전화번호, 주민번호 일절 묻지 않습니다.
+- 프리미엄 플랜은 종단간 암호화(E2E)로 서버조차 내용을 볼 수 없습니다.
+- 서버 접속 로그는 30일 후 자동 삭제됩니다.
+
+---
+
+
+## 데스크톱 앱
+
+브라우저 없이 바로 실행하세요. 웹 버전과 완전히 동기화됩니다.
+
+- [Windows 다운로드](https://github.com/drinkcode/today_godd_app/releases/download/v1.0.0/Setup.1.0.0.exe)
+- [Linux 다운로드](https://github.com/drinkcode/today_godd_app/releases/download/v1.0.0/gantt-desktop-1.0.0.tar.gz)
+- macOS &mdash; 곧 출시
+
+---
+

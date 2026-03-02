@@ -106,7 +106,7 @@
                     <pre style="margin: 0;">curl -X POST \
   -H "Authorization: Bearer gnt_YOUR_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"id":"task_1740000000000_a1b2c3d4e","name":"새 태스크","start":"2025-03-01","end":"2025-03-15","sortOrder":0}' \
+  -d '{"id":"task_1740000000000_a1b2c3d4e","name":"새 태스크","start":"2025-03-01","end":"2025-03-15","sortOrder":0,"tags":["업무","업무/프론트엔드"]}' \
   https://today.godd.app/api/files/PROJECT_ID/items/create</pre>
                 </div>
 
@@ -140,7 +140,7 @@ id="task_$(date +%s%3N)_$(cat /dev/urandom | tr -dc 'a-z0-9' | head -c 9)"</pre>
                     <pre style="margin: 0;">curl -X PATCH \
   -H "Authorization: Bearer gnt_YOUR_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"name":"수정된 태스크","color":"#FF6B6B"}' \
+  -d '{"name":"수정된 태스크","color":"#FF6B6B","tags":["완료","리뷰"]}' \
   https://today.godd.app/api/files/PROJECT_ID/items/TASK_ID</pre>
                 </div>
             </div>
@@ -176,6 +176,128 @@ id="task_$(date +%s%3N)_$(cat /dev/urandom | tr -dc 'a-z0-9' | head -c 9)"</pre>
   https://today.godd.app/api/files/PROJECT_ID/items/reorder</pre>
                 </div>
             </div>
+
+            <!-- 태그 구조 안내 -->
+            <div style="background: #f0f7ff; border: 1px solid #b3d4fc; border-radius: 8px; padding: 16px; margin: 0 0 36px;">
+                <p style="margin: 0 0 8px; font-weight: 600; color: #1a56db;">태그 계층 구조 안내</p>
+                <p style="margin: 0 0 8px; font-size: 14px;">태그는 <code>/</code>로 구분된 계층 구조를 지원합니다.</p>
+                <p style="margin: 0 0 8px; font-size: 13px; color: #555;">예시: <code>"업무"</code>, <code>"업무/프론트엔드"</code>, <code>"업무/프론트엔드/React"</code></p>
+                <ul style="margin: 8px 0 0; padding-left: 20px; font-size: 13px; color: #555;">
+                    <li>하위 태그를 추가하면 태그 사이드바에서 접을 수 있는 트리 구조로 표시됩니다.</li>
+                    <li>부모 태그를 선택하면 모든 하위 태그의 태스크도 함께 표시됩니다.</li>
+                </ul>
+            </div>
+
+            <!-- 태그 가중치 & 우선순위 안내 -->
+            <div style="background: #f0f7ff; border: 1px solid #b3d4fc; border-radius: 8px; padding: 16px; margin: 0 0 36px;">
+                <p style="margin: 0 0 12px; font-weight: 600; color: #1a56db;">태그 가중치 & 우선순위 안내</p>
+
+                <p style="margin: 0 0 4px; font-size: 14px; font-weight: 600;">태그 가중치 (Tag Weights) — 프로젝트 수준</p>
+                <ul style="margin: 4px 0 12px; padding-left: 20px; font-size: 13px; color: #555;">
+                    <li>각 태그에 0~100 사이의 가중치를 부여합니다.</li>
+                    <li>사이드바에서 가중치가 높은 태그가 먼저 표시됩니다.</li>
+                    <li>글로벌 우선순위 점수 계산 시 가중치가 클수록 해당 태그의 영향력이 커집니다.</li>
+                </ul>
+
+                <p style="margin: 0 0 4px; font-size: 14px; font-weight: 600;">태그 내 우선순위 (tagPriorities) — 태스크 수준</p>
+                <ul style="margin: 4px 0 12px; padding-left: 20px; font-size: 13px; color: #555;">
+                    <li>각 태스크가 특정 태그 내에서 몇 번째인지 나타내는 순위(rank)입니다. (0 = 최상위)</li>
+                    <li>태그 그룹 뷰에서 이 값으로 태스크를 정렬합니다.</li>
+                    <li>드래그 앤 드롭 또는 <code>reorder-tag-group</code> API로 변경할 수 있습니다.</li>
+                </ul>
+
+                <p style="margin: 0 0 4px; font-size: 14px; font-weight: 600;">글로벌 우선순위 점수</p>
+                <p style="margin: 0 0 4px; font-size: 13px; color: #555;">두 값을 조합하여 태스크별 글로벌 우선순위 점수를 계산합니다:</p>
+                <div style="background: #1e1e1e; color: #d4d4d4; border-radius: 6px; padding: 12px; font-family: monospace; font-size: 12px; margin: 4px 0 0; overflow-x: auto;">
+                    <pre style="margin: 0;">점수 = Σ (태그_가중치 × 정규화된_순위)
+정규화된_순위 = 1 − (rank / (해당_태그_태스크_수 − 1))
+
+예) "긴급" 태그: 가중치=10, 태스크 5개, 이 태스크의 rank=1
+    정규화된_순위 = 1 − (1/4) = 0.75
+    이 태그의 기여분 = 10 × 0.75 = 7.5</pre>
+                </div>
+            </div>
+
+            <!-- PUT reorder-tag-group -->
+            <div style="margin-bottom: 36px;">
+                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px;">
+                    <span style="background: #9c27b0; color: #fff; padding: 3px 10px; border-radius: 4px; font-size: 12px; font-weight: 700; font-family: monospace;">PUT</span>
+                    <code style="font-size: 14px;">/api/files/{project_id}/items/reorder-tag-group</code>
+                </div>
+                <p>특정 태그 내에서 태스크 순서를 재정렬합니다.</p>
+                <p style="color: #666; font-size: 13px;">권한: <code>read_write</code></p>
+                <p style="color: #e53935; font-size: 13px;">E2E 암호화 프로젝트에서는 사용 불가</p>
+                <div style="background: #1e1e1e; color: #d4d4d4; border-radius: 8px; padding: 16px; margin: 12px 0; font-family: monospace; font-size: 13px; overflow-x: auto;">
+                    <pre style="margin: 0;">curl -X PUT \
+  -H "Authorization: Bearer gnt_YOUR_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"tagPath":"업무","orderedTaskIds":["task_id_1","task_id_2","task_id_3"]}' \
+  https://today.godd.app/api/files/PROJECT_ID/items/reorder-tag-group</pre>
+                </div>
+                <table style="width: 100%; border-collapse: collapse; margin: 12px 0;">
+                    <thead>
+                        <tr style="background: #f5f5f5;">
+                            <th style="padding: 10px 12px; text-align: left; border: 1px solid #e0e0e0;">필드</th>
+                            <th style="padding: 10px 12px; text-align: left; border: 1px solid #e0e0e0;">타입</th>
+                            <th style="padding: 10px 12px; text-align: left; border: 1px solid #e0e0e0;">설명</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td style="padding: 8px 12px; border: 1px solid #e0e0e0;"><code>tagPath</code></td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">string</td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">재정렬할 태그의 전체 경로 (예: <code>"업무/프론트엔드"</code>)</td></tr>
+                        <tr><td style="padding: 8px 12px; border: 1px solid #e0e0e0;"><code>orderedTaskIds</code></td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">string[]</td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">원하는 순서대로 태스크 ID 배열</td></tr>
+                    </tbody>
+                </table>
+                <p style="font-size: 13px; color: #666;">응답: <code>{"success": true}</code></p>
+            </div>
+
+            <!-- GET tag-weights -->
+            <div style="margin-bottom: 36px;">
+                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px;">
+                    <span style="background: #4caf50; color: #fff; padding: 3px 10px; border-radius: 4px; font-size: 12px; font-weight: 700; font-family: monospace;">GET</span>
+                    <code style="font-size: 14px;">/api/files/{project_id}/tag-weights</code>
+                </div>
+                <p>프로젝트의 태그 가중치 목록을 조회합니다.</p>
+                <p style="color: #666; font-size: 13px;">권한: <code>read</code></p>
+                <div style="background: #1e1e1e; color: #d4d4d4; border-radius: 8px; padding: 16px; margin: 12px 0; font-family: monospace; font-size: 13px; overflow-x: auto;">
+                    <pre style="margin: 0;">curl -H "Authorization: Bearer gnt_YOUR_KEY" \
+  https://today.godd.app/api/files/PROJECT_ID/tag-weights</pre>
+                </div>
+                <p style="font-size: 13px; color: #666;">응답 예시:</p>
+                <div style="background: #1e1e1e; color: #d4d4d4; border-radius: 8px; padding: 16px; margin: 12px 0; font-family: monospace; font-size: 13px; overflow-x: auto;">
+                    <pre style="margin: 0;">[{"tagPath":"업무","weight":5},{"tagPath":"긴급","weight":10}]</pre>
+                </div>
+                <table style="width: 100%; border-collapse: collapse; margin: 12px 0;">
+                    <thead>
+                        <tr style="background: #f5f5f5;">
+                            <th style="padding: 10px 12px; text-align: left; border: 1px solid #e0e0e0;">필드</th>
+                            <th style="padding: 10px 12px; text-align: left; border: 1px solid #e0e0e0;">타입</th>
+                            <th style="padding: 10px 12px; text-align: left; border: 1px solid #e0e0e0;">설명</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td style="padding: 8px 12px; border: 1px solid #e0e0e0;"><code>tagPath</code></td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">string</td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">태그 전체 경로</td></tr>
+                        <tr><td style="padding: 8px 12px; border: 1px solid #e0e0e0;"><code>weight</code></td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">integer</td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">0~100 사이 가중치 (높을수록 사이드바에서 상위 노출, 우선순위 점수에 더 큰 영향)</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- PUT tag-weights -->
+            <div style="margin-bottom: 36px;">
+                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px;">
+                    <span style="background: #9c27b0; color: #fff; padding: 3px 10px; border-radius: 4px; font-size: 12px; font-weight: 700; font-family: monospace;">PUT</span>
+                    <code style="font-size: 14px;">/api/files/{project_id}/tag-weights</code>
+                </div>
+                <p>태그 가중치를 일괄 업데이트합니다.</p>
+                <p style="color: #666; font-size: 13px;">권한: <code>read_write</code></p>
+                <div style="background: #1e1e1e; color: #d4d4d4; border-radius: 8px; padding: 16px; margin: 12px 0; font-family: monospace; font-size: 13px; overflow-x: auto;">
+                    <pre style="margin: 0;">curl -X PUT \
+  -H "Authorization: Bearer gnt_YOUR_KEY" \
+  -H "Content-Type: application/json" \
+  -d '[{"tagPath":"업무","weight":5},{"tagPath":"긴급","weight":10}]' \
+  https://today.godd.app/api/files/PROJECT_ID/tag-weights</pre>
+                </div>
+                <p style="font-size: 13px; color: #666;">응답: <code>{"success": true}</code></p>
+            </div>
         </section>
 
         <!-- Task Object -->
@@ -200,6 +322,7 @@ id="task_$(date +%s%3N)_$(cat /dev/urandom | tr -dc 'a-z0-9' | head -c 9)"</pre>
                     <tr><td style="padding: 8px 12px; border: 1px solid #e0e0e0;"><code>end</code></td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">string</td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">종료일 (YYYY-MM-DD)</td></tr>
                     <tr><td style="padding: 8px 12px; border: 1px solid #e0e0e0;"><code>description</code></td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">string</td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">설명 (마크다운 지원)</td></tr>
                     <tr><td style="padding: 8px 12px; border: 1px solid #e0e0e0;"><code>tags</code></td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">string[]</td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">태그 배열</td></tr>
+                    <tr><td style="padding: 8px 12px; border: 1px solid #e0e0e0;"><code>tagPriorities</code></td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">object</td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">태그별 순위 — 각 태그 내에서의 정렬 위치 (0 = 최상위). 예: {"업무": 0, "긴급": 2}</td></tr>
                     <tr><td style="padding: 8px 12px; border: 1px solid #e0e0e0;"><code>pinToToday</code></td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">boolean</td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">오늘 고정 여부</td></tr>
                     <tr><td style="padding: 8px 12px; border: 1px solid #e0e0e0;"><code>pinToTop</code></td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">boolean</td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">상단 고정 여부</td></tr>
                     <tr><td style="padding: 8px 12px; border: 1px solid #e0e0e0;"><code>isCollapsed</code></td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">boolean</td><td style="padding: 8px 12px; border: 1px solid #e0e0e0;">그룹 접힘 상태</td></tr>

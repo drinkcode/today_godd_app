@@ -35,3 +35,7 @@ gantt_phoenix-*.tar
 npm-debug.log
 /assets/node_modules/
 
+# Electron
+/electron/node_modules/
+/electron/dist/
+

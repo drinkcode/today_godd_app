@@ -6700,7 +6700,7 @@ body.gantt-layout {
 /* 모바일 레이아웃 */
 @media (max-width: 768px) {
     .context-recall-card {
-        max-height: 200px;
+        max-height: 130px;
         border-radius: 12px 12px 0 0;
         min-width: auto;
     }

@@ -163,6 +163,7 @@ const createProjectManager = () => {
             { label: '새 프로젝트', icon: '➕', action: () => { closeProjectMenu(); showNewProjectModal(); }, disabled: false },
             { label: '프로젝트 설정', icon: '⚙️', action: () => { closeProjectMenu(); showProjectSettingsModal(); }, disabled: !hasCurrentProject },
             { label: '프로젝트 전체보기', icon: '📋', action: () => { closeProjectMenu(); window.location.href = '/projects'; }, disabled: false },
+            { label: 'ID로 접속', icon: '🔗', action: () => { closeProjectMenu(); showJoinByIdModal(); }, disabled: false },
         ];
 
         items.forEach(item => {
@@ -754,6 +755,84 @@ const createProjectManager = () => {
 
         // 프로젝트 목록 로드
         await loadProjectList();
+    };
+
+    /**
+     * 프로젝트 ID/URL 입력으로 접속하는 모달
+     */
+    const showJoinByIdModal = (): void => {
+        closeModal();
+
+        modalElement = createModalOverlay();
+        const modalContent = createModalContent();
+
+        modalContent.innerHTML = `
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2 style="margin: 0;">프로젝트 ID로 접속</h2>
+                <button class="project-modal-close" style="background:none;border:none;font-size:24px;cursor:pointer;color:#666;line-height:1;">&times;</button>
+            </div>
+            <p style="color:#666;font-size:14px;margin-bottom:16px;">
+                공유받은 프로젝트 ID 또는 URL을 입력하세요
+            </p>
+            <input type="text" id="join-project-id-input"
+                placeholder="프로젝트 ID 또는 URL 붙여넣기"
+                style="width:100%;padding:12px;border:1px solid #ddd;border-radius:8px;font-size:15px;box-sizing:border-box;">
+            <div id="join-project-error" style="color:#ef4444;font-size:13px;margin-top:8px;display:none;"></div>
+            <button id="join-project-btn" class="btn btn-primary" style="width:100%;margin-top:16px;padding:12px;">
+                접속하기
+            </button>
+        `;
+
+        modalElement.appendChild(modalContent);
+        document.body.appendChild(modalElement);
+        addStyles();
+
+        const input = modalContent.querySelector('#join-project-id-input') as HTMLInputElement;
+        const errorDiv = modalContent.querySelector('#join-project-error') as HTMLElement;
+        const joinBtn = modalContent.querySelector('#join-project-btn') as HTMLButtonElement;
+        const closeBtn = modalContent.querySelector('.project-modal-close') as HTMLButtonElement;
+
+        const extractProjectId = (value: string): string => {
+            const trimmed = value.trim();
+            const urlMatch = trimmed.match(/\/project\/([^\/\s?#]+)/);
+            if (urlMatch) return urlMatch[1];
+            return trimmed;
+        };
+
+        const handleJoin = async () => {
+            const projectId = extractProjectId(input.value);
+            if (!projectId) {
+                errorDiv.textContent = '프로젝트 ID를 입력해주세요.';
+                errorDiv.style.display = 'block';
+                return;
+            }
+
+            joinBtn.disabled = true;
+            joinBtn.textContent = '접속 중...';
+            errorDiv.style.display = 'none';
+
+            try {
+                closeModal();
+                await selectProject(projectId);
+            } catch (error: any) {
+                const msg = error?.message || '프로젝트에 접속할 수 없습니다.';
+                if (!msg.includes('비밀번호')) {
+                    showJoinByIdModal();
+                    const newError = document.querySelector('#join-project-error') as HTMLElement;
+                    const newInput = document.querySelector('#join-project-id-input') as HTMLInputElement;
+                    if (newError) {
+                        newError.textContent = '존재하지 않는 프로젝트이거나 접속할 수 없습니다.';
+                        newError.style.display = 'block';
+                    }
+                    if (newInput) newInput.value = projectId;
+                }
+            }
+        };
+
+        joinBtn.addEventListener('click', handleJoin);
+        input.addEventListener('keypress', (e) => { if (e.key === 'Enter') handleJoin(); });
+        closeBtn.addEventListener('click', () => closeModal());
+        input.focus();
     };
 
     // 하위 호환성 별칭

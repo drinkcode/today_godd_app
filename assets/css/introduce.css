@@ -1381,6 +1381,205 @@ body.intro-layout {
     background: rgba(255, 64, 129, 0.5);
 }
 
+/* ========== 데스크톱 앱 다운로드 섹션 ========== */
+.intro-download {
+    padding: 5rem 2rem;
+    max-width: 1100px;
+    margin: 0 auto;
+    text-align: center;
+}
+
+.intro-download-content {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3rem;
+    align-items: center;
+    margin-top: 3rem;
+    text-align: left;
+}
+
+/* 윈도우 프레임 미리보기 */
+.intro-download-preview {
+    display: flex;
+    justify-content: center;
+}
+
+.download-window-frame {
+    width: 100%;
+    max-width: 400px;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #fff;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.1);
+    border: 1px solid var(--color-gray-200, #e5e7eb);
+}
+
+.download-window-titlebar {
+    height: 36px;
+    background: var(--color-gray-100, #f3f4f6);
+    border-bottom: 1px solid var(--color-gray-200, #e5e7eb);
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    justify-content: space-between;
+}
+
+.download-window-title {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--color-gray-600, #6b7280);
+}
+
+.download-window-controls {
+    display: flex;
+    gap: 8px;
+}
+
+.win-btn {
+    font-size: 0.7rem;
+    color: var(--color-gray-400, #9ca3af);
+    line-height: 1;
+}
+
+.win-btn.close:hover {
+    color: #ef4444;
+}
+
+.download-window-body {
+    padding: 1rem;
+    min-height: 160px;
+    background: var(--color-gray-50, #f9fafb);
+}
+
+/* 미니 간트 차트 */
+.download-gantt-mini {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.dg-row {
+    display: flex;
+    align-items: center;
+    height: 22px;
+    position: relative;
+}
+
+.dg-label {
+    width: 60px;
+    height: 8px;
+    background: var(--color-gray-200, #e5e7eb);
+    border-radius: 4px;
+    flex-shrink: 0;
+}
+
+.dg-bar {
+    position: absolute;
+    height: 16px;
+    border-radius: 4px;
+    opacity: 0.85;
+}
+
+/* 다운로드 버튼 영역 */
+.intro-download-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.25rem;
+}
+
+.download-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 1.1rem;
+    padding: 0.9rem 2.2rem;
+}
+
+.download-btn.btn-disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+.download-icon {
+    flex-shrink: 0;
+}
+
+.download-version {
+    font-size: 0.8rem;
+    color: var(--color-gray-500, #6b7280);
+}
+
+/* 플랫폼 선택 */
+.download-platforms {
+    display: flex;
+    gap: 0.75rem;
+}
+
+.download-platform-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.75rem 1.25rem;
+    border-radius: 12px;
+    border: 1px solid var(--color-gray-200, #e5e7eb);
+    background: white;
+    color: var(--color-gray-600, #6b7280);
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-size: 0.8rem;
+    position: relative;
+}
+
+.download-platform-btn:hover {
+    border-color: var(--color-gray-300, #d1d5db);
+    background: var(--color-gray-50, #f9fafb);
+}
+
+.download-platform-btn.active {
+    border-color: var(--theme-primary, #FF4081);
+    background: rgba(255, 64, 129, 0.05);
+    color: var(--theme-primary, #FF4081);
+}
+
+.download-platform-btn.disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.coming-soon-badge {
+    font-size: 0.6rem;
+    background: var(--color-gray-200, #e5e7eb);
+    padding: 1px 6px;
+    border-radius: 8px;
+    color: var(--color-gray-500, #6b7280);
+    white-space: nowrap;
+}
+
+/* 기능 목록 */
+.download-features-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    margin-top: 0.5rem;
+}
+
+.download-feature-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.9rem;
+    color: var(--color-gray-600, #6b7280);
+}
+
+.download-feature-check {
+    color: var(--theme-primary, #FF4081);
+    font-weight: 700;
+    font-size: 0.85rem;
+}
+
 /* ========== 반응형 ========== */
 @media (max-width: 768px) {
     .intro-hero h1 {
@@ -1397,6 +1596,32 @@ body.intro-layout {
 
     .intro-feature-grid {
         grid-template-columns: 1fr;
+    }
+
+    .intro-download {
+        padding: 3rem 1.25rem;
+    }
+
+    .intro-download-content {
+        grid-template-columns: 1fr;
+        gap: 2rem;
+    }
+
+    .intro-download-preview {
+        order: 2;
+    }
+
+    .intro-download-actions {
+        order: 1;
+    }
+
+    .download-window-frame {
+        max-width: 320px;
+    }
+
+    .download-platforms {
+        flex-wrap: wrap;
+        justify-content: center;
     }
 
     .demo-browser-frame {

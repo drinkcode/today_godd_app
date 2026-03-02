@@ -67,12 +67,13 @@ defmodule GanttPhoenix.Projects.Project do
   end
 
   defp auto_set_premium(changeset) do
-    if get_field(changeset, :premium_plan) in ["pro", "lifetime"] do
-      changeset
-    else
-      is_public = get_field(changeset, :is_public) || false
-      require_password = get_field(changeset, :require_password_for_access) || false
-      put_change(changeset, :is_premium, !is_public || require_password)
+    cond do
+      get_field(changeset, :premium_plan) in ["pro", "lifetime"] -> changeset
+      get_field(changeset, :is_premium) -> changeset
+      true ->
+        is_public = get_field(changeset, :is_public) || false
+        require_password = get_field(changeset, :require_password_for_access) || false
+        put_change(changeset, :is_premium, !is_public || require_password)
     end
   end
 
