@@ -15,6 +15,11 @@ defmodule GanttPhoenix.Members.Member do
     field :member_dek_iv, :binary
     field :member_kek_salt, :binary
 
+    # PBKDF2 hashing fields
+    field :token_hash_pbkdf2, :binary
+    field :token_salt, :binary
+    field :hash_version, :integer, default: 2
+
     belongs_to :project, GanttPhoenix.Projects.Project, type: :string
 
     timestamps(type: :utc_datetime)
@@ -22,8 +27,8 @@ defmodule GanttPhoenix.Members.Member do
 
   def changeset(member, attrs) do
     member
-    |> cast(attrs, [:project_id, :name, :color, :role, :token_hash, :token_prefix])
-    |> validate_required([:project_id, :name, :token_hash, :token_prefix])
+    |> cast(attrs, [:project_id, :name, :color, :role, :token_hash, :token_prefix, :token_hash_pbkdf2, :token_salt, :hash_version])
+    |> validate_required([:project_id, :name, :token_prefix])
     |> validate_inclusion(:role, ["owner", "editor", "viewer"])
     |> unique_constraint(:token_hash)
   end

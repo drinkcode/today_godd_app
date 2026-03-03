@@ -54,6 +54,34 @@ defmodule GanttPhoenix.Tasks.TaskItem do
     task_item
     |> cast(attrs, @required_fields ++ @optional_fields)
     |> validate_required(@required_fields)
+    |> validate_length(:name, max: 500)
+    |> validate_length(:description, max: 50_000)
+    |> validate_length(:id, max: 255)
+    |> validate_length(:project_id, max: 255)
+    |> validate_length(:parent_id, max: 255)
+    |> validate_date_format(:start_date)
+    |> validate_date_format(:end_date)
+    |> validate_hex_color(:color)
+  end
+
+  defp validate_date_format(changeset, field) do
+    validate_change(changeset, field, fn _, value ->
+      if is_nil(value) or Regex.match?(~r/^\d{4}-\d{2}-\d{2}$/, value) do
+        []
+      else
+        [{field, "must be in YYYY-MM-DD format"}]
+      end
+    end)
+  end
+
+  defp validate_hex_color(changeset, field) do
+    validate_change(changeset, field, fn _, value ->
+      if is_nil(value) or Regex.match?(~r/^#[0-9A-Fa-f]{6}$/, value) do
+        []
+      else
+        [{field, "must be a valid hex color"}]
+      end
+    end)
   end
 
   def update_changeset(task_item, attrs) do

@@ -9,7 +9,8 @@ defmodule GanttPhoenixWeb.BackupController do
   # ===========================================================================
 
   def create(conn, %{"project_id" => project_id, "_json" => items}) when is_list(items) do
-    with {:ok, _project} <- fetch_project(project_id) do
+    with {:ok, _project} <- fetch_project(project_id),
+         :ok <- check_owner_access(conn, project_id) do
       case Backups.create_backup(project_id, items) do
         {:ok, backup} ->
           conn
@@ -22,6 +23,8 @@ defmodule GanttPhoenixWeb.BackupController do
           |> json(%{error: "Backup failed: #{inspect(reason)}"})
       end
     else
+      {:error, :unauthorized} ->
+        conn |> put_status(:forbidden) |> json(%{error: "Owner access required"})
       {:error, :not_found} ->
         conn |> put_status(:not_found) |> json(%{error: "Project not found"})
     end
@@ -29,7 +32,8 @@ defmodule GanttPhoenixWeb.BackupController do
 
   # sendBeacon fallback: body가 raw JSON string으로 올 수 있음
   def create(conn, %{"project_id" => project_id}) do
-    with {:ok, _project} <- fetch_project(project_id) do
+    with {:ok, _project} <- fetch_project(project_id),
+         :ok <- check_owner_access(conn, project_id) do
       {:ok, body, conn} = Plug.Conn.read_body(conn)
 
       case Jason.decode(body) do
@@ -52,6 +56,8 @@ defmodule GanttPhoenixWeb.BackupController do
           |> json(%{error: "Invalid backup data"})
       end
     else
+      {:error, :unauthorized} ->
+        conn |> put_status(:forbidden) |> json(%{error: "Owner access required"})
       {:error, :not_found} ->
         conn |> put_status(:not_found) |> json(%{error: "Project not found"})
     end
@@ -62,10 +68,13 @@ defmodule GanttPhoenixWeb.BackupController do
   # ===========================================================================
 
   def index(conn, %{"project_id" => project_id}) do
-    with {:ok, _project} <- fetch_project(project_id) do
+    with {:ok, _project} <- fetch_project(project_id),
+         :ok <- check_owner_access(conn, project_id) do
       backups = Backups.list_backups(project_id)
       json(conn, backups)
     else
+      {:error, :unauthorized} ->
+        conn |> put_status(:forbidden) |> json(%{error: "Owner access required"})
       {:error, :not_found} ->
         conn |> put_status(:not_found) |> json(%{error: "Project not found"})
     end
@@ -75,14 +84,16 @@ defmodule GanttPhoenixWeb.BackupController do
   # GET /api/projects/:project_id/backups/:id
   # ===========================================================================
 
-  def show(conn, %{"project_id" => _project_id, "id" => id}) do
-    case Backups.get_backup(id) do
+  def show(conn, %{"project_id" => project_id, "id" => id}) do
+    with backup when not is_nil(backup) <- Backups.get_backup(id),
+         :ok <- check_owner_access(conn, project_id) do
+      json(conn, %{id: backup.id, project_id: backup.project_id, items: backup.items,
+                    task_count: backup.task_count, inserted_at: backup.inserted_at})
+    else
       nil ->
         conn |> put_status(:not_found) |> json(%{error: "Backup not found"})
-
-      backup ->
-        json(conn, %{id: backup.id, project_id: backup.project_id, items: backup.items,
-                      task_count: backup.task_count, inserted_at: backup.inserted_at})
+      {:error, :unauthorized} ->
+        conn |> put_status(:forbidden) |> json(%{error: "Owner access required"})
     end
   end
 
@@ -96,6 +107,22 @@ defmodule GanttPhoenixWeb.BackupController do
       {:ok, project}
     rescue
       Ecto.NoResultsError -> {:error, :not_found}
+    end
+  end
+
+  defp check_owner_access(conn, project_id) do
+    authorized = get_session(conn, :authorized_projects) || []
+    pw_verified = get_session(conn, :password_verified_projects) || []
+    member_sessions = get_session(conn, :member_sessions) || %{}
+    member_info = Map.get(member_sessions, project_id)
+    api_key_project = conn.assigns[:api_key_project_id]
+
+    cond do
+      project_id in pw_verified -> :ok
+      member_info != nil and member_info.role != "owner" -> {:error, :unauthorized}
+      project_id in authorized -> :ok
+      api_key_project == project_id -> :ok
+      true -> {:error, :unauthorized}
     end
   end
 end

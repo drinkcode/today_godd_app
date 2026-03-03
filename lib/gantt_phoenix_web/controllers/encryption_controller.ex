@@ -31,7 +31,8 @@ defmodule GanttPhoenixWeb.EncryptionController do
   # POST /api/projects/:id/enable-e2e
   def enable(conn, %{"id" => id} = params) do
     with {:ok, project} <- fetch_project(id),
-         :ok <- check_authorization(conn, project) do
+         :ok <- check_authorization(conn, project),
+         :ok <- validate_encryption_params(params) do
       attrs = %{
         encrypted_dek: safe_base64_decode(params["encryptedDek"]),
         dek_iv: safe_base64_decode(params["dekIv"]),
@@ -57,6 +58,8 @@ defmodule GanttPhoenixWeb.EncryptionController do
         conn |> put_status(:not_found) |> json(%{error: "Project not found"})
       {:error, :unauthorized} ->
         conn |> put_status(:forbidden) |> json(%{error: "Access denied"})
+      {:error, msg} when is_binary(msg) ->
+        conn |> put_status(:bad_request) |> json(%{error: msg})
     end
   end
 
@@ -116,6 +119,25 @@ defmodule GanttPhoenixWeb.EncryptionController do
   end
 
   # Private helpers
+
+  defp validate_encryption_params(params) do
+    iterations = params["kekIterations"] || 100_000
+
+    cond do
+      iterations < 100_000 ->
+        {:error, "kekIterations must be at least 100,000"}
+      iterations > 1_000_000 ->
+        {:error, "kekIterations must be at most 1,000,000"}
+      !is_binary(params["encryptedDek"]) ->
+        {:error, "encryptedDek is required"}
+      !is_binary(params["dekIv"]) ->
+        {:error, "dekIv is required"}
+      !is_binary(params["kekSalt"]) ->
+        {:error, "kekSalt is required"}
+      true ->
+        :ok
+    end
+  end
 
   defp fetch_project(project_id) do
     try do

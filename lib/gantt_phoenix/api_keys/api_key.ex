@@ -12,6 +12,11 @@ defmodule GanttPhoenix.ApiKeys.ApiKey do
     field :last_used_at, :utc_datetime
     field :revoked_at, :utc_datetime
 
+    # PBKDF2 hashing fields
+    field :key_hash_pbkdf2, :binary
+    field :key_salt, :binary
+    field :hash_version, :integer, default: 2
+
     belongs_to :project, GanttPhoenix.Projects.Project
 
     timestamps(type: :utc_datetime)
@@ -19,8 +24,8 @@ defmodule GanttPhoenix.ApiKeys.ApiKey do
 
   def changeset(api_key, attrs) do
     api_key
-    |> cast(attrs, [:project_id, :key_hash, :key_prefix, :permission])
-    |> validate_required([:project_id, :key_hash, :key_prefix, :permission])
+    |> cast(attrs, [:project_id, :key_hash, :key_prefix, :permission, :key_hash_pbkdf2, :key_salt, :hash_version])
+    |> validate_required([:project_id, :key_prefix, :permission])
     |> validate_inclusion(:permission, ["read", "read_write"])
     |> unique_constraint(:project_id, name: :api_keys_project_id_active_index)
   end

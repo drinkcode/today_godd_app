@@ -6,14 +6,6 @@
 import { API_POSTGRES_BASE } from './constants';
 import { fetchEncryptionMeta, initializeEncryption, persistDEKToSession } from './crypto';
 
-interface PostgresConfig {
-    host: string;
-    port: number;
-    database: string;
-    user: string;
-    password: string;
-}
-
 /**
  * PostgreSQL API Service 팩토리 함수
  * @description 클로저를 이용하여 상태를 캡슐화하고 this 없이 DB API 기능 제공
@@ -22,15 +14,6 @@ const createPostgresApiService = () => {
     /* ===== 상태 (클로저로 캡슐화) ===== */
 
     let currentProjectId: string | null = null;
-
-    // PostgreSQL 접속 정보
-    const config: PostgresConfig = {
-        host: '192.168.0.4',
-        port: 30432,
-        database: 'gantt',
-        user: 'drinkcode',
-        password: 'Q!t7mXp^Lw29#Ks@@@'
-    };
 
     // Node.js 백엔드 서버 URL (PostgreSQL 프록시 역할)
     const baseUrl = window.location.origin + API_POSTGRES_BASE;

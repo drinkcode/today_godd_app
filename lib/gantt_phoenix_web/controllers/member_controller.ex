@@ -8,7 +8,7 @@ defmodule GanttPhoenixWeb.MemberController do
   # ===========================================================================
 
   def index(conn, %{"id" => project_id}) do
-    with :ok <- check_access(conn, project_id) do
+    with :ok <- check_owner_access(conn, project_id) do
       members = Members.list_members(project_id)
 
       json(conn, %{
@@ -221,18 +221,6 @@ defmodule GanttPhoenixWeb.MemberController do
   # ===========================================================================
   # Private helpers
   # ===========================================================================
-
-  # 프로젝트 접근 권한 (멤버 포함 누구나)
-  defp check_access(conn, project_id) do
-    authorized = get_session(conn, :authorized_projects) || []
-    api_key_project = conn.assigns[:api_key_project_id]
-
-    if project_id in authorized or api_key_project == project_id do
-      :ok
-    else
-      {:error, :unauthorized}
-    end
-  end
 
   # owner 전용 (비밀번호 인증 우선, 멤버 세션은 그 다음)
   defp check_owner_access(conn, project_id) do

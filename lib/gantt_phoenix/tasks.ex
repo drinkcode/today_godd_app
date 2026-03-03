@@ -60,28 +60,35 @@ defmodule GanttPhoenix.Tasks do
   def reorder_items(_project_id, []), do: {:ok, 0}
 
   def reorder_items(project_id, items_order) when is_list(items_order) do
-    values =
+    # SECURITY: Use parameterized VALUES to prevent SQL injection
+    {placeholders, params} =
       items_order
-      |> Enum.map(fn item ->
+      |> Enum.with_index(1)
+      |> Enum.reduce({[], []}, fn {item, index}, {ph_acc, param_acc} ->
         id = item["id"] || to_string(item[:id])
         sort = item["sort_order"] || item[:sort_order]
         parent = normalize_parent_id(item["parent_id"] || item[:parent_id])
-        parent_sql = if parent, do: "'#{String.replace(parent, "'", "''")}'", else: "NULL"
-        safe_id = String.replace(id, "'", "''")
-        "('#{safe_id}', #{sort}, #{parent_sql})"
+
+        # Build placeholders: ($2, $3, $4), ($5, $6, $7), ($8, $9, $10), ...
+        base_idx = index * 3 - 1
+        placeholder = "($#{base_idx}, $#{base_idx + 1}, $#{base_idx + 2})"
+
+        {[placeholder | ph_acc], [id, sort, parent | param_acc]}
       end)
-      |> Enum.join(", ")
+
+    values_clause = placeholders |> Enum.reverse() |> Enum.join(", ")
+    all_params = [project_id | Enum.reverse(params)]
 
     Repo.query(
       """
       UPDATE task_items ti
-      SET sort_order = v.sort_order,
-          parent_id = v.parent_id::text,
+      SET sort_order = v.sort_order::integer,
+          parent_id = v.parent_id,
           updated_at = NOW()
-      FROM (VALUES #{values}) AS v(id, sort_order, parent_id)
+      FROM (VALUES #{values_clause}) AS v(id, sort_order, parent_id)
       WHERE ti.id = v.id AND ti.project_id = $1
       """,
-      [project_id]
+      all_params
     )
   end
 
@@ -299,15 +306,21 @@ defmodule GanttPhoenix.Tasks do
   def reorder_tag_group(_project_id, _tag_path, []), do: {:ok, 0}
 
   def reorder_tag_group(project_id, tag_path, ordered_task_ids) when is_list(ordered_task_ids) do
-    # 단일 SQL로 N개 작업의 tag_priorities를 일괄 업데이트 (N+1 제거)
-    values =
+    # SECURITY: Use parameterized VALUES to prevent SQL injection
+    {placeholders, params} =
       ordered_task_ids
       |> Enum.with_index()
-      |> Enum.map(fn {id, rank} ->
-        safe_id = String.replace(id, "'", "''")
-        "('#{safe_id}', #{rank})"
+      |> Enum.reduce({[], []}, fn {id, rank}, {ph_acc, param_acc} ->
+        # Build placeholders: ($3, $4), ($5, $6), ($7, $8), ...
+        # $1 = project_id, $2 = [tag_path]
+        base_idx = length(param_acc) + 3
+        placeholder = "($#{base_idx}, $#{base_idx + 1})"
+
+        {[placeholder | ph_acc], [id, rank | param_acc]}
       end)
-      |> Enum.join(", ")
+
+    values_clause = placeholders |> Enum.reverse() |> Enum.join(", ")
+    all_params = [project_id, [tag_path] | Enum.reverse(params)]
 
     Repo.query(
       """
@@ -315,13 +328,13 @@ defmodule GanttPhoenix.Tasks do
       SET tag_priorities = jsonb_set(
             COALESCE(tag_priorities, '{}')::jsonb,
             $2::text[],
-            to_jsonb(v.rank)
+            to_jsonb(v.rank::integer)
           ),
           updated_at = NOW()
-      FROM (VALUES #{values}) AS v(id, rank)
+      FROM (VALUES #{values_clause}) AS v(id, rank)
       WHERE task_items.id = v.id AND task_items.project_id = $1
       """,
-      [project_id, [tag_path]]
+      all_params
     )
   end
 

@@ -10,6 +10,7 @@ declare const marked: {
   use: (options: any) => void;
 } | undefined;
 
+import DOMPurify from 'dompurify';
 import { registerInlineTagExtension } from './inlineTagSyntax';
 import { registerColorExtensions } from './colorMarkdown';
 import { decryptRenderedImages } from './imageDecrypt';
@@ -67,7 +68,20 @@ function renderMarkdownContent(): void {
       for (let i = 0; i < extra; i++) result += '&nbsp;\n\n';
       return result;
     });
-    el.innerHTML = marked.parse(processed);
+    el.innerHTML = DOMPurify.sanitize(marked.parse(processed), {
+      ALLOWED_TAGS: [
+        'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'br', 'hr',
+        'strong', 'em', 'u', 's', 'mark', 'code', 'pre',
+        'ul', 'ol', 'li', 'blockquote', 'a', 'img',
+        'table', 'thead', 'tbody', 'tr', 'th', 'td',
+        'div', 'span', 'sup', 'sub', 'iframe'
+      ],
+      ALLOWED_ATTR: [
+        'href', 'src', 'alt', 'title', 'class', 'style',
+        'data-tag', 'data-tags', 'frameborder', 'allowfullscreen', 'allow'
+      ],
+      ALLOW_DATA_ATTR: true
+    });
     decryptRenderedImages(el);
     renderMermaidBlocks(el);
     if (typeof hljs !== 'undefined') {
