@@ -1,5 +1,5 @@
 import { phoenixSocket } from './phoenix_socket';
-import { loadTasksOrder, isRecentlySaved, getSearchEngine } from './data';
+import { loadTasksOrder, isRecentlySaved, isReorderRecentlySaved, getSearchEngine } from './data';
 import { renderGantt } from './render';
 import { state } from './config';
 import { isE2EEnabled, isInitialized as isCryptoInitialized, decryptTask } from './crypto';
@@ -68,6 +68,10 @@ export async function initRealtimeSync(projectId: string, password?: string, tok
 
             // 작업 순서 변경 이벤트 수신 (전체 리로드 필요)
             onTasksReordered: async (payload) => {
+                if (isReorderRecentlySaved()) {
+                    console.log('[SyncManager] reorder 자기 에코 건너뜀');
+                    return;
+                }
                 console.log('[SyncManager] 작업 순서 변경 이벤트 수신:', payload);
                 reloadTasksFromServer();
             }

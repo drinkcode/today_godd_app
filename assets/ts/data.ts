@@ -94,6 +94,14 @@ const pendingRecallUpdates = new Set<string>();
 const recentlySavedTaskIds = new Map<string, number>(); // taskId → expiry timestamp
 const SELF_ECHO_GUARD_MS = 3000;
 
+// 자기 에코 방지: reorder 전용 가드
+let reorderEchoGuardUntil = 0;
+
+/** 최근 이 클라이언트에서 reorder를 저장했는지 확인 (자기 에코 방지) */
+export function isReorderRecentlySaved(): boolean {
+    return Date.now() < reorderEchoGuardUntil;
+}
+
 /** 최근 이 클라이언트에서 저장했거나 저장 대기 중인 태스크인지 확인 (자기 에코 방지) */
 export function isRecentlySaved(taskId: string): boolean {
     // 현재 dirty 상태 (저장 대기 중 — 로컬이 최신)
@@ -238,6 +246,9 @@ async function flushReorder(): Promise<void> {
 
     if (changedItems.length === 0) return;
 
+    // fetch 전에 가드 설정 (broadcast가 응답보다 먼저 올 수 있으므로)
+    reorderEchoGuardUntil = Date.now() + SELF_ECHO_GUARD_MS;
+
     try {
         const response = await fetch(`${apiUrl}/items/reorder`, {
             method: 'PUT',
@@ -247,6 +258,7 @@ async function flushReorder(): Promise<void> {
 
         if (response.ok) {
             snapshotOrder();
+            reorderEchoGuardUntil = Date.now() + SELF_ECHO_GUARD_MS;
         } else {
             console.error(`Reorder failed: ${response.status}`);
             dirtyReorder = true;

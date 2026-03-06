@@ -15,7 +15,7 @@ import { state } from './config';
 import { MOBILE_BREAKPOINT, LS_KEY_TAG_SORT_MODE } from './constants';
 import { markDirtyTask, saveTagWeightsDebounced, saveTagGroupReorder, getDefaultValues, getSearchEngine } from './data';
 import { addTask, deleteSelectedTasks, getTaskIdsByTag } from './tasks';
-import { reorderTasksForHierarchy, isTaskEffectivelyVisible, getTaskDepth, convertYouTubeLinks } from './utils';
+import { reorderTasksForHierarchy, applyPinToTopWithChildren, isTaskEffectivelyVisible, getTaskDepth, convertYouTubeLinks } from './utils';
 import { decryptRenderedImages } from './imageDecrypt';
 import { renderMermaidBlocks } from './mermaidRenderer';
 import { isHtmlContent, isMhtmlContent, parseMhtml, renderHtmlPreview } from './htmlRenderer';
@@ -179,7 +179,7 @@ export function initMobileEditor(): void {
     }) as EventListener);
 
     if (state.tasks.length > 0) {
-        const ordered = reorderTasksForHierarchy(state.tasks);
+        const ordered = applyPinToTopWithChildren(reorderTasksForHierarchy(state.tasks));
         if (ordered.length > 0) {
             loadTaskInEditor(ordered[0].id);
         }
@@ -415,7 +415,7 @@ export function renderSidebarList(): void {
         return;
     }
 
-    const orderedTasks = reorderTasksForHierarchy(state.tasks);
+    const orderedTasks = applyPinToTopWithChildren(reorderTasksForHierarchy(state.tasks));
     const tasksMap = new Map(state.tasks.map(t => [t.id, t]));
 
     orderedTasks.forEach(task => {
@@ -1594,7 +1594,7 @@ function setupMobileActionSheet(): void {
         currentEditingTaskId = null;
 
         if (state.tasks.length > 0) {
-            const ordered = reorderTasksForHierarchy(state.tasks);
+            const ordered = applyPinToTopWithChildren(reorderTasksForHierarchy(state.tasks));
             loadTaskInEditor(ordered[0].id);
         } else {
             showEmptyState();
@@ -2183,7 +2183,7 @@ export function refreshMobileEditor(): void {
         }
     } else if (state.tasks.length > 0) {
         // 데이터 로드 후 자동으로 첫 번째 작업 선택
-        const ordered = reorderTasksForHierarchy(state.tasks);
+        const ordered = applyPinToTopWithChildren(reorderTasksForHierarchy(state.tasks));
         if (ordered.length > 0) {
             loadTaskInEditor(ordered[0].id);
         }

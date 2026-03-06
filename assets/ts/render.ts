@@ -1,6 +1,6 @@
 import type { Task, ElementConfig } from './types';
 import { state, DAY_WIDTH, ROW_HEIGHT, INDENT_WIDTH, BUFFER_SIZE, DEFAULT_CALENDAR_SETTINGS } from './config';
-import { formatDate, addDaysToDate, dateDiffInDays, getTaskDepth, isTaskEffectivelyVisible, reorderTasksForHierarchy, updateAllGroupDates, calculateGroupDates, getTasksDateRange, calculateBaselineVisualPosition, createElement, getBlockToMove, scrollToDate, updateBaselineAfterGroupToggle } from './utils';
+import { formatDate, addDaysToDate, dateDiffInDays, getTaskDepth, isTaskEffectivelyVisible, reorderTasksForHierarchy, applyPinToTopWithChildren, updateAllGroupDates, calculateGroupDates, getTasksDateRange, calculateBaselineVisualPosition, createElement, getBlockToMove, scrollToDate, updateBaselineAfterGroupToggle } from './utils';
 import { getDefaultValues, markDirtyTask } from './data';
 import { selectTask, updateSelectionUI, enableTaskSelection, addEventListenersToGroupItems, addEventListenersToTaskActions } from './tasks';
 import { enableTimeLineDragAndDrop, enableTaskListDragAndDrop, enableTagGroupDragAndDrop } from './dragdrop';
@@ -241,7 +241,7 @@ export function renderGantt(): void {
         if (state.isTagGroupingActive) {
             state.allTasksReordered = reorderTasksForTagGrouping(state.tasks, state.selectedTagPath);
         } else {
-            state.allTasksReordered = reorderTasksForHierarchy(state.tasks);
+            state.allTasksReordered = applyPinToTopWithChildren(reorderTasksForHierarchy(state.tasks));
         }
 
         // 글로벌 우선순위 정렬 모드

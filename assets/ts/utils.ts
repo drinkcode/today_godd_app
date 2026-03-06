@@ -263,20 +263,42 @@ export function reorderTasksForHierarchy(taskArray: Task[]): Task[] {
         return true;
     });
 
-    // pinToTop이 true인 작업/그룹을 최상단으로 이동
-    const pinnedTasks: Task[] = [];
-    const unpinnedTasks: Task[] = [];
+    return uniqueList;
+}
 
-    for (const task of uniqueList) {
-        if (task.pinToTop) {
-            pinnedTasks.push(task);
-        } else {
-            unpinnedTasks.push(task);
+/**
+ * pinToTop 그룹의 하위 작업들도 함께 최상단에 배치합니다.
+ * reorderTasksForHierarchy 이후 렌더 경로에서만 사용합니다.
+ * @param taskList - 계층 순서로 정렬된 작업 배열
+ * @returns pinToTop 그룹과 그 자식들이 함께 상단에 배치된 배열
+ */
+export function applyPinToTopWithChildren(taskList: Task[]): Task[] {
+    const pinToTopRoots = taskList.filter(t => t.pinToTop);
+    if (pinToTopRoots.length === 0) return taskList;
+
+    // 부모→자식 맵 구축 (taskList 순서 유지)
+    const childrenMap = new Map<string, Task[]>();
+    for (const task of taskList) {
+        if (task.parentId) {
+            if (!childrenMap.has(task.parentId)) childrenMap.set(task.parentId, []);
+            childrenMap.get(task.parentId)!.push(task);
         }
     }
 
-    // pinToTop 작업들을 최상단에 배치
-    return [...pinnedTasks, ...unpinnedTasks];
+    // 각 pinToTop 루트의 서브트리를 DFS로 수집
+    const pinnedIds = new Set<string>();
+    const pinnedBlocks: Task[] = [];
+    function collectSubtree(task: Task): void {
+        if (pinnedIds.has(task.id)) return;
+        pinnedIds.add(task.id);
+        pinnedBlocks.push(task);
+        const children = childrenMap.get(task.id);
+        if (children) children.forEach(c => collectSubtree(c));
+    }
+    pinToTopRoots.forEach(root => collectSubtree(root));
+
+    const unpinned = taskList.filter(t => !pinnedIds.has(t.id));
+    return [...pinnedBlocks, ...unpinned];
 }
 
 // ====================================
@@ -599,7 +621,7 @@ export function calculateBaselineVisualPosition(allTasks: Task[]): number | null
     }
 
     // 렌더링과 동일한 방식으로 작업을 계층 구조에 따라 재정렬
-    const reorderedTasks = reorderTasksForHierarchy(allTasks);
+    const reorderedTasks = applyPinToTopWithChildren(reorderTasksForHierarchy(allTasks));
     const tasksMap = new Map(reorderedTasks.map(task => [task.id, task]));
 
     // 접힌 그룹을 고려하여 현재 보이는 작업들만 가져오기

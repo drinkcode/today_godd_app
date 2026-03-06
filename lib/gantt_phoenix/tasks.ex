@@ -66,14 +66,14 @@ defmodule GanttPhoenix.Tasks do
       |> Enum.with_index(1)
       |> Enum.reduce({[], []}, fn {item, index}, {ph_acc, param_acc} ->
         id = item["id"] || to_string(item[:id])
-        sort = item["sort_order"] || item[:sort_order]
+        sort = to_string(item["sort_order"] || item[:sort_order])
         parent = normalize_parent_id(item["parent_id"] || item[:parent_id])
 
         # Build placeholders: ($2, $3, $4), ($5, $6, $7), ($8, $9, $10), ...
         base_idx = index * 3 - 1
         placeholder = "($#{base_idx}, $#{base_idx + 1}, $#{base_idx + 2})"
 
-        {[placeholder | ph_acc], [id, sort, parent | param_acc]}
+        {[placeholder | ph_acc], [parent, sort, id | param_acc]}
       end)
 
     values_clause = placeholders |> Enum.reverse() |> Enum.join(", ")
