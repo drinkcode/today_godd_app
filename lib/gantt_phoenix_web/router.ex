@@ -110,6 +110,8 @@ defmodule GanttPhoenixWeb.Router do
     # Payments
     post "/payments/orders", PaymentController, :create_order
     post "/payments/billing-auth", PaymentController, :create_billing_auth
+    post "/payments/test-order", PaymentController, :create_test_order
+    post "/payments/test-billing-auth", PaymentController, :create_test_billing_auth
 
     # Subscriptions
     post "/subscriptions/cancel", PaymentController, :cancel_subscription

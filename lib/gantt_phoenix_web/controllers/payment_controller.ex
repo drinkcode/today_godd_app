@@ -48,6 +48,46 @@ defmodule GanttPhoenixWeb.PaymentController do
     end
   end
 
+  def success(conn, %{"paymentKey" => payment_key, "orderId" => "TEST_" <> _ = order_id, "amount" => amount_str}) do
+    # 테스트 주문: DB 작업 없이 토스 승인만 수행
+    try do
+      amount = String.to_integer(amount_str)
+
+      case TossPayments.confirm_payment(payment_key, order_id, amount) do
+        {:ok, toss_response} ->
+          test_payment = %{
+            order_id: order_id,
+            amount: amount,
+            project_id: "test-pricing-page",
+            plan: "lifetime",
+            method: toss_response["method"],
+            status: "DONE"
+          }
+
+          conn
+          |> put_root_layout(html: {GanttPhoenixWeb.Layouts, :introduce})
+          |> assign(:page_title, "결제 완료 (테스트) - 오행시")
+          |> render(:success, payment: test_payment)
+
+        {:error, %{body: body}} ->
+          conn
+          |> put_root_layout(html: {GanttPhoenixWeb.Layouts, :introduce})
+          |> render(:fail, error_message: body["message"] || "결제 승인에 실패했습니다.")
+
+        _other ->
+          conn
+          |> put_root_layout(html: {GanttPhoenixWeb.Layouts, :introduce})
+          |> render(:fail, error_message: "결제 승인 중 알 수 없는 오류가 발생했습니다.")
+      end
+    rescue
+      e ->
+        conn
+        |> put_root_layout(html: {GanttPhoenixWeb.Layouts, :introduce})
+        |> assign(:page_title, "결제 실패 - 오행시")
+        |> render(:fail, error_message: "테스트 결제 처리 중 오류: #{Exception.message(e)}")
+    end
+  end
+
   def success(conn, %{"paymentKey" => payment_key, "orderId" => order_id, "amount" => amount_str}) do
     amount = String.to_integer(amount_str)
     payment = Payments.get_payment_by_order_id(order_id)
@@ -131,6 +171,46 @@ defmodule GanttPhoenixWeb.PaymentController do
         clientKey: TossPayments.client_key(),
         customerKey: project_id
       })
+    end
+  end
+
+  def billing_success(conn, %{"authKey" => auth_key, "customerKey" => "test-pricing-page" = customer_key}) do
+    # 테스트 빌링: 토스 빌링키 발급만 수행, DB 저장 건너뜀
+    try do
+      case TossPayments.issue_billing_key(auth_key, customer_key) do
+        {:ok, billing_response} ->
+          now = DateTime.utc_now() |> DateTime.truncate(:second)
+          period_end = DateTime.add(now, 30, :day) |> DateTime.truncate(:second)
+          card = billing_response["card"] || %{}
+
+          conn
+          |> put_root_layout(html: {GanttPhoenixWeb.Layouts, :introduce})
+          |> assign(:page_title, "구독 시작 (테스트) - 오행시")
+          |> render(:billing_success,
+            project_id: customer_key,
+            amount: Payments.plan_amount("pro"),
+            card_company: card["company"] || "테스트",
+            card_number: card["number"] || "****",
+            period_end: period_end
+          )
+
+        {:error, %{body: body}} ->
+          conn
+          |> put_root_layout(html: {GanttPhoenixWeb.Layouts, :introduce})
+          |> assign(:page_title, "구독 실패 - 오행시")
+          |> render(:fail, error_message: body["message"] || "빌링키 발급에 실패했습니다.")
+
+        _other ->
+          conn
+          |> put_root_layout(html: {GanttPhoenixWeb.Layouts, :introduce})
+          |> render(:fail, error_message: "빌링키 발급 중 알 수 없는 오류가 발생했습니다.")
+      end
+    rescue
+      e ->
+        conn
+        |> put_root_layout(html: {GanttPhoenixWeb.Layouts, :introduce})
+        |> assign(:page_title, "구독 실패 - 오행시")
+        |> render(:fail, error_message: "테스트 결제 처리 중 오류: #{Exception.message(e)}")
     end
   end
 
@@ -247,6 +327,35 @@ defmodule GanttPhoenixWeb.PaymentController do
           }
         })
     end
+  end
+
+  # ===========================================================================
+  # 테스트용 (프로젝트 인증 없이 바로 결제창 테스트)
+  # ===========================================================================
+
+  @test_project_id "test-pricing-page"
+
+  def create_test_order(conn, %{"plan" => plan}) when plan in ["pro", "lifetime"] do
+    amount = Payments.plan_amount(plan)
+    order_id = "TEST_#{System.system_time(:millisecond)}"
+
+    json(conn, %{
+      orderId: order_id,
+      amount: amount,
+      orderName: Payments.plan_name(plan),
+      clientKey: TossPayments.client_key()
+    })
+  end
+
+  def create_test_order(conn, _params) do
+    conn |> put_status(400) |> json(%{error: "plan 파라미터가 필요합니다 (pro 또는 lifetime)"})
+  end
+
+  def create_test_billing_auth(conn, _params) do
+    json(conn, %{
+      clientKey: TossPayments.client_key(),
+      customerKey: @test_project_id
+    })
   end
 
   # ===========================================================================

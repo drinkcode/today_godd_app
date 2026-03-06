@@ -174,7 +174,7 @@
                 </ul>
 
                 <div class="pricing-card-footer">
-                    <button type="button" class="pricing-btn pricing-btn-primary" onclick="openCheckout('pro')">Pro 시작하기</button>
+                    <button type="button" class="pricing-btn pricing-btn-primary" id="proBuyBtn" onclick="directCheckout('pro', this)">Pro 시작하기</button>
                 </div>
             </div>
 
@@ -255,7 +255,7 @@
                 </ul>
 
                 <div class="pricing-card-footer">
-                    <button type="button" class="pricing-btn pricing-btn-lifetime" onclick="openCheckout('lifetime')">평생 이용권 구매</button>
+                    <button type="button" class="pricing-btn pricing-btn-lifetime" id="lifetimeBuyBtn" onclick="directCheckout('lifetime', this)">평생 이용권 구매</button>
                 </div>
             </div>
 
@@ -490,6 +490,68 @@
         </div>
     </div>
 </div>
+
+<script>
+// 테스트용: 모달 없이 바로 토스 결제창 호출
+window.directCheckout = async function(plan, btn) {
+    var originalText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '처리 중...';
+
+    var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    var csrf = csrfMeta ? csrfMeta.content : '';
+
+    try {
+        if (plan === 'lifetime') {
+            var resp = await fetch('/api/payments/test-order', {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf },
+                body: JSON.stringify({ plan: 'lifetime' })
+            });
+            var order = await resp.json();
+            if (!resp.ok) throw new Error(order.error || '주문 생성 실패');
+
+            var tossPayments = TossPayments(order.clientKey);
+            var payment = tossPayments.payment({ customerKey: 'test-pricing-page' });
+
+            await payment.requestPayment({
+                method: 'CARD',
+                amount: { currency: 'KRW', value: order.amount },
+                orderId: order.orderId,
+                orderName: order.orderName,
+                successUrl: window.location.origin + '/payments/success',
+                failUrl: window.location.origin + '/payments/fail'
+            });
+        } else {
+            var resp = await fetch('/api/payments/test-billing-auth', {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf },
+                body: JSON.stringify({})
+            });
+            var data = await resp.json();
+            if (!resp.ok) throw new Error(data.error || '인증 정보 가져오기 실패');
+
+            var tossPayments = TossPayments(data.clientKey);
+            var payment = tossPayments.payment({ customerKey: data.customerKey });
+
+            await payment.requestBillingAuth({
+                method: 'CARD',
+                successUrl: window.location.origin + '/billing/success',
+                failUrl: window.location.origin + '/billing/fail'
+            });
+        }
+    } catch (e) {
+        if (e.code !== 'USER_CANCEL' && e.message) {
+            alert(e.message);
+        }
+    } finally {
+        btn.disabled = false;
+        btn.textContent = originalText;
+    }
+};
+</script>
 
 <script>
 (function() {
@@ -809,6 +871,7 @@
         </div>
         <div class="intro-footer-info">
             <p>운영자: 김희중 | 이메일: hayannun3471@gmail.com | 연락처: 010-5856-6743</p>
+            <p>사업자 번호: 257-58-00816 | 주소: 인천광역시 미추홀구 소성로282번길 13-8</p>
             <p>&copy; 2025 오행시. All rights reserved.</p>
         </div>
     </div>
