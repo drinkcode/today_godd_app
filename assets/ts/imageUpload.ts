@@ -48,12 +48,18 @@ const createImageUploader = () => {
          * @param {File} file - 업로드할 파일 객체
          * @returns {Promise<UploadResponse>} 업로드 결과
          */
-        uploadImage: async (file: File): Promise<UploadResponse> => {
+        uploadImage: async (file: File, token?: string): Promise<UploadResponse> => {
             const formData = new FormData();
             formData.append('file', file);
 
+            const headers: HeadersInit = {};
+            if (token) {
+                headers['Authorization'] = `Bearer ${token}`;
+            }
+
             const response = await fetch(uploadUrl, {
                 method: 'POST',
+                headers,
                 body: formData
             });
 
@@ -177,6 +183,11 @@ export async function handleImageUpload(file: File, editor: EditorLike, containe
         let mediaUrl: string;
         const filename = file.name;
 
+        // 현재 프로젝트의 파일 업로드 토큰 가져오기 (localStorage 캐시 → 백엔드 fetch)
+        const { postgresApi } = await import('./postgresApi');
+        const projectId = postgresApi.getCurrentProject();
+        const fileUploadToken = projectId ? await postgresApi.fetchFileUploadToken(projectId) : undefined;
+
         if (e2e) {
             // E2E: 클라이언트에서 암호화 후 업로드
             const arrayBuffer = await file.arrayBuffer();
@@ -186,12 +197,12 @@ export async function handleImageUpload(file: File, editor: EditorLike, containe
                 `enc_${Date.now()}.bin`,
                 { type: 'application/octet-stream' }
             );
-            const response = await imageUploader.uploadImage(encryptedFile);
+            const response = await imageUploader.uploadImage(encryptedFile, fileUploadToken);
             if (!response.success) throw new Error('업로드 실패');
             mediaUrl = `${imageUploader.getImageUrl(response.file_id)}#enckey=${key}`;
         } else {
             // 비E2E: 기존 평문 업로드
-            const response = await imageUploader.uploadImage(file);
+            const response = await imageUploader.uploadImage(file, fileUploadToken);
             if (!response.success) throw new Error('업로드 실패');
             mediaUrl = imageUploader.getImageUrl(response.file_id);
         }

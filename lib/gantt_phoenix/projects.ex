@@ -7,6 +7,7 @@ defmodule GanttPhoenix.Projects do
   alias GanttPhoenix.Repo
 
   alias GanttPhoenix.Projects.Project
+  alias GanttPhoenix.FileUploadService
 
   @doc """
   Returns the list of public projects (or projects where is_public is not false).
@@ -239,6 +240,51 @@ defmodule GanttPhoenix.Projects do
         else
           {:error, :invalid_password}
         end
+    end
+  end
+
+  # ===========================================================================
+  # File Upload Token
+  # ===========================================================================
+
+  @doc "Store file upload token and token ID for a project."
+  def set_file_upload_token(project_id, token, token_id) do
+    case Repo.get(Project, project_id) do
+      nil ->
+        {:error, :not_found}
+
+      project ->
+        result =
+          project
+          |> Ecto.Changeset.change(%{file_upload_token: token, file_upload_token_id: token_id})
+          |> Repo.update()
+
+        case result do
+          {:ok, _} -> GanttPhoenix.Cache.invalidate_project(project_id)
+          _ -> :ok
+        end
+
+        result
+    end
+  end
+
+  @doc "Ensure a project has a file upload token. Creates one lazily if missing."
+  def ensure_file_upload_token(%Project{file_upload_token: token} = project) when not is_nil(token) do
+    {:ok, token}
+  end
+
+  def ensure_file_upload_token(%Project{} = project) do
+    quota = FileUploadService.default_quota(project.is_premium)
+
+    case FileUploadService.create_token("project-#{project.id}", quota) do
+      {:ok, %{token: token, id: token_id}} ->
+        set_file_upload_token(project.id, token, token_id)
+        {:ok, token}
+
+      {:error, reason} ->
+        require Logger
+        Logger.warning("File upload token creation failed for project #{project.id}: #{inspect(reason)}")
+        {:error, reason}
     end
   end
 

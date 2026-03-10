@@ -34,6 +34,8 @@ export const lsKeyBaselineData = (pid: string) => `ganttBaselineData_${pid}`;
 export const lsKeyEditUnlocked = (pid: string) => `ganttEditUnlocked_${pid}`;
 export const getProjectToken = (pid: string): string | undefined =>
     localStorage.getItem(`project_token_${pid}`) || undefined;
+export const getFileUploadToken = (pid: string): string | undefined =>
+    localStorage.getItem(`file_upload_token_${pid}`) || undefined;
 
 // ===== 태그 사이드바 localStorage 키 =====
 export const LS_KEY_TAG_SIDEBAR_OPEN = 'ganttTagSidebarOpen';

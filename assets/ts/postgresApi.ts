@@ -45,6 +45,33 @@ const createPostgresApiService = () => {
         },
 
         /**
+         * 파일 업로드 토큰 가져오기 (localStorage 캐시 → 백엔드 fetch)
+         */
+        fetchFileUploadToken: async (projectId: string): Promise<string | undefined> => {
+            const cached = localStorage.getItem(`file_upload_token_${projectId}`);
+            if (cached) return cached;
+
+            try {
+                const response = await fetch(`${window.location.origin}/api/projects/${projectId}/file-upload-token`, {
+                    method: 'GET',
+                    credentials: 'include',
+                });
+
+                if (!response.ok) return undefined;
+
+                const data = await response.json();
+                if (data.file_upload_token) {
+                    localStorage.setItem(`file_upload_token_${projectId}`, data.file_upload_token);
+                    return data.file_upload_token;
+                }
+                return undefined;
+            } catch (error) {
+                console.error('파일 업로드 토큰 가져오기 실패:', error);
+                return undefined;
+            }
+        },
+
+        /**
          * 단일 프로젝트 정보 가져오기 (공개/비공개 무관)
          */
         getProjectInfo: async (projectId: string): Promise<any> => {
@@ -142,6 +169,9 @@ const createPostgresApiService = () => {
                 if (result.success && result.project) {
                     currentProjectId = result.project.id;
                     localStorage.setItem('currentProjectId', result.project.id);
+                    if (result.file_upload_token) {
+                        localStorage.setItem(`file_upload_token_${result.project.id}`, result.file_upload_token);
+                    }
                 }
                 return result;
             } catch (error) {
@@ -179,6 +209,9 @@ const createPostgresApiService = () => {
                     localStorage.setItem('currentProjectId', projectId);
                     if (result.token) {
                         localStorage.setItem(`project_token_${projectId}`, result.token);
+                    }
+                    if (result.file_upload_token) {
+                        localStorage.setItem(`file_upload_token_${projectId}`, result.file_upload_token);
                     }
 
                     // E2E 암호화 초기화: 인증 성공 후 비밀번호로 DEK 언래핑

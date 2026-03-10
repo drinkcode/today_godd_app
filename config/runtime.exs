@@ -29,6 +29,11 @@ if toss_secret_key = System.get_env("TOSS_SECRET_KEY") do
   config :gantt_phoenix, :toss_secret_key, toss_secret_key
 end
 
+# File Upload Service
+if file_upload_admin_key = System.get_env("FILE_UPLOAD_ADMIN_KEY") do
+  config :gantt_phoenix, :file_upload_admin_key, file_upload_admin_key
+end
+
 if config_env() == :prod do
   database_url =
     System.get_env("DATABASE_URL") ||

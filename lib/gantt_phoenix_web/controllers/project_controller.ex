@@ -4,6 +4,9 @@ defmodule GanttPhoenixWeb.ProjectController do
   alias GanttPhoenix.Projects
   alias GanttPhoenix.Projects.Project
   alias GanttPhoenix.RateLimiter
+  alias GanttPhoenix.FileUploadService
+
+  require Logger
 
   action_fallback GanttPhoenixWeb.FallbackController
 
@@ -42,11 +45,26 @@ defmodule GanttPhoenixWeb.ProjectController do
       pw_verified = get_session(conn, :password_verified_projects) || []
       pw_verified = [project.id | Enum.reject(pw_verified, &(&1 == project.id))] |> Enum.take(10)
 
+      # 파일 업로드 토큰 생성
+      file_upload_token =
+        case FileUploadService.create_token("project-#{project.id}", FileUploadService.default_quota(project.is_premium)) do
+          {:ok, %{token: token, id: token_id}} ->
+            Projects.set_file_upload_token(project.id, token, token_id)
+            token
+
+          {:error, reason} ->
+            Logger.warning("File upload token creation failed for project #{project.id}: #{inspect(reason)}")
+            nil
+        end
+
+      response = %{success: true, project: project}
+      response = if file_upload_token, do: Map.put(response, :file_upload_token, file_upload_token), else: response
+
       conn
       |> put_session(:authorized_projects, authorized)
       |> put_session(:password_verified_projects, pw_verified)
       |> put_status(:created)
-      |> json(%{success: true, project: project})
+      |> json(response)
     end
   end
 
@@ -92,11 +110,15 @@ defmodule GanttPhoenixWeb.ProjectController do
             pw_verified = [id | Enum.reject(pw_verified, &(&1 == id))] |> Enum.take(10)
 
             token = generate_project_token(id)
+            file_upload_token = get_file_upload_token(project)
+
+            response = %{success: true, project: project, token: token}
+            response = if file_upload_token, do: Map.put(response, :file_upload_token, file_upload_token), else: response
 
             conn
             |> put_session(:authorized_projects, authorized)
             |> put_session(:password_verified_projects, pw_verified)
-            |> json(%{success: true, project: project, token: token})
+            |> json(response)
 
           {:error, :invalid_password} ->
             case RateLimiter.record_failed_attempt(id, client_ip) do
@@ -140,8 +162,10 @@ defmodule GanttPhoenixWeb.ProjectController do
           |> json(%{error: "비밀번호가 필요합니다.", requiresPassword: true})
         else
           token = generate_project_token(id)
+          file_upload_token = get_file_upload_token(project)
           member_info = Map.get(member_sessions, id)
           response = %{success: true, project: project, token: token}
+          response = if file_upload_token, do: Map.put(response, :file_upload_token, file_upload_token), else: response
           response = if member_info, do: Map.put(response, :member, member_info), else: response
           json(conn, response)
         end
@@ -159,10 +183,14 @@ defmodule GanttPhoenixWeb.ProjectController do
             # Password not required for external access - store in session and allow access
             authorized = [id | Enum.reject(authorized, &(&1 == id))] |> Enum.take(10)
             token = generate_project_token(id)
+            file_upload_token = get_file_upload_token(project)
+
+            response = %{success: true, project: project, token: token}
+            response = if file_upload_token, do: Map.put(response, :file_upload_token, file_upload_token), else: response
 
             conn
             |> put_session(:authorized_projects, authorized)
-            |> json(%{success: true, project: project, token: token})
+            |> json(response)
 
           _project ->
             # Password required for external access
@@ -305,6 +333,11 @@ defmodule GanttPhoenixWeb.ProjectController do
       password = String.trim(password)
       case Projects.authenticate_project(id, password) do
         {:ok, project} ->
+          # 외부 파일 업로드 토큰 정리 (비동기)
+          if project.file_upload_token_id do
+            Task.start(fn -> FileUploadService.delete_token(project.file_upload_token_id) end)
+          end
+
           case Projects.delete_project(project) do
             {:ok, _project} ->
               # Remove from authorized list
@@ -374,8 +407,44 @@ defmodule GanttPhoenixWeb.ProjectController do
     |> json(%{error: "썸네일 URL이 필요합니다."})
   end
 
+  def file_upload_token(conn, %{"id" => id}) do
+    authorized = get_session(conn, :authorized_projects) || []
+
+    if id in authorized do
+      try do
+        project = Projects.get_project!(id)
+        token = get_file_upload_token(project)
+
+        if token do
+          json(conn, %{file_upload_token: token})
+        else
+          conn
+          |> put_status(:service_unavailable)
+          |> json(%{error: "파일 업로드 토큰 생성에 실패했습니다."})
+        end
+      rescue
+        Ecto.NoResultsError ->
+          conn
+          |> put_status(:not_found)
+          |> json(%{error: "프로젝트를 찾을 수 없습니다."})
+      end
+    else
+      conn
+      |> put_status(:forbidden)
+      |> json(%{error: "프로젝트에 대한 권한이 없습니다."})
+    end
+  end
+
   defp generate_project_token(project_id) do
     Phoenix.Token.sign(GanttPhoenixWeb.Endpoint, "project_auth", project_id)
+  end
+
+  defp get_file_upload_token(%Project{file_upload_token: token}) when not is_nil(token), do: token
+  defp get_file_upload_token(%Project{} = project) do
+    case Projects.ensure_file_upload_token(project) do
+      {:ok, token} -> token
+      {:error, _} -> nil
+    end
   end
 
   defp get_client_ip(conn) do

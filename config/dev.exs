@@ -84,3 +84,7 @@ config :phoenix_live_view, :debug_heex_annotations, true
 config :gantt_phoenix,
   toss_client_key: "test_ck_ALnQvDd2VJPa9OzQKx1e8Mj7X41m",
   toss_secret_key: "test_sk_0RnYX2w532oL17WNWZwkVNeyqApQ"
+
+# File Upload Service
+config :gantt_phoenix,
+  file_upload_admin_key: "changeme-set-this-to-a-random-64-char-string"

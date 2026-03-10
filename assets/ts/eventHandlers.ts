@@ -184,8 +184,15 @@ export async function captureThumbnail(): Promise<void> {
         const formData = new FormData();
         formData.append('file', blob, 'thumbnail.png');
 
+        const projectId = postgresApi?.getCurrentProject();
+        const fileUploadToken = projectId ? await postgresApi.fetchFileUploadToken(projectId) : undefined;
+        const uploadHeaders: HeadersInit = {};
+        if (fileUploadToken) {
+            uploadHeaders['Authorization'] = `Bearer ${fileUploadToken}`;
+        }
+
         const uploadResponse = await fetch('https://fileupload.godd.app/api/upload', {
-            method: 'POST', body: formData
+            method: 'POST', headers: uploadHeaders, body: formData
         });
 
         if (!uploadResponse.ok) throw new Error(`Upload failed: ${uploadResponse.statusText}`);
@@ -202,7 +209,6 @@ export async function captureThumbnail(): Promise<void> {
         const thumbnailUrl = `https://fileupload.godd.app/api/files/${fileId}/download`;
         console.log('[Upload] Generated thumbnail URL:', thumbnailUrl);
 
-        const projectId = postgresApi?.getCurrentProject();
         if (projectId) {
             await updateProjectThumbnail(projectId, thumbnailUrl);
             console.log('✅ 썸네일 업데이트 완료:', thumbnailUrl);
