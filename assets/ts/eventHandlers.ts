@@ -195,7 +195,11 @@ export async function captureThumbnail(): Promise<void> {
             method: 'POST', headers: uploadHeaders, body: formData
         });
 
-        if (!uploadResponse.ok) throw new Error(`Upload failed: ${uploadResponse.statusText}`);
+        if (!uploadResponse.ok) {
+            const status = uploadResponse.status;
+            if (status === 413) throw new Error('저장 용량 초과');
+            throw new Error(`Upload failed (${status}): ${uploadResponse.statusText}`);
+        }
 
         const uploadResult = await uploadResponse.json();
         console.log('[Upload] Upload response:', uploadResult);

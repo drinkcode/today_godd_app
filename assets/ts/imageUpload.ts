@@ -64,7 +64,18 @@ const createImageUploader = () => {
             });
 
             if (!response.ok) {
-                throw new Error(`업로드 실패: ${response.statusText}`);
+                let detail = response.statusText;
+                try {
+                    const body = await response.text();
+                    if (body) detail = body;
+                } catch { /* ignore */ }
+
+                if (response.status === 413) {
+                    throw new Error('저장 용량을 초과했습니다. 관리자에게 문의하세요.');
+                } else if (response.status === 401) {
+                    throw new Error('업로드 인증에 실패했습니다. 페이지를 새로고침 해주세요.');
+                }
+                throw new Error(`업로드 실패 (${response.status}): ${detail}`);
             }
 
             return await response.json();
