@@ -80,10 +80,14 @@ config :phoenix, :plug_init_mode, :runtime
 # Include HEEx debug annotations as HTML comments in rendered markup
 config :phoenix_live_view, :debug_heex_annotations, true
 
-# Toss Payments 테스트 키 (TODO: 실제 테스트 키로 교체)
+# NICE Payments 키 (테스트/운영 키를 여기에 입력)
 config :gantt_phoenix,
-  toss_client_key: "test_ck_ALnQvDd2VJPa9OzQKx1e8Mj7X41m",
-  toss_secret_key: "test_sk_0RnYX2w532oL17WNWZwkVNeyqApQ"
+  nice_client_id: "R2_12121673b36546039fc71336bc79dcca",
+  nice_secret_key: "af839b88278e4b26985aa8684a995d5c",
+  # 정기결제(빌링) 전용 MID — NICE에서 발급 후 교체 필요
+  # 빌링 MID 없으면 일반 MID로 폴백 (빌링 테스트 불가)
+  nice_billing_client_id: "",
+  nice_billing_secret_key: ""
 
 # File Upload Service
 config :gantt_phoenix,

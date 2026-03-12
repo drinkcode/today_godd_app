@@ -2,7 +2,7 @@ defmodule GanttPhoenix.BillingScheduler do
   use GenServer
   require Logger
 
-  alias GanttPhoenix.{Payments, Projects, Subscriptions, TossPayments}
+  alias GanttPhoenix.{Payments, Projects, Subscriptions, NicePayments}
 
   @check_interval :timer.minutes(15)
 
@@ -37,18 +37,17 @@ defmodule GanttPhoenix.BillingScheduler do
       order_id = Payments.generate_billing_order_id(subscription.project_id)
       order_name = Payments.plan_name("pro")
 
-      case TossPayments.charge_billing_key(
+      case NicePayments.charge_billing(
         subscription.billing_key,
-        subscription.customer_key,
-        amount,
         order_id,
+        amount,
         order_name
       ) do
         {:ok, charge_response} ->
           now = DateTime.utc_now() |> DateTime.truncate(:second)
           period_end = DateTime.add(now, 30, :day) |> DateTime.truncate(:second)
 
-          payment_key = charge_response["paymentKey"]
+          payment_key = charge_response["tid"]
           Payments.create_billing_payment(subscription.project_id, order_id, amount, payment_key, charge_response)
           Subscriptions.record_charge_success(subscription, now, period_end)
           Projects.activate_premium(subscription.project_id, "pro", period_end)

@@ -15,7 +15,7 @@ defmodule GanttPhoenix.Payments.Payment do
     field :method, :string
     field :approved_at, :utc_datetime
     field :cancelled_at, :utc_datetime
-    field :toss_response, :map
+    field :pg_response, :map
 
     timestamps(type: :utc_datetime)
   end
@@ -31,12 +31,12 @@ defmodule GanttPhoenix.Payments.Payment do
 
   def confirm_changeset(payment, attrs) do
     payment
-    |> cast(attrs, [:payment_key, :status, :method, :approved_at, :toss_response])
+    |> cast(attrs, [:payment_key, :status, :method, :approved_at, :pg_response])
     |> validate_required([:payment_key, :status])
   end
 
   def fail_changeset(payment, attrs) do
     payment
-    |> cast(attrs, [:status, :toss_response])
+    |> cast(attrs, [:status, :pg_response])
   end
 end

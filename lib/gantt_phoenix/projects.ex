@@ -53,6 +53,7 @@ defmodule GanttPhoenix.Projects do
         is_public: p.is_public,
         require_password_for_access: p.require_password_for_access,
         is_premium: p.is_premium,
+        premium_plan: p.premium_plan,
         e2e_enabled: p.e2e_enabled,
         created_at: p.created_at,
         thumbnail_url: p.thumbnail_url

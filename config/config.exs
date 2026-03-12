@@ -10,8 +10,10 @@ import Config
 config :gantt_phoenix,
   ecto_repos: [GanttPhoenix.Repo],
   generators: [timestamp_type: :utc_datetime],
-  toss_client_key: System.get_env("TOSS_CLIENT_KEY") || "test_ck_ALnQvDd2VJPa9OzQKx1e8Mj7X41m",
-  toss_secret_key: System.get_env("TOSS_SECRET_KEY") || "test_sk_0RnYX2w532oL17WNWZwkVNeyqApQ"
+  nice_client_id: System.get_env("NICE_CLIENT_ID") || "",
+  nice_secret_key: System.get_env("NICE_SECRET_KEY") || "",
+  nice_billing_client_id: System.get_env("NICE_BILLING_CLIENT_ID") || "",
+  nice_billing_secret_key: System.get_env("NICE_BILLING_SECRET_KEY") || ""
 
 # Configures the endpoint
 config :gantt_phoenix, GanttPhoenixWeb.Endpoint,

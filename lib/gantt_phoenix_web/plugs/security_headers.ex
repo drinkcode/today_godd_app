@@ -1,14 +1,14 @@
 defmodule GanttPhoenixWeb.Plugs.SecurityHeaders do
   @moduledoc """
-  Custom security headers plug that allows Toss Payments integration.
+  Custom security headers plug that allows NICE Payments integration.
 
   This plug replaces Phoenix's default `put_secure_browser_headers` to customize
   the Content Security Policy (CSP) while maintaining other security headers.
 
   The CSP is configured to allow:
-  - Toss Payments SDK scripts from js.tosspayments.com
-  - Toss Payments iframes from *.tosspayments.com
-  - API calls to api.tosspayments.com
+  - NICE Payments SDK scripts from pay.nicepay.co.kr
+  - NICE Payments iframes from *.nicepay.co.kr
+  - API calls to api.nicepay.co.kr
   """
   import Plug.Conn
 
@@ -23,12 +23,12 @@ defmodule GanttPhoenixWeb.Plugs.SecurityHeaders do
   defp put_csp_header(conn) do
     csp_value = [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.tosspayments.com",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://pay.nicepay.co.kr",
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: https:",
       "font-src 'self' data:",
-      "frame-src https://*.tosspayments.com",
-      "connect-src 'self' https://api.tosspayments.com wss://today.godd.app"
+      "frame-src https://*.nicepay.co.kr",
+      "connect-src 'self' https://api.nicepay.co.kr wss://today.godd.app"
     ] |> Enum.join("; ")
 
     put_resp_header(conn, "content-security-policy", csp_value)

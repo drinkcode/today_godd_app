@@ -18,7 +18,7 @@ defmodule GanttPhoenix.Subscriptions.Subscription do
     field :last_charged_at, :utc_datetime
     field :retry_count, :integer, default: 0
     field :cancelled_at, :utc_datetime
-    field :toss_response, :map
+    field :pg_response, :map
 
     timestamps(type: :utc_datetime)
   end
@@ -28,7 +28,7 @@ defmodule GanttPhoenix.Subscriptions.Subscription do
     |> cast(attrs, [
       :project_id, :billing_key, :customer_key, :card_company, :card_number,
       :status, :current_period_start, :current_period_end, :next_charge_at,
-      :last_charged_at, :retry_count, :cancelled_at, :toss_response
+      :last_charged_at, :retry_count, :cancelled_at, :pg_response
     ])
     |> validate_required([:project_id, :billing_key, :customer_key])
     |> validate_inclusion(:status, ["active", "cancelled", "expired"])

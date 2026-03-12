@@ -16,6 +16,14 @@ defmodule GanttPhoenixWeb.Router do
     plug GanttPhoenixWeb.Plugs.ApiKeyAuth
   end
 
+  # NICE Payments return URL — 나이스 서버가 POST하므로 CSRF 보호 제외
+  pipeline :nice_callback do
+    plug :accepts, ["html"]
+    plug :fetch_session
+    plug :fetch_flash
+    plug :put_root_layout, html: {GanttPhoenixWeb.Layouts, :root}
+  end
+
   scope "/", GanttPhoenixWeb do
     pipe_through :browser
 
@@ -37,15 +45,19 @@ defmodule GanttPhoenixWeb.Router do
     post "/project/:project_id/authenticate", TaskDetailController, :authenticate
 
     # Payments
-    get "/payments/success", PaymentController, :success
     get "/payments/fail", PaymentController, :fail
 
-    # Billing (Pro 구독)
-    get "/billing/success", PaymentController, :billing_success
-    get "/billing/fail", PaymentController, :billing_fail
+    # Billing (Pro 구독) — 레거시 URL 호환
+    get "/billing/fail", PaymentController, :fail
 
     # Sitemap
     get "/sitemap.xml", SitemapController, :index
+  end
+
+  # NICE Payments 콜백 (CSRF 제외)
+  scope "/", GanttPhoenixWeb do
+    pipe_through :nice_callback
+    post "/payments/nice-return", PaymentController, :nice_return
   end
 
   # API routes
@@ -110,9 +122,9 @@ defmodule GanttPhoenixWeb.Router do
 
     # Payments
     post "/payments/orders", PaymentController, :create_order
-    post "/payments/billing-auth", PaymentController, :create_billing_auth
+    post "/payments/register-billing", PaymentController, :register_billing
     post "/payments/test-order", PaymentController, :create_test_order
-    post "/payments/test-billing-auth", PaymentController, :create_test_billing_auth
+    post "/payments/test-register-billing", PaymentController, :register_test_billing
 
     # Subscriptions
     post "/subscriptions/cancel", PaymentController, :cancel_subscription

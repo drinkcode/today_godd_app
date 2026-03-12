@@ -60,7 +60,7 @@ defmodule GanttPhoenix.Payments do
     Repo.exists?(query)
   end
 
-  def create_billing_payment(project_id, order_id, amount, payment_key, toss_response) do
+  def create_billing_payment(project_id, order_id, amount, payment_key, pg_response) do
     now = DateTime.utc_now() |> DateTime.truncate(:second)
 
     %Payment{}
@@ -73,9 +73,9 @@ defmodule GanttPhoenix.Payments do
     |> Payment.confirm_changeset(%{
       payment_key: payment_key,
       status: "DONE",
-      method: toss_response["method"],
-      approved_at: parse_datetime(toss_response["approvedAt"]) || now,
-      toss_response: toss_response
+      method: pg_response["method"] || pg_response["payMethod"],
+      approved_at: parse_datetime(pg_response["approvedAt"]) || now,
+      pg_response: pg_response
     })
     |> Repo.insert()
   end

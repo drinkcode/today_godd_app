@@ -20,13 +20,22 @@ if System.get_env("PHX_SERVER") do
   config :gantt_phoenix, GanttPhoenixWeb.Endpoint, server: true
 end
 
-# Toss Payments
-if toss_client_key = System.get_env("TOSS_CLIENT_KEY") do
-  config :gantt_phoenix, :toss_client_key, toss_client_key
+# NICE Payments
+if nice_client_id = System.get_env("NICE_CLIENT_ID") do
+  config :gantt_phoenix, :nice_client_id, nice_client_id
 end
 
-if toss_secret_key = System.get_env("TOSS_SECRET_KEY") do
-  config :gantt_phoenix, :toss_secret_key, toss_secret_key
+if nice_secret_key = System.get_env("NICE_SECRET_KEY") do
+  config :gantt_phoenix, :nice_secret_key, nice_secret_key
+end
+
+# NICE Payments 빌링(정기결제) 전용 MID
+if nice_billing_client_id = System.get_env("NICE_BILLING_CLIENT_ID") do
+  config :gantt_phoenix, :nice_billing_client_id, nice_billing_client_id
+end
+
+if nice_billing_secret_key = System.get_env("NICE_BILLING_SECRET_KEY") do
+  config :gantt_phoenix, :nice_billing_secret_key, nice_billing_secret_key
 end
 
 # File Upload Service
