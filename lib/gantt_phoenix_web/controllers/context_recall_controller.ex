@@ -115,8 +115,19 @@ defmodule GanttPhoenixWeb.ContextRecallController do
           {:error, :unauthorized}
         end
 
+      # 공개 프로젝트: 읽기만 허용, 쓰기는 인증 필요
       true ->
-        :ok
+        if required_permission == :read do
+          :ok
+        else
+          authorized = get_session(conn, :authorized_projects) || []
+          pw_verified = get_session(conn, :password_verified_projects) || []
+          if project.id in authorized or project.id in pw_verified do
+            :ok
+          else
+            {:error, :unauthorized}
+          end
+        end
     end
   end
 

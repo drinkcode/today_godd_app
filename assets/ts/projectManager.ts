@@ -2192,14 +2192,9 @@ const createProjectManager = () => {
                 // 데이터 다시 로드
                 await loadTasksOrder();
 
-                // 비밀번호가 없는 프로젝트는 바로 편집 가능, 있으면 잠금 후 복원 시도
-                const requiresPw = result.project?.require_password_for_access;
-                if (requiresPw) {
-                    lockEditing(false);
-                    await tryRestoreUnlockState();
-                } else {
-                    unlockEditing();
-                }
+                // 모든 프로젝트 기본 잠금, 이전에 잠금 해제한 경우만 복원
+                lockEditing(false);
+                await tryRestoreUnlockState();
 
                 renderGantt();
             }

@@ -17,7 +17,9 @@ defmodule GanttPhoenixWeb.ProjectController do
 
   def mine(conn, _params) do
     authorized = get_session(conn, :authorized_projects) || []
-    projects = Projects.list_projects_by_ids(authorized)
+    viewed = get_session(conn, :viewed_projects) || []
+    all_ids = Enum.uniq(authorized ++ viewed)
+    projects = Projects.list_projects_by_ids(all_ids)
     json(conn, projects)
   end
 
@@ -180,8 +182,9 @@ defmodule GanttPhoenixWeb.ProjectController do
       try do
         case Projects.get_project!(id) do
           %{require_password_for_access: false} = project ->
-            # Password not required for external access - store in session and allow access
-            authorized = [id | Enum.reject(authorized, &(&1 == id))] |> Enum.take(10)
+            # 공개 프로젝트: 읽기 전용 세션(viewed_projects)에만 저장 — 쓰기 권한 없음
+            viewed = get_session(conn, :viewed_projects) || []
+            viewed = [id | Enum.reject(viewed, &(&1 == id))] |> Enum.take(10)
             token = generate_project_token(id)
             file_upload_token = get_file_upload_token(project)
 
@@ -189,7 +192,7 @@ defmodule GanttPhoenixWeb.ProjectController do
             response = if file_upload_token, do: Map.put(response, :file_upload_token, file_upload_token), else: response
 
             conn
-            |> put_session(:authorized_projects, authorized)
+            |> put_session(:viewed_projects, viewed)
             |> json(response)
 
           _project ->
