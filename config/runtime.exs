@@ -43,6 +43,19 @@ if file_upload_admin_key = System.get_env("FILE_UPLOAD_ADMIN_KEY") do
   config :gantt_phoenix, :file_upload_admin_key, file_upload_admin_key
 end
 
+# AI API Keys
+if anthropic_api_key = System.get_env("ANTHROPIC_API_KEY") do
+  config :gantt_phoenix, :anthropic_api_key, anthropic_api_key
+end
+
+if openai_api_key = System.get_env("OPENAI_API_KEY") do
+  config :gantt_phoenix, :openai_api_key, openai_api_key
+end
+
+if google_api_key = System.get_env("GOOGLE_API_KEY") do
+  config :gantt_phoenix, :google_api_key, google_api_key
+end
+
 if config_env() == :prod do
   database_url =
     System.get_env("DATABASE_URL") ||

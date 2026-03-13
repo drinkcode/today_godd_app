@@ -16,6 +16,7 @@ import { registerColorExtensions } from './colorMarkdown';
 import { MonacoEditorAdapter, loadMonaco, shouldUseMonaco } from './monacoAdapter';
 import { decryptRenderedImages } from './imageDecrypt';
 import { renderMermaidBlocks } from './mermaidRenderer';
+import { renderMarkdownPreview, initMarkedOptions } from './editorShared';
 import { registerMathExtensions } from './mathRenderer';
 import { isHtmlContent, isMhtmlContent, parseMhtml, renderHtmlPreview } from './htmlRenderer';
 import { onEditorInput, hideRecallCard, isRecallInitialized } from './contextRecall';
@@ -830,37 +831,7 @@ function updateBackBtn(): void {
     }
 }
 
-/**
- * 마크다운 텍스트를 HTML로 렌더링하여 요소에 삽입합니다.
- * YouTube 링크 변환, 연속 빈 줄 처리, 코드 하이라이팅을 포함합니다.
- */
-function renderMarkdownPreview(element: HTMLElement, rawContent: string): void {
-    // HTML/MHTML 감지 → sandboxed iframe 렌더링
-    if (isMhtmlContent(rawContent)) {
-        renderHtmlPreview(element, parseMhtml(rawContent));
-        return;
-    }
-    if (isHtmlContent(rawContent)) {
-        renderHtmlPreview(element, rawContent);
-        return;
-    }
-
-    let content = convertYouTubeLinks(rawContent);
-    content = content.replace(/\n\n(\n+)/g, (match) => {
-        const extra = match.length - 2;
-        let result = '\n\n';
-        for (let i = 0; i < extra; i++) result += '&nbsp;\n\n';
-        return result;
-    });
-    element.innerHTML = marked ? marked.parse(content) : content;
-    decryptRenderedImages(element);
-    renderMermaidBlocks(element);
-    if (typeof hljs !== 'undefined') {
-        element.querySelectorAll('pre code').forEach((block) => {
-            hljs.highlightElement(block as HTMLElement);
-        });
-    }
-}
+// renderMarkdownPreview는 editorShared.ts에서 import
 
 /**
  * 열려있는 편집 모달의 폼 필드를 state.tasks의 최신 데이터로 갱신합니다.
@@ -1089,24 +1060,7 @@ function toggleSplitMode(
  */
 function initMarkdownToggle(textarea: HTMLTextAreaElement, preview: HTMLElement, toggleBtn: HTMLButtonElement): void {
     // marked.js 설정 (줄바꿈과 공백 보존)
-    if (marked) {
-        marked.setOptions({
-            breaks: true,  // 단일 \n으로 줄바꿈 활성화
-            gfm: true,     // GitHub Flavored Markdown 활성화
-            sanitize: false, // HTML 태그 허용 (YouTube 임베드를 위해)
-            highlight: function(code: string, lang: string) {
-                // Highlight.js를 사용하여 코드 하이라이팅
-                if (hljs && lang && hljs.getLanguage(lang)) {
-                    try {
-                        return hljs.highlight(code, { language: lang }).value;
-                    } catch (err) {
-                        console.error('Highlight.js error:', err);
-                    }
-                }
-                return code; // 기본값으로 원본 코드 반환
-            }
-        });
-    }
+    initMarkedOptions();
 
     // 이 textarea에 대응하는 Monaco 어댑터 결정
     const getActiveAdapter = (): MonacoEditorAdapter | null => {

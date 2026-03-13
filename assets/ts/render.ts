@@ -282,6 +282,9 @@ export function renderGantt(): void {
         timelineContentWrapper.style.height = `${totalContentHeight}px`;
 
         // 6. 뷰 모드에 따른 렌더링 분기
+        const editorPanel = document.getElementById('editorPanel');
+        const aiPanel = document.getElementById('aiPanel');
+
         if (state.viewMode === 'calendar') {
             // 캘린더 뷰: 작업 목록 숨기고 캘린더 렌더링
 
@@ -290,18 +293,55 @@ export function renderGantt(): void {
 
             // 작업 목록 패널 숨기기 (내용은 유지)
             taskListPanel.style.display = 'none';
+            timelinePanel.style.display = '';
             timelinePanel.style.width = '100%';
+
+            // 에디터/AI 패널 숨기기
+            if (editorPanel) editorPanel.style.display = 'none';
+            if (aiPanel) aiPanel.style.display = 'none';
+            document.body.classList.remove('editor-mode');
 
             // 캘린더 뷰 렌더링
             renderCalendarView();
+        } else if (state.viewMode === 'editor') {
+            // 에디터 뷰: 작업 목록 + 에디터 + AI 패널
+
+            // 타임라인 패널 숨기기
+            timelinePanel.style.display = 'none';
+
+            // 작업 목록 패널 표시
+            taskListPanel.style.display = 'flex';
+
+            // 에디터/AI 패널 표시
+            if (editorPanel) editorPanel.style.display = 'flex';
+            if (aiPanel) aiPanel.style.display = 'flex';
+            document.body.classList.add('editor-mode');
+
+            // 작업 렌더링 (태스크 목록은 표시)
+            renderVisibleTasks();
+
+            // 리사이저
+            if (!taskListPanel.querySelector('.task-list-resizer')) {
+                taskListPanel.appendChild(createElement({ tag: 'div', className: 'task-list-resizer' }));
+            }
+            enableTaskListResizing();
+
+            // 에디터 모드 초기화 (지연 로드)
+            import('./editorMode').then(m => m.onEditorModeEnter());
         } else {
             // 타임라인 뷰: 기존 렌더링 방식
 
             // 작업 목록 패널이 숨겨진 경우 표시
             if (taskListPanel.style.display === 'none') {
                 taskListPanel.style.display = 'flex';
-                timelinePanel.style.width = '';
             }
+            timelinePanel.style.display = '';
+            timelinePanel.style.width = '';
+
+            // 에디터/AI 패널 숨기기
+            if (editorPanel) editorPanel.style.display = 'none';
+            if (aiPanel) aiPanel.style.display = 'none';
+            document.body.classList.remove('editor-mode');
 
             // 그리드 생성 및 렌더링
             createGridContainers();

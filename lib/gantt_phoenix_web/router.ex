@@ -127,6 +127,9 @@ defmodule GanttPhoenixWeb.Router do
     # Subscriptions
     post "/subscriptions/cancel", PaymentController, :cancel_subscription
     get "/subscriptions/:project_id", PaymentController, :get_subscription
+
+    # AI Chat
+    post "/ai/chat", AIController, :chat
   end
 
   # Enable LiveDashboard and test endpoints in development

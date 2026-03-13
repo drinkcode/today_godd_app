@@ -123,7 +123,7 @@ export interface TaskBlock {
  *
  * 간트 차트의 표시 방식을 정의합니다.
  */
-export type ViewMode = 'timeline' | 'calendar';
+export type ViewMode = 'timeline' | 'calendar' | 'editor';
 
 /**
  * 우선순위 정렬 모드

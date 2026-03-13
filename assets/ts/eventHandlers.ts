@@ -285,15 +285,22 @@ export const buttonBindings: ButtonBinding[] = [
     {
         elementId: 'toggleViewModeBtn',
         event: 'click',
-        description: '뷰 모드 전환 (타임라인/캘린더)',
+        description: '뷰 모드 전환 (타임라인/캘린더/에디터)',
         handler: () => {
-            // 뷰 모드 토글
-            state.viewMode = state.viewMode === 'timeline' ? 'calendar' : 'timeline';
+            // 뷰 모드 3단 순환
+            const modes: Array<typeof state.viewMode> = ['timeline', 'calendar', 'editor'];
+            const currentIndex = modes.indexOf(state.viewMode);
+            state.viewMode = modes[(currentIndex + 1) % modes.length];
 
             // 버튼 텍스트 업데이트
             const btn = document.getElementById('toggleViewModeBtn') as HTMLButtonElement;
             if (btn) {
-                btn.textContent = state.viewMode === 'timeline' ? '📊 타임라인' : '📅 캘린더';
+                const labels: Record<string, string> = {
+                    timeline: '📊 타임라인',
+                    calendar: '📅 캘린더',
+                    editor: '✏️ 에디터',
+                };
+                btn.textContent = labels[state.viewMode];
             }
 
             // localStorage에 저장
@@ -356,15 +363,20 @@ loadBaselinePosition();
 
 // localStorage에서 뷰 모드 불러오기
 export function loadViewMode(): void {
-    const savedViewMode = localStorage.getItem('gantt_viewMode') as 'timeline' | 'calendar';
-    if (savedViewMode && (savedViewMode === 'timeline' || savedViewMode === 'calendar')) {
+    const savedViewMode = localStorage.getItem('gantt_viewMode') as 'timeline' | 'calendar' | 'editor';
+    if (savedViewMode && ['timeline', 'calendar', 'editor'].includes(savedViewMode)) {
         state.viewMode = savedViewMode;
 
         // 버튼 텍스트 업데이트
         setTimeout(() => {
             const btn = document.getElementById('toggleViewModeBtn') as HTMLButtonElement;
             if (btn) {
-                btn.textContent = state.viewMode === 'timeline' ? '📊 타임라인' : '📅 캘린더';
+                const labels: Record<string, string> = {
+                    timeline: '📊 타임라인',
+                    calendar: '📅 캘린더',
+                    editor: '✏️ 에디터',
+                };
+                btn.textContent = labels[state.viewMode];
             }
         }, 100);
     }

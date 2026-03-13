@@ -54,6 +54,11 @@ export function selectTask(taskId: string | null, event?: MouseEvent): void {
 
     // UI 업데이트
     updateSelectionUI();
+
+    // 에디터 모드: 선택한 태스크를 에디터에 로드
+    if (state.viewMode === 'editor' && state.selectedTaskIds.size === 1) {
+        import('./editorMode').then(m => m.loadTaskInEditor(taskId));
+    }
 }
 
 /**
