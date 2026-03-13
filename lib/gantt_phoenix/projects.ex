@@ -189,7 +189,7 @@ defmodule GanttPhoenix.Projects do
     Repo.one!(
       from p in Project,
       where: p.id == ^id,
-      select: %{id: p.id, name: p.name, is_public: p.is_public, require_password_for_access: p.require_password_for_access, is_premium: p.is_premium, e2e_enabled: p.e2e_enabled}
+      select: %{id: p.id, name: p.name, is_public: p.is_public, require_password_for_access: p.require_password_for_access, require_password_every_access: p.require_password_every_access, is_premium: p.is_premium, e2e_enabled: p.e2e_enabled}
     )
   end
 

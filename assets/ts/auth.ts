@@ -11,7 +11,7 @@ import { postgresApi } from './postgresApi';
 import { initRealtimeSync } from './syncManager';
 import { lsKeyEditUnlocked, getProjectToken } from './constants';
 import { isMobile, updateMobileSidebarButtonStates, updateMobileLockIcon, refreshMobileEditor } from './mobileEditor';
-import { fetchEncryptionMeta, initializeEncryption, isInitialized as isCryptoInitialized, persistDEKToSession, restoreDEKFromSession } from './crypto';
+import { fetchEncryptionMeta, initializeEncryption, isInitialized as isCryptoInitialized, persistDEK, persistDEKToSession, restoreDEK } from './crypto';
 import { canCreateTask } from './permissions';
 
 /* ===== 비밀번호 입력 모달 기능 ===== */
@@ -163,6 +163,10 @@ export function lockEditing(removeFlag = true): void {
         const projectId = postgresApi?.getCurrentProject();
         if (projectId) {
             localStorage.removeItem(lsKeyEditUnlocked(projectId));
+            // 토큰 제거 → 새로고침/재시작 시 토큰 기반 자동 인증 방지
+            localStorage.removeItem(`project_token_${projectId}`);
+            // E2E DEK 제거 → 새로고침 시 비밀번호 재입력 필요
+            localStorage.removeItem(`e2e_dek_${projectId}`);
         }
     }
     updateLockButtonUI();
@@ -209,11 +213,12 @@ async function attemptUnlock(): Promise<void> {
     }
 
     try {
-        await postgresApi.authenticateProject(projectId, password);
+        const authResult = await postgresApi.authenticateProject(projectId, password);
         // 비밀번호 인증 성공 = 관리자 → 멤버 상태 제거
         state.currentMember = null;
-        // E2E 프로젝트면 DEK를 sessionStorage에 저장
-        persistDEKToSession(projectId);
+        // E2E 프로젝트면 DEK를 저장 (프로젝트 설정에 따라 storage 선택)
+        const requireEveryAccess = authResult?.project?.require_password_every_access ?? false;
+        persistDEK(projectId, requireEveryAccess);
         state.isEditLocked = false;
         localStorage.setItem(lsKeyEditUnlocked(projectId), 'true');
         updateLockButtonUI();
@@ -294,10 +299,10 @@ export async function tryRestoreUnlockState(): Promise<void> {
         try {
             const meta = await fetchEncryptionMeta(projectId);
             if (meta.e2eEnabled && !isCryptoInitialized()) {
-                // 1. sessionStorage에서 DEK 복원 시도
-                const restored = await restoreDEKFromSession(projectId, meta);
+                // 1. localStorage/sessionStorage에서 DEK 복원 시도
+                const restored = await restoreDEK(projectId, meta);
                 if (restored) {
-                    console.log('[Auth] E2E DEK sessionStorage에서 복원됨');
+                    console.log('[Auth] E2E DEK 복원됨');
                     await loadTasksOrder();
                     renderGantt();
                 } else {
@@ -308,8 +313,9 @@ export async function tryRestoreUnlockState(): Promise<void> {
                         '완전 암호화(E2E) 프로젝트입니다. 비밀번호를 입력하세요:'
                     );
                     if (password) {
-                        await postgresApi.authenticateProject(projectId, password);
-                        persistDEKToSession(projectId);
+                        const result = await postgresApi.authenticateProject(projectId, password);
+                        const reqEvery = result?.project?.require_password_every_access ?? false;
+                        persistDEK(projectId, reqEvery);
                         await loadTasksOrder();
                         renderGantt();
                     }

@@ -144,10 +144,37 @@ defmodule GanttPhoenixWeb.ProjectController do
     end
   end
 
-  def auth(conn, %{"id" => id}) do
+  def auth(conn, %{"id" => id} = params) do
     # No password provided, check if already authorized in session
     authorized = get_session(conn, :authorized_projects) || []
     pw_verified = get_session(conn, :password_verified_projects) || []
+
+    # 토큰 기반 세션 복원 시도
+    {authorized, pw_verified, conn} =
+      if id not in authorized && is_binary(params["token"]) do
+        case Phoenix.Token.verify(GanttPhoenixWeb.Endpoint, "project_auth", params["token"], max_age: 604_800) do
+          {:ok, ^id} ->
+            try do
+              project = Projects.get_project!(id)
+              if project.require_password_every_access do
+                # 매번 비밀번호 요구 설정 → 토큰 복원 거부
+                {authorized, pw_verified, conn}
+              else
+                new_auth = [id | Enum.reject(authorized, &(&1 == id))] |> Enum.take(10)
+                new_pw = [id | Enum.reject(pw_verified, &(&1 == id))] |> Enum.take(10)
+                conn = conn
+                  |> put_session(:authorized_projects, new_auth)
+                  |> put_session(:password_verified_projects, new_pw)
+                {new_auth, new_pw, conn}
+              end
+            rescue
+              Ecto.NoResultsError -> {authorized, pw_verified, conn}
+            end
+          _ -> {authorized, pw_verified, conn}
+        end
+      else
+        {authorized, pw_verified, conn}
+      end
 
     if id in authorized do
       # Already in general session — but check password requirement
@@ -157,8 +184,9 @@ defmodule GanttPhoenixWeb.ProjectController do
         member_sessions = get_session(conn, :member_sessions) || %{}
         has_member_session = Map.has_key?(member_sessions, id)
 
-        if project.require_password_for_access && id not in pw_verified && !has_member_session do
-          # 비밀번호 필수인데 비밀번호 인증 이력도 멤버 세션도 없음
+        if (project.require_password_for_access && id not in pw_verified && !has_member_session) ||
+           project.require_password_every_access do
+          # 비밀번호 필수이거나 매번 비밀번호 요구 설정
           conn
           |> put_status(:unauthorized)
           |> json(%{error: "비밀번호가 필요합니다.", requiresPassword: true})
@@ -223,7 +251,8 @@ defmodule GanttPhoenixWeb.ProjectController do
             name: Map.get(params, "name"),
             description: Map.get(params, "description"),
             is_public: Map.get(params, "is_public"),
-            require_password_for_access: Map.get(params, "require_password_for_access")
+            require_password_for_access: Map.get(params, "require_password_for_access"),
+            require_password_every_access: Map.get(params, "require_password_every_access")
           }
 
           case Projects.update_project_info(id, attrs) do

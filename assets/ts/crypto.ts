@@ -401,19 +401,41 @@ export function isE2EEnabled(): boolean {
 }
 
 // ============================================================================
-// DEK sessionStorage 저장/복원 (새로고침 시 비밀번호 재입력 방지)
+// DEK 저장/복원 (새로고침·앱 재시작 시 비밀번호 재입력 방지)
 // ============================================================================
 
-/** DEK를 sessionStorage에 저장 (새로고침 시 복원용, 탭 닫으면 자동 삭제) */
+const DEK_KEY = (id: string) => `e2e_dek_${id}`;
+
+/**
+ * DEK를 저장. require_password_every_access에 따라 storage 선택:
+ * - true  → sessionStorage (탭/앱 종료 시 삭제 → 매번 비밀번호)
+ * - false → localStorage  (앱 재시작에도 유지)
+ */
+export function persistDEK(projectId: string, requireEveryAccess: boolean): void {
+    if (!currentKeys) return;
+    const key = DEK_KEY(projectId);
+    const value = arrayBufferToBase64(currentKeys.rawDek);
+    if (requireEveryAccess) {
+        sessionStorage.setItem(key, value);
+        localStorage.removeItem(key);  // 이전 localStorage 잔류 제거
+    } else {
+        localStorage.setItem(key, value);
+        sessionStorage.setItem(key, value);  // 세션 내에서도 사용 가능
+    }
+    console.log(`[Crypto] DEK 저장됨 (${requireEveryAccess ? 'sessionStorage' : 'localStorage'})`);
+}
+
+/** 하위 호환: 기존 persistDEKToSession 호출 → sessionStorage에만 저장 */
 export function persistDEKToSession(projectId: string): void {
     if (!currentKeys) return;
-    sessionStorage.setItem(`e2e_dek_${projectId}`, arrayBufferToBase64(currentKeys.rawDek));
+    sessionStorage.setItem(DEK_KEY(projectId), arrayBufferToBase64(currentKeys.rawDek));
     console.log('[Crypto] DEK sessionStorage에 저장됨');
 }
 
-/** sessionStorage에서 DEK를 복원 (비밀번호 불필요) */
-export async function restoreDEKFromSession(projectId: string, meta: EncryptionMeta): Promise<boolean> {
-    const stored = sessionStorage.getItem(`e2e_dek_${projectId}`);
+/** DEK 복원: localStorage 먼저, 없으면 sessionStorage 확인 */
+export async function restoreDEK(projectId: string, meta: EncryptionMeta): Promise<boolean> {
+    const key = DEK_KEY(projectId);
+    const stored = localStorage.getItem(key) || sessionStorage.getItem(key);
     if (!stored) return false;
 
     try {
@@ -425,18 +447,31 @@ export async function restoreDEKFromSession(projectId: string, meta: EncryptionM
         );
         currentKeys = { kek: null as any, dek, rawDek };
         currentMeta = meta;
-        console.log('[Crypto] DEK sessionStorage에서 복원됨');
+        console.log('[Crypto] DEK 복원됨');
         return true;
     } catch (e) {
-        console.warn('[Crypto] DEK sessionStorage 복원 실패:', e);
-        sessionStorage.removeItem(`e2e_dek_${projectId}`);
+        console.warn('[Crypto] DEK 복원 실패:', e);
+        localStorage.removeItem(key);
+        sessionStorage.removeItem(key);
         return false;
     }
 }
 
-/** sessionStorage에서 DEK 삭제 */
+/** 하위 호환: 기존 restoreDEKFromSession → restoreDEK로 위임 */
+export async function restoreDEKFromSession(projectId: string, meta: EncryptionMeta): Promise<boolean> {
+    return restoreDEK(projectId, meta);
+}
+
+/** DEK 삭제 (양쪽 storage 모두) */
+export function clearDEK(projectId: string): void {
+    const key = DEK_KEY(projectId);
+    localStorage.removeItem(key);
+    sessionStorage.removeItem(key);
+}
+
+/** 하위 호환: 기존 clearDEKFromSession → clearDEK로 위임 */
 export function clearDEKFromSession(projectId: string): void {
-    sessionStorage.removeItem(`e2e_dek_${projectId}`);
+    clearDEK(projectId);
 }
 
 // ============================================================================

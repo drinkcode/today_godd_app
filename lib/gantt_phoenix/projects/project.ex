@@ -16,6 +16,7 @@ defmodule GanttPhoenix.Projects.Project do
     field :is_public, :boolean, default: false
     field :is_premium, :boolean, default: false
     field :require_password_for_access, :boolean, default: false
+    field :require_password_every_access, :boolean, default: false
     field :premium_plan, :string
     field :premium_until, :utc_datetime
     field :thumbnail_url, :string
@@ -46,7 +47,7 @@ defmodule GanttPhoenix.Projects.Project do
   @doc false
   def changeset(project, attrs) do
     project
-    |> cast(attrs, [:id, :name, :description, :password_hash, :is_public, :is_premium, :require_password_for_access, :premium_plan, :premium_until])
+    |> cast(attrs, [:id, :name, :description, :password_hash, :is_public, :is_premium, :require_password_for_access, :require_password_every_access, :premium_plan, :premium_until])
     |> validate_required([:name])
     |> unique_constraint(:id, name: :projects_pkey)
   end
@@ -66,7 +67,7 @@ defmodule GanttPhoenix.Projects.Project do
   """
   def update_info_changeset(project, attrs) do
     project
-    |> cast(attrs, [:name, :description, :is_public, :require_password_for_access])
+    |> cast(attrs, [:name, :description, :is_public, :require_password_for_access, :require_password_every_access])
     |> validate_required([:name])
     |> auto_set_premium()
   end

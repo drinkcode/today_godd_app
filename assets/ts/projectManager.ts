@@ -11,8 +11,11 @@ import {
     isE2EEnabled,
     clearKeys,
     markE2EDisabled,
+    persistDEK,
     persistDEKToSession,
+    restoreDEK,
     restoreDEKFromSession,
+    clearDEK,
     clearDEKFromSession,
     wrapDEKForMember,
     getRawDEK,
@@ -31,6 +34,7 @@ interface Project {
     is_public: boolean;
     is_premium?: boolean;
     require_password_for_access?: boolean;
+    require_password_every_access?: boolean;
     e2e_enabled?: boolean;
     created_at: string;
 }
@@ -618,6 +622,17 @@ const createProjectManager = () => {
                         </div>
                     </div>
 
+                    <!-- 접속 보안 -->
+                    <div style="margin-bottom: 15px; padding: 12px; background: #f8f9fa; border-radius: 8px;">
+                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: normal; margin: 0;">
+                            <input type="checkbox" id="settings-require-password-every-access">
+                            <span>매번 접속할 때마다 비밀번호 입력 요구</span>
+                        </label>
+                        <p style="color: #666; font-size: 12px; margin: 5px 0 0 26px;">
+                            비활성화하면 한번 잠금 해제 후 앱을 다시 열어도 비밀번호 없이 접속됩니다.
+                        </p>
+                    </div>
+
                     <!-- 비밀번호 확인 -->
                     <div class="form-group">
                         <label for="settings-password">비밀번호 확인 *</label>
@@ -1143,6 +1158,12 @@ const createProjectManager = () => {
                         card.classList.remove('selected');
                     }
                 });
+
+                // 매번 비밀번호 요구 체크박스
+                const reqEveryCheckbox = document.getElementById('settings-require-password-every-access') as HTMLInputElement;
+                if (reqEveryCheckbox) {
+                    reqEveryCheckbox.checked = projectInfo.require_password_every_access || false;
+                }
             }
 
             // 비밀번호 관리 UI 렌더링
@@ -1797,6 +1818,8 @@ const createProjectManager = () => {
         const isPublic = visibilityRadio?.value === 'public';
         const securityLevel = securityRadio?.value || 'no-password';
         const requirePasswordForAccess = securityLevel === 'password' || securityLevel === 'link-password';
+        const reqEveryCheckbox = document.getElementById('settings-require-password-every-access') as HTMLInputElement;
+        const requirePasswordEveryAccess = reqEveryCheckbox?.checked || false;
 
         try {
             await postgresApi.updateProject(
@@ -1805,7 +1828,8 @@ const createProjectManager = () => {
                 descInput.value.trim() || undefined,
                 isPublic,
                 requirePasswordForAccess,
-                passwordInput.value
+                passwordInput.value,
+                requirePasswordEveryAccess
             );
 
             alert('프로젝트 정보가 업데이트되었습니다.');
