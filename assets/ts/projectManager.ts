@@ -21,6 +21,7 @@ import {
     getRawDEK,
 } from './crypto';
 import { addSynonym, removeSynonym, getAllSynonyms, buildCooccurrenceMatrix, scheduleRecallSave } from './contextRecall';
+import { clearTagGrouping, renderTagSidebar } from './tagSidebar';
 
 /**
  * 프로젝트 관리 UI 컴포넌트
@@ -541,89 +542,112 @@ const createProjectManager = () => {
         const modalContent = createModalContent();
 
         modalContent.innerHTML = `
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0;">
                 <h2 style="margin: 0;">프로젝트 설정</h2>
                 <button class="project-modal-close" style="background:none;border:none;font-size:24px;cursor:pointer;color:#666;line-height:1;">&times;</button>
             </div>
 
-            <!-- 프로젝트 정보 편집 -->
-            <div class="settings-section">
-                <h4>프로젝트 정보</h4>
-                <form id="update-project-info-form">
-                    <div class="form-group">
-                        <label for="settings-project-name">프로젝트 이름 *</label>
-                        <input type="text" id="settings-project-name" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="settings-project-description">설명</label>
-                        <textarea id="settings-project-description" rows="3"></textarea>
-                    </div>
+            <!-- 탭 네비게이션 -->
+            <div class="settings-tabs">
+                <button class="settings-tab active" data-tab="general">일반</button>
+                <button class="settings-tab" data-tab="security">보안</button>
+                <button class="settings-tab" data-tab="collaboration">협업</button>
+                <button class="settings-tab" data-tab="advanced">고급</button>
+            </div>
 
-                    <!-- 공개 설정 -->
-                    <div class="form-group">
-                        <label style="display: block; margin-bottom: 16px; font-weight: bold; font-size: 15px;">공개 설정</label>
-                        <div class="option-cards-grid">
-                            <div class="option-card" data-value="public" data-radio="settings-visibility">
-                                <input type="radio" name="settings-visibility" value="public" style="display: none;">
-                                <div class="card-icon">🌐</div>
-                                <div class="card-title">공개</div>
-                                <div class="card-description">프로젝트 목록에 표시됩니다</div>
-                            </div>
-                            <div class="option-card" data-value="private" data-radio="settings-visibility">
-                                <input type="radio" name="settings-visibility" value="private" style="display: none;">
-                                <div class="card-icon">🔒</div>
-                                <div class="card-title">
-                                    비공개
-                                    <span class="premium-badge-inline">Premium</span>
-                                </div>
-                                <div class="card-description">링크를 아는 사람만 접근할 수 있습니다</div>
-                            </div>
+            <!-- 일반 탭 -->
+            <div class="settings-tab-content active" data-tab-content="general">
+                <div class="settings-section">
+                    <form id="update-project-info-form">
+                        <div class="form-group">
+                            <label for="settings-project-name">프로젝트 이름 *</label>
+                            <input type="text" id="settings-project-name" required>
                         </div>
-                    </div>
+                        <div class="form-group">
+                            <label for="settings-project-description">설명</label>
+                            <textarea id="settings-project-description" rows="3"></textarea>
+                        </div>
 
-                    <!-- 외부인 접속 보안 -->
-                    <div class="form-group">
-                        <label style="display: block; margin-bottom: 16px; font-weight: bold; font-size: 15px;">외부인 접속 보안</label>
-                        <div id="settings-security-options">
-                            <!-- 공개 선택 시 옵션 -->
-                            <div id="settings-public-security" class="option-cards-grid">
-                                <div class="option-card" data-value="no-password" data-radio="settings-security">
-                                    <input type="radio" name="settings-security" value="no-password" style="display: none;">
-                                    <div class="card-icon">✓</div>
-                                    <div class="card-title">비밀번호 없이 접속</div>
-                                    <div class="card-description">누구나 자유롭게 프로젝트를 볼 수 있습니다</div>
+                        <!-- 공개 설정 -->
+                        <div class="form-group">
+                            <label style="display: block; margin-bottom: 16px; font-weight: bold; font-size: 15px;">공개 설정</label>
+                            <div class="option-cards-grid">
+                                <div class="option-card" data-value="public" data-radio="settings-visibility">
+                                    <input type="radio" name="settings-visibility" value="public" style="display: none;">
+                                    <div class="card-icon">🌐</div>
+                                    <div class="card-title">공개</div>
+                                    <div class="card-description">프로젝트 목록에 표시됩니다</div>
                                 </div>
-                                <div class="option-card" data-value="password" data-radio="settings-security">
-                                    <input type="radio" name="settings-security" value="password" style="display: none;">
-                                    <div class="card-icon">🔑</div>
+                                <div class="option-card" data-value="private" data-radio="settings-visibility">
+                                    <input type="radio" name="settings-visibility" value="private" style="display: none;">
+                                    <div class="card-icon">🔒</div>
                                     <div class="card-title">
-                                        비밀번호 필요
+                                        비공개
                                         <span class="premium-badge-inline">Premium</span>
                                     </div>
-                                    <div class="card-description">비밀번호를 입력해야 프로젝트를 볼 수 있습니다</div>
+                                    <div class="card-description">링크를 아는 사람만 접근할 수 있습니다</div>
                                 </div>
                             </div>
+                        </div>
 
-                            <!-- 비공개 선택 시 옵션 -->
-                            <div id="settings-private-security" class="option-cards-grid" style="display: none;">
-                                <div class="option-card" data-value="link-only" data-radio="settings-security">
-                                    <input type="radio" name="settings-security" value="link-only" style="display: none;">
-                                    <div class="card-icon">🔗</div>
-                                    <div class="card-title">링크만으로 접속</div>
-                                    <div class="card-description">링크가 있으면 비밀번호 없이 볼 수 있습니다</div>
+                        <!-- 비밀번호 확인 -->
+                        <div class="form-group">
+                            <label for="settings-password">비밀번호 확인 *</label>
+                            <input type="password" id="settings-password" placeholder="프로젝트 비밀번호를 입력하세요" required>
+                            <p style="color: #666; font-size: 12px; margin-top: 5px;">
+                                설정을 변경하려면 프로젝트 비밀번호가 필요합니다.
+                            </p>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary">정보 업데이트</button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- 보안 탭 -->
+            <div class="settings-tab-content" data-tab-content="security">
+                <!-- 외부인 접속 보안 -->
+                <div class="settings-section">
+                    <h4>외부인 접속 보안</h4>
+                    <div id="settings-security-options">
+                        <!-- 공개 선택 시 옵션 -->
+                        <div id="settings-public-security" class="option-cards-grid">
+                            <div class="option-card" data-value="no-password" data-radio="settings-security">
+                                <input type="radio" name="settings-security" value="no-password" style="display: none;">
+                                <div class="card-icon">✓</div>
+                                <div class="card-title">비밀번호 없이 접속</div>
+                                <div class="card-description">누구나 자유롭게 프로젝트를 볼 수 있습니다</div>
+                            </div>
+                            <div class="option-card" data-value="password" data-radio="settings-security">
+                                <input type="radio" name="settings-security" value="password" style="display: none;">
+                                <div class="card-icon">🔑</div>
+                                <div class="card-title">
+                                    비밀번호 필요
+                                    <span class="premium-badge-inline">Premium</span>
                                 </div>
-                                <div class="option-card" data-value="link-password" data-radio="settings-security">
-                                    <input type="radio" name="settings-security" value="link-password" style="display: none;">
-                                    <div class="card-icon">🔐</div>
-                                    <div class="card-title">링크 + 비밀번호</div>
-                                    <div class="card-description">링크와 비밀번호 모두 필요합니다</div>
-                                </div>
+                                <div class="card-description">비밀번호를 입력해야 프로젝트를 볼 수 있습니다</div>
+                            </div>
+                        </div>
+
+                        <!-- 비공개 선택 시 옵션 -->
+                        <div id="settings-private-security" class="option-cards-grid" style="display: none;">
+                            <div class="option-card" data-value="link-only" data-radio="settings-security">
+                                <input type="radio" name="settings-security" value="link-only" style="display: none;">
+                                <div class="card-icon">🔗</div>
+                                <div class="card-title">링크만으로 접속</div>
+                                <div class="card-description">링크가 있으면 비밀번호 없이 볼 수 있습니다</div>
+                            </div>
+                            <div class="option-card" data-value="link-password" data-radio="settings-security">
+                                <input type="radio" name="settings-security" value="link-password" style="display: none;">
+                                <div class="card-icon">🔐</div>
+                                <div class="card-title">링크 + 비밀번호</div>
+                                <div class="card-description">링크와 비밀번호 모두 필요합니다</div>
                             </div>
                         </div>
                     </div>
 
                     <!-- 접속 보안 -->
-                    <div style="margin-bottom: 15px; padding: 12px; background: #f8f9fa; border-radius: 8px;">
+                    <div style="margin-top: 15px; padding: 12px; background: #f8f9fa; border-radius: 8px;">
                         <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: normal; margin: 0;">
                             <input type="checkbox" id="settings-require-password-every-access">
                             <span>매번 접속할 때마다 비밀번호 입력 요구</span>
@@ -632,98 +656,92 @@ const createProjectManager = () => {
                             비활성화하면 한번 잠금 해제 후 앱을 다시 열어도 비밀번호 없이 접속됩니다.
                         </p>
                     </div>
+                </div>
 
-                    <!-- 비밀번호 확인 -->
-                    <div class="form-group">
-                        <label for="settings-password">비밀번호 확인 *</label>
-                        <input type="password" id="settings-password" placeholder="프로젝트 비밀번호를 입력하세요" required>
-                        <p style="color: #666; font-size: 12px; margin-top: 5px;">
-                            설정을 변경하려면 프로젝트 비밀번호가 필요합니다.
-                        </p>
+                <!-- 비밀번호 변경 -->
+                <div class="settings-section">
+                    <h4>비밀번호 변경</h4>
+                    <div id="password-management">
+                        <!-- 비밀번호 관리 UI가 동적으로 로드됨 -->
                     </div>
+                </div>
 
-                    <button type="submit" class="btn btn-primary">정보 업데이트</button>
-                </form>
-            </div>
-
-            <!-- 보안 설정 -->
-            <div class="settings-section">
-                <h4>보안 설정</h4>
-                <div id="password-management">
-                    <!-- 비밀번호 관리 UI가 동적으로 로드됨 -->
+                <!-- 완전 암호화 설정 -->
+                <div class="settings-section" id="e2e-section">
+                    <h4>완전 암호화 <span class="premium-badge-inline">Premium</span></h4>
+                    <p style="color: #666; font-size: 13px; margin-bottom: 15px;">
+                        활성화하면 태스크 이름과 설명이 암호화되어 서버에서도 읽을 수 없습니다.<br>
+                        비밀번호를 분실하면 데이터를 복구할 수 없으므로 복구키를 반드시 보관하세요.
+                    </p>
+                    <div id="e2e-status">
+                        <!-- 동적 렌더링 -->
+                    </div>
                 </div>
             </div>
 
-            <!-- 완전 암호화 설정 -->
-            <div class="settings-section" id="e2e-section">
-                <h4>완전 암호화 <span class="premium-badge-inline">Premium</span></h4>
-                <p style="color: #666; font-size: 13px; margin-bottom: 15px;">
-                    활성화하면 태스크 이름과 설명이 암호화되어 서버에서도 읽을 수 없습니다.<br>
-                    비밀번호를 분실하면 데이터를 복구할 수 없으므로 복구키를 반드시 보관하세요.
-                </p>
-                <div id="e2e-status">
-                    <!-- 동적 렌더링 -->
+            <!-- 협업 탭 -->
+            <div class="settings-tab-content" data-tab-content="collaboration">
+                <div class="settings-section" id="member-section">
+                    <h4>멤버 관리 <span class="premium-badge-inline">Premium</span></h4>
+                    <p style="color: #666; font-size: 13px; margin-bottom: 15px;">
+                        멤버를 추가하고 고유 링크를 공유하면, 로그인 없이 각자의 신원으로 프로젝트에 참여할 수 있습니다.
+                    </p>
+                    <div id="member-list-container">
+                        <!-- 동적 렌더링 -->
+                    </div>
+                    <div id="member-add-form" style="margin-top: 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                        <input type="text" id="new-member-name" placeholder="멤버 이름" style="flex: 1; min-width: 120px; padding: 8px 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 13px;">
+                        <select id="new-member-role" style="padding: 8px 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 13px;">
+                            <option value="editor">편집자</option>
+                            <option value="viewer">뷰어</option>
+                        </select>
+                        <button type="button" id="add-member-btn" class="btn btn-primary" style="white-space: nowrap;">멤버 추가</button>
+                    </div>
                 </div>
             </div>
 
-            <!-- API 키 설정 -->
-            <div class="settings-section" id="api-key-section">
-                <h4>API 키 <span class="premium-badge-inline">Premium</span></h4>
-                <p style="color: #666; font-size: 13px; margin-bottom: 15px;">
-                    외부 앱이나 스크립트에서 이 프로젝트의 태스크 데이터에 접근할 수 있습니다.
-                    <a href="/docs/api" target="_blank" style="color: #FF4081; text-decoration: none;">API 문서 보기 ↗</a>
-                </p>
-                <div id="api-key-status">
-                    <!-- 동적 렌더링 -->
+            <!-- 고급 탭 -->
+            <div class="settings-tab-content" data-tab-content="advanced">
+                <!-- API 키 설정 -->
+                <div class="settings-section" id="api-key-section">
+                    <h4>API 키 <span class="premium-badge-inline">Premium</span></h4>
+                    <p style="color: #666; font-size: 13px; margin-bottom: 15px;">
+                        외부 앱이나 스크립트에서 이 프로젝트의 태스크 데이터에 접근할 수 있습니다.
+                        <a href="/docs/api" target="_blank" style="color: #FF4081; text-decoration: none;">API 문서 보기 ↗</a>
+                    </p>
+                    <div id="api-key-status">
+                        <!-- 동적 렌더링 -->
+                    </div>
                 </div>
-            </div>
 
-            <!-- 멤버 관리 -->
-            <div class="settings-section" id="member-section">
-                <h4>멤버 관리 <span class="premium-badge-inline">Premium</span></h4>
-                <p style="color: #666; font-size: 13px; margin-bottom: 15px;">
-                    멤버를 추가하고 고유 링크를 공유하면, 로그인 없이 각자의 신원으로 프로젝트에 참여할 수 있습니다.
-                </p>
-                <div id="member-list-container">
-                    <!-- 동적 렌더링 -->
+                <!-- 맥락 회상: 유의어 사전 -->
+                <div class="settings-section" id="synonym-section">
+                    <h4 class="section-title">🔗 맥락 회상 — 유의어 사전</h4>
+                    <p class="section-desc">
+                        같은 의미지만 다른 단어를 연결하면, 글을 쓸 때 관련 내용을 더 정확하게 찾아줍니다.<br>
+                        예: "로그인" ↔ "인증", "결제" ↔ "구매"
+                    </p>
+                    <div id="synonym-list" class="synonym-list"></div>
+                    <div class="synonym-input-row">
+                        <input type="text" id="synonym-word-input" class="synonym-input" placeholder="단어">
+                        <span class="synonym-arrow">↔</span>
+                        <input type="text" id="synonym-pair-input" class="synonym-input" placeholder="유의어">
+                        <button type="button" id="add-synonym-btn" class="btn btn-primary synonym-add-btn">추가</button>
+                    </div>
+                    <div class="synonym-cooccurrence-row">
+                        <button type="button" id="rebuild-cooccurrence-btn" class="btn synonym-rebuild-btn">
+                            연관어 분석
+                        </button>
+                        <span class="synonym-rebuild-desc">내 태스크에서 자주 함께 쓰이는 단어를 찾아 연결합니다</span>
+                    </div>
                 </div>
-                <div id="member-add-form" style="margin-top: 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-                    <input type="text" id="new-member-name" placeholder="멤버 이름" style="flex: 1; min-width: 120px; padding: 8px 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 13px;">
-                    <select id="new-member-role" style="padding: 8px 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 13px;">
-                        <option value="editor">편집자</option>
-                        <option value="viewer">뷰어</option>
-                    </select>
-                    <button type="button" id="add-member-btn" class="btn btn-primary" style="white-space: nowrap;">멤버 추가</button>
-                </div>
-            </div>
 
-            <!-- 맥락 회상: 유의어 사전 -->
-            <div class="settings-section" id="synonym-section">
-                <h4 class="section-title">🔗 맥락 회상 — 유의어 사전</h4>
-                <p class="section-desc">
-                    같은 의미지만 다른 단어를 연결하면, 글을 쓸 때 관련 내용을 더 정확하게 찾아줍니다.<br>
-                    예: "로그인" ↔ "인증", "결제" ↔ "구매"
-                </p>
-                <div id="synonym-list" class="synonym-list"></div>
-                <div class="synonym-input-row">
-                    <input type="text" id="synonym-word-input" class="synonym-input" placeholder="단어">
-                    <span class="synonym-arrow">↔</span>
-                    <input type="text" id="synonym-pair-input" class="synonym-input" placeholder="유의어">
-                    <button type="button" id="add-synonym-btn" class="btn btn-primary synonym-add-btn">추가</button>
+                <!-- 위험 구역 -->
+                <div class="settings-section danger-zone">
+                    <h4>위험 구역</h4>
+                    <p style="color: #666; margin-bottom: 10px;">이 작업은 되돌릴 수 없습니다.</p>
+                    <button type="button" id="delete-project-btn" class="btn btn-danger">프로젝트 삭제</button>
                 </div>
-                <div class="synonym-cooccurrence-row">
-                    <button type="button" id="rebuild-cooccurrence-btn" class="btn synonym-rebuild-btn">
-                        연관어 분석
-                    </button>
-                    <span class="synonym-rebuild-desc">내 태스크에서 자주 함께 쓰이는 단어를 찾아 연결합니다</span>
-                </div>
-            </div>
-
-            <!-- 위험 구역 -->
-            <div class="settings-section danger-zone">
-                <h4>위험 구역</h4>
-                <p style="color: #666; margin-bottom: 10px;">이 작업은 되돌릴 수 없습니다.</p>
-                <button type="button" id="delete-project-btn" class="btn btn-danger">프로젝트 삭제</button>
             </div>
         `;
 
@@ -734,6 +752,19 @@ const createProjectManager = () => {
 
         // 닫기 버튼
         modalContent.querySelector('.project-modal-close')?.addEventListener('click', closeModal);
+
+        // 탭 전환 로직
+        const tabs = modalContent.querySelectorAll('.settings-tab');
+        const tabContents = modalContent.querySelectorAll('.settings-tab-content');
+        tabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                const targetTab = tab.getAttribute('data-tab');
+                tabs.forEach(t => t.classList.remove('active'));
+                tabContents.forEach(c => (c as HTMLElement).classList.remove('active'));
+                tab.classList.add('active');
+                modalContent.querySelector(`.settings-tab-content[data-tab-content="${targetTab}"]`)?.classList.add('active');
+            });
+        });
 
         // 프로젝트 설정 로드
         await loadProjectSettings();
@@ -1191,7 +1222,6 @@ const createProjectManager = () => {
 
         container.innerHTML = `
             <div class="password-section">
-                <h5>비밀번호 변경</h5>
                 <p style="color: #666; font-size: 13px; margin-bottom: 10px;">
                     프로젝트 비밀번호를 안전하게 변경할 수 있습니다.
                 </p>
@@ -2069,6 +2099,10 @@ const createProjectManager = () => {
         // 멤버 상태 초기화 (이전 세션의 멤버 정보가 잔존하지 않도록)
         state.currentMember = null;
         state.projectMembers = [];
+        // 태그 그룹핑 초기화 (이전 프로젝트의 태그가 새 프로젝트에 없을 수 있음)
+        if (state.isTagGroupingActive) {
+            clearTagGrouping();
+        }
 
         // 멤버 토큰 확인 (?m= 파라미터)
         let memberAuthResult: any = null;
@@ -2221,6 +2255,7 @@ const createProjectManager = () => {
                 await tryRestoreUnlockState();
 
                 renderGantt();
+                if (state.isTagSidebarOpen) renderTagSidebar();
             }
         } catch (error: any) {
             // 비밀번호가 필요한 경우
@@ -2285,6 +2320,7 @@ const createProjectManager = () => {
                         await loadTasksOrder();
                         unlockEditing();  // 비밀번호로 인증했으므로 바로 잠금 해제
                         renderGantt();
+                        if (state.isTagSidebarOpen) renderTagSidebar();
                     }
                 }
             } else {
@@ -2673,6 +2709,55 @@ const createProjectManager = () => {
                 font-size: 12px;
             }
 
+            /* 설정 탭 네비게이션 */
+            .settings-tabs {
+                display: flex;
+                gap: 0;
+                border-bottom: 2px solid #e0e0e0;
+                margin: 16px 0 0 0;
+            }
+
+            .settings-tab {
+                padding: 10px 20px;
+                border: none;
+                background: none;
+                cursor: pointer;
+                font-size: 14px;
+                font-weight: 500;
+                color: #888;
+                position: relative;
+                transition: color 0.2s;
+            }
+
+            .settings-tab:hover {
+                color: #333;
+            }
+
+            .settings-tab.active {
+                color: #4285f4;
+            }
+
+            .settings-tab.active::after {
+                content: '';
+                position: absolute;
+                bottom: -2px;
+                left: 0;
+                right: 0;
+                height: 2px;
+                background: #4285f4;
+                border-radius: 2px 2px 0 0;
+            }
+
+            /* 탭 콘텐츠 */
+            .settings-tab-content {
+                display: none;
+                padding-top: 20px;
+            }
+
+            .settings-tab-content.active {
+                display: block;
+            }
+
             .settings-section {
                 margin-bottom: 30px;
                 padding: 20px;
@@ -2797,6 +2882,10 @@ const createProjectManager = () => {
             @media (max-width: 600px) {
                 .option-cards-grid {
                     grid-template-columns: 1fr;
+                }
+                .settings-tab {
+                    padding: 10px 12px;
+                    font-size: 13px;
                 }
             }
 

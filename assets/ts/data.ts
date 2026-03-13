@@ -556,7 +556,7 @@ export async function loadTasksOrder(): Promise<void> {
     document.dispatchEvent(new CustomEvent('timeline-dates-restored'));
 
     // 태그 가중치 로드
-    loadTagWeights();
+    await loadTagWeights();
 
     // Context Recall 초기화
     const apiUrl = getApiBaseUrl();
