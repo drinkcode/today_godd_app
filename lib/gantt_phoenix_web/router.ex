@@ -123,27 +123,27 @@ defmodule GanttPhoenixWeb.Router do
     # Payments
     post "/payments/orders", PaymentController, :create_order
     post "/payments/register-billing", PaymentController, :register_billing
-    post "/payments/test-order", PaymentController, :create_test_order
-    post "/payments/test-register-billing", PaymentController, :register_test_billing
 
     # Subscriptions
     post "/subscriptions/cancel", PaymentController, :cancel_subscription
     get "/subscriptions/:project_id", PaymentController, :get_subscription
   end
 
-  # Enable LiveDashboard in development
+  # Enable LiveDashboard and test endpoints in development
   if Application.compile_env(:gantt_phoenix, :dev_routes) do
-    # If you want to use the LiveDashboard in production, you should put
-    # it behind authentication and allow only admins to access it.
-    # If your application does not have an admins-only section yet,
-    # you can use Plug.BasicAuth to set up some basic authentication
-    # as long as you are also using SSL (which you should anyway).
     import Phoenix.LiveDashboard.Router
 
     scope "/dev" do
       pipe_through :browser
 
       live_dashboard "/dashboard", metrics: GanttPhoenixWeb.Telemetry
+    end
+
+    scope "/api", GanttPhoenixWeb do
+      pipe_through :api
+
+      post "/payments/test-order", PaymentController, :create_test_order
+      post "/payments/test-register-billing", PaymentController, :register_test_billing
     end
   end
 end

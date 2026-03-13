@@ -24,7 +24,7 @@ defmodule GanttPhoenix.Payments.Payment do
     payment
     |> cast(attrs, [:order_id, :project_id, :plan, :amount, :status])
     |> validate_required([:order_id, :project_id, :plan, :amount])
-    |> validate_inclusion(:plan, ["pro", "lifetime"])
+    |> validate_inclusion(:plan, ["pro", "three_month"])
     |> validate_number(:amount, greater_than: 0)
     |> unique_constraint(:order_id)
   end

@@ -7,6 +7,7 @@ defmodule GanttPhoenix.Subscriptions.Subscription do
 
   schema "subscriptions" do
     field :project_id, :string
+    field :plan, :string, default: "pro"
     field :billing_key, :string
     field :customer_key, :string
     field :card_company, :string
@@ -26,7 +27,7 @@ defmodule GanttPhoenix.Subscriptions.Subscription do
   def changeset(subscription, attrs) do
     subscription
     |> cast(attrs, [
-      :project_id, :billing_key, :customer_key, :card_company, :card_number,
+      :project_id, :plan, :billing_key, :customer_key, :card_company, :card_number,
       :status, :current_period_start, :current_period_end, :next_charge_at,
       :last_charged_at, :retry_count, :cancelled_at, :pg_response
     ])

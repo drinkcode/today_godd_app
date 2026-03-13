@@ -73,7 +73,7 @@ defmodule GanttPhoenix.Projects.Project do
 
   defp auto_set_premium(changeset) do
     cond do
-      get_field(changeset, :premium_plan) in ["pro", "lifetime"] -> changeset
+      get_field(changeset, :premium_plan) in ["pro", "lifetime", "three_month"] -> changeset
       get_field(changeset, :is_premium) -> changeset
       true ->
         is_public = get_field(changeset, :is_public) || false

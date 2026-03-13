@@ -17,7 +17,7 @@ defmodule GanttPhoenixWeb.PaymentController do
         |> put_status(403)
         |> json(%{error: "프로젝트 접근 권한이 없습니다."})
 
-      plan not in ["pro", "lifetime"] ->
+      plan not in ["pro", "three_month"] ->
         conn
         |> put_status(400)
         |> json(%{error: "잘못된 플랜입니다."})
@@ -50,7 +50,7 @@ defmodule GanttPhoenixWeb.PaymentController do
   end
 
   # ===========================================================================
-  # NICE Payments 결제 결과 처리 (POST returnUrl) — Lifetime 일회성 결제
+  # NICE Payments 결제 결과 처리 (POST returnUrl) — 단건 결제
   # ===========================================================================
 
   def nice_return(conn, %{"resultCode" => "0000", "tid" => tid, "orderId" => "TEST_" <> _ = order_id, "amount" => amount_str}) do
@@ -63,7 +63,7 @@ defmodule GanttPhoenixWeb.PaymentController do
             order_id: order_id,
             amount: amount,
             project_id: "test-pricing-page",
-            plan: "lifetime",
+            plan: "three_month",
             method: nice_response["payMethod"],
             status: "DONE"
           }
@@ -122,7 +122,7 @@ defmodule GanttPhoenixWeb.PaymentController do
                 pg_response: nice_response
               })
 
-            Projects.activate_premium(payment.project_id, "lifetime")
+            Projects.activate_premium(payment.project_id, "three_month")
 
             conn
             |> put_root_layout(html: {GanttPhoenixWeb.Layouts, :introduce})
@@ -169,12 +169,13 @@ defmodule GanttPhoenixWeb.PaymentController do
 
   def register_billing(conn, %{
     "project_id" => project_id,
+    "plan" => plan,
     "card_no" => card_no,
     "exp_month" => exp_month,
     "exp_year" => exp_year,
     "id_no" => id_no,
     "card_pw" => card_pw
-  }) do
+  }) when plan in ["pro", "three_month"] do
     authorized = get_session(conn, :authorized_projects) || []
 
     cond do
@@ -210,9 +211,9 @@ defmodule GanttPhoenixWeb.PaymentController do
             case NicePayments.register_billing_key(card_data, order_id) do
               {:ok, regist_response} ->
                 bid = regist_response["bid"]
-                Logger.info("[billing] 빌링키 발급 성공 bid=#{bid} project_id=#{project_id}")
+                Logger.info("[billing] 빌링키 발급 성공 bid=#{bid} project_id=#{project_id} plan=#{plan}")
 
-                case do_billing(bid, project_id, regist_response) do
+                case do_billing(bid, project_id, regist_response, plan) do
                   {:ok, result} ->
                     json(conn, Map.put(result, :success, true))
 
@@ -276,20 +277,20 @@ defmodule GanttPhoenixWeb.PaymentController do
   end
 
   # 빌링키로 첫 결제 실행 + 구독 생성 + 프리미엄 활성화
-  defp do_billing(bid, project_id, regist_response) do
+  defp do_billing(bid, project_id, regist_response, plan) do
     order_id = Payments.generate_billing_order_id(project_id)
-    amount = Payments.plan_amount("pro")
-    order_name = Payments.plan_name("pro")
+    amount = Payments.plan_amount(plan)
+    order_name = Payments.plan_name(plan)
 
     case NicePayments.charge_billing(bid, order_id, amount, order_name) do
       {:ok, charge_response} ->
-        save_billing_result(bid, project_id, order_id, amount, regist_response, charge_response)
+        save_billing_result(bid, project_id, order_id, amount, regist_response, charge_response, plan)
 
       {:error, %{body: body}} ->
         # 안전망: 응답에 tid가 있으면 결제가 실제로 처리된 것
         if body["tid"] && body["tid"] != "" do
           Logger.warning("[billing] charge_billing 에러 응답이지만 tid 존재 — 성공 처리. project_id=#{project_id} tid=#{body["tid"]}")
-          save_billing_result(bid, project_id, order_id, amount, regist_response, body)
+          save_billing_result(bid, project_id, order_id, amount, regist_response, body, plan)
         else
           Logger.error("[billing] charge_billing 실패. project_id=#{project_id} resultCode=#{body["resultCode"]} msg=#{body["resultMsg"]}")
           {:error, body["resultMsg"] || "구독 결제에 실패했습니다."}
@@ -297,15 +298,17 @@ defmodule GanttPhoenixWeb.PaymentController do
     end
   end
 
-  defp save_billing_result(bid, project_id, order_id, amount, regist_response, charge_response) do
+  defp save_billing_result(bid, project_id, order_id, amount, regist_response, charge_response, plan) do
     now = DateTime.utc_now() |> DateTime.truncate(:second)
-    period_end = DateTime.add(now, 30, :day) |> DateTime.truncate(:second)
+    period_days = if plan == "pro", do: 30, else: 90
+    period_end = DateTime.add(now, period_days, :day) |> DateTime.truncate(:second)
 
     card_company = regist_response["cardName"] || charge_response["cardCode"]
     card_number = regist_response["cardNo"] || charge_response["cardNum"]
 
     sub_attrs = %{
       project_id: project_id,
+      plan: plan,
       billing_key: bid,
       customer_key: project_id,
       card_company: card_company,
@@ -325,10 +328,10 @@ defmodule GanttPhoenixWeb.PaymentController do
     end
 
     payment_key = charge_response["tid"]
-    Payments.create_billing_payment(project_id, order_id, amount, payment_key, charge_response)
+    Payments.create_billing_payment(project_id, plan, order_id, amount, payment_key, charge_response)
 
-    Logger.info("[billing] activate_premium project_id=#{project_id} plan=pro until=#{period_end}")
-    Projects.activate_premium(project_id, "pro", period_end)
+    Logger.info("[billing] activate_premium project_id=#{project_id} plan=#{plan} until=#{period_end}")
+    Projects.activate_premium(project_id, plan, period_end)
 
     {:ok, %{
       project_id: project_id,
@@ -385,10 +388,10 @@ defmodule GanttPhoenixWeb.PaymentController do
   end
 
   # ===========================================================================
-  # 테스트용 (Lifetime 결제창 테스트)
+  # 테스트용 결제
   # ===========================================================================
 
-  def create_test_order(conn, %{"plan" => plan}) when plan in ["pro", "lifetime"] do
+  def create_test_order(conn, %{"plan" => plan}) when plan in ["pro", "three_month"] do
     amount = Payments.plan_amount(plan)
     order_id = "TEST_#{System.system_time(:millisecond)}"
 
@@ -401,7 +404,7 @@ defmodule GanttPhoenixWeb.PaymentController do
   end
 
   def create_test_order(conn, _params) do
-    conn |> put_status(400) |> json(%{error: "plan 파라미터가 필요합니다 (pro 또는 lifetime)"})
+    conn |> put_status(400) |> json(%{error: "plan 파라미터가 필요합니다 (pro 또는 three_month)"})
   end
 
   # ===========================================================================

@@ -5,12 +5,12 @@ defmodule GanttPhoenix.Payments do
 
   @plan_amounts %{
     "pro" => 3800,
-    "lifetime" => 180_000
+    "three_month" => 9900
   }
 
   @plan_names %{
     "pro" => "오행시 Pro 월간 구독",
-    "lifetime" => "오행시 Lifetime"
+    "three_month" => "오행시 3개월 구독"
   }
 
   def plan_amount(plan), do: Map.get(@plan_amounts, plan)
@@ -60,14 +60,14 @@ defmodule GanttPhoenix.Payments do
     Repo.exists?(query)
   end
 
-  def create_billing_payment(project_id, order_id, amount, payment_key, pg_response) do
+  def create_billing_payment(project_id, plan, order_id, amount, payment_key, pg_response) do
     now = DateTime.utc_now() |> DateTime.truncate(:second)
 
     %Payment{}
     |> Payment.changeset(%{
       order_id: order_id,
       project_id: project_id,
-      plan: "pro",
+      plan: plan,
       amount: amount
     })
     |> Payment.confirm_changeset(%{

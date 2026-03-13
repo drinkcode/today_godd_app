@@ -72,8 +72,8 @@
     box-shadow: 0 20px 60px var(--theme-primary-alpha-20);
 }
 
-/* Lifetime 카드 */
-.pricing-card-lifetime {
+/* 3개월 카드 */
+.pricing-card-three-month {
     border: 1px solid var(--color-gray-300);
     background: linear-gradient(180deg, var(--color-white) 0%, var(--color-gray-50) 100%);
 }
@@ -94,7 +94,7 @@
     box-shadow: 0 4px 12px var(--theme-primary-alpha-30);
 }
 
-.pricing-badge-lifetime {
+.pricing-badge-three-month {
     background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
 }
@@ -124,7 +124,7 @@
     color: var(--theme-primary);
 }
 
-.pricing-icon-lifetime {
+.pricing-icon-three-month {
     background: #1a1a2e;
     color: #e0d4ff;
 }
@@ -307,13 +307,13 @@
     color: var(--color-white);
 }
 
-.pricing-btn-lifetime {
+.pricing-btn-three-month {
     background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
     color: #e0d4ff;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
 }
 
-.pricing-btn-lifetime:hover {
+.pricing-btn-three-month:hover {
     transform: translateY(-2px);
     box-shadow: 0 8px 28px rgba(0, 0, 0, 0.25);
     color: #fff;
@@ -694,7 +694,7 @@
     background: var(--theme-primary);
 }
 
-.checkout-badge-lifetime {
+.checkout-badge-three-month {
     background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
 }
 
@@ -890,7 +890,7 @@
     color: var(--theme-primary);
 }
 
-.checkout-premium-badge-lifetime {
+.checkout-premium-badge-three_month {
     background: #1a1a2e;
     color: #e0d4ff;
 }
@@ -1119,12 +1119,12 @@
     box-shadow: 0 6px 24px var(--theme-primary-alpha-30);
 }
 
-.checkout-pay-lifetime {
+.checkout-pay-three-month {
     background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
 }
 
-.checkout-pay-lifetime:not(:disabled):hover {
+.checkout-pay-three-month:not(:disabled):hover {
     box-shadow: 0 8px 28px rgba(0, 0, 0, 0.25);
     transform: translateY(-2px);
 }

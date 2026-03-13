@@ -33,9 +33,11 @@ defmodule GanttPhoenix.BillingScheduler do
     subscriptions = Subscriptions.get_subscriptions_due_for_charge()
 
     Enum.each(subscriptions, fn subscription ->
-      amount = Payments.plan_amount("pro")
+      plan = subscription.plan || "pro"
+      amount = Payments.plan_amount(plan)
       order_id = Payments.generate_billing_order_id(subscription.project_id)
-      order_name = Payments.plan_name("pro")
+      order_name = Payments.plan_name(plan)
+      period_days = if plan == "pro", do: 30, else: 90
 
       case NicePayments.charge_billing(
         subscription.billing_key,
@@ -45,18 +47,18 @@ defmodule GanttPhoenix.BillingScheduler do
       ) do
         {:ok, charge_response} ->
           now = DateTime.utc_now() |> DateTime.truncate(:second)
-          period_end = DateTime.add(now, 30, :day) |> DateTime.truncate(:second)
+          period_end = DateTime.add(now, period_days, :day) |> DateTime.truncate(:second)
 
           payment_key = charge_response["tid"]
-          Payments.create_billing_payment(subscription.project_id, order_id, amount, payment_key, charge_response)
+          Payments.create_billing_payment(subscription.project_id, plan, order_id, amount, payment_key, charge_response)
           Subscriptions.record_charge_success(subscription, now, period_end)
-          Projects.activate_premium(subscription.project_id, "pro", period_end)
+          Projects.activate_premium(subscription.project_id, plan, period_end)
 
-          Logger.info("Billing success: project=#{subscription.project_id} order=#{order_id}")
+          Logger.info("Billing success: project=#{subscription.project_id} plan=#{plan} order=#{order_id}")
 
         {:error, reason} ->
           Subscriptions.record_charge_failure(subscription)
-          Logger.warning("Billing failed: project=#{subscription.project_id} reason=#{inspect(reason)}")
+          Logger.warning("Billing failed: project=#{subscription.project_id} plan=#{plan} reason=#{inspect(reason)}")
       end
     end)
   end

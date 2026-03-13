@@ -178,25 +178,24 @@
                 </div>
             </div>
 
-            <!-- Lifetime (단일결제) -->
-            <div class="pricing-card pricing-card-lifetime">
-                <div class="pricing-badge pricing-badge-lifetime">평생</div>
+            <!-- 3개월 (자동 갱신) -->
+            <div class="pricing-card pricing-card-three-month">
+                <div class="pricing-badge pricing-badge-three-month">3개월</div>
                 <div class="pricing-card-header">
-                    <div class="pricing-plan-icon pricing-icon-lifetime">
+                    <div class="pricing-plan-icon pricing-icon-three-month">
                         <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
                         </svg>
                     </div>
-                    <h3 class="pricing-plan-name">Lifetime</h3>
-                    <div class="pricing-price-original">&#8361;280,000</div>
+                    <h3 class="pricing-plan-name">3개월</h3>
+                    <div class="pricing-price-original">&#8361;14,900</div>
                     <div class="pricing-price">
                         <span class="pricing-currency">&#8361;</span>
-                        <span class="pricing-amount">180,000</span>
-                        <span class="pricing-period pricing-period-once">1회</span>
+                        <span class="pricing-amount">9,900</span>
+                        <span class="pricing-period">/3개월</span>
                     </div>
-                    <p class="pricing-price-equiv">평생 사용</p>
-                    <p class="pricing-stock"><span class="pricing-stock-dot"></span> 잔여 <strong>100</strong>명</p>
-                    <p class="pricing-plan-desc">장기 사용자를 위한 최고의 선택</p>
+                    <p class="pricing-price-daily">하루 약 110원</p>
+                    <p class="pricing-plan-desc">장기 사용자를 위한 합리적인 선택</p>
                 </div>
 
                 <ul class="pricing-features">
@@ -244,18 +243,10 @@
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
                         <strong>REST API</strong>
                     </li>
-                    <li class="included highlight">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                        <strong>우선 지원</strong>
-                    </li>
-                    <li class="included highlight">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                        <strong>추가 결제 없음</strong>
-                    </li>
                 </ul>
 
                 <div class="pricing-card-footer">
-                    <button type="button" class="pricing-btn pricing-btn-lifetime" id="lifetimeBuyBtn" onclick="openCheckout('lifetime')">평생 이용권 구매</button>
+                    <button type="button" class="pricing-btn pricing-btn-three-month" id="threeMonthBuyBtn" onclick="openCheckout('three_month')">3개월 구독 시작</button>
                 </div>
             </div>
 
@@ -272,7 +263,7 @@
                         <th class="pricing-table-feature">기능</th>
                         <th>Free</th>
                         <th class="pricing-table-highlight">Pro</th>
-                        <th>Lifetime</th>
+                        <th>3개월</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -342,12 +333,6 @@
                         <td class="pricing-table-highlight"><span class="pricing-check">&#10003;</span></td>
                         <td><span class="pricing-check">&#10003;</span></td>
                     </tr>
-                    <tr>
-                        <td>우선 지원</td>
-                        <td><span class="pricing-cross">&#10007;</span></td>
-                        <td class="pricing-table-highlight"><span class="pricing-cross">&#10007;</span></td>
-                        <td><span class="pricing-check">&#10003;</span></td>
-                    </tr>
                 </tbody>
             </table>
         </div>
@@ -369,13 +354,13 @@
             </details>
 
             <details class="pricing-faq-item">
-                <summary>Lifetime 결제 후 환불이 가능한가요?</summary>
-                <p>구매 후 7일 이내에 환불 요청이 가능합니다. 이메일(hayannun3471@gmail.com)로 연락해주세요.</p>
+                <summary>3개월 구독은 자동 갱신되나요?</summary>
+                <p>네, 3개월 구독은 등록된 카드로 90일마다 자동 결제됩니다. 언제든 구독을 취소할 수 있으며, 취소 후에도 남은 기간 동안 프리미엄을 사용할 수 있습니다.</p>
             </details>
 
             <details class="pricing-faq-item">
-                <summary>Pro에서 Lifetime으로 업그레이드할 수 있나요?</summary>
-                <p>네, 언제든 Lifetime으로 업그레이드할 수 있습니다. 이미 결제한 구독 기간에 대한 부분 환불도 지원합니다.</p>
+                <summary>Pro에서 3개월로 변경할 수 있나요?</summary>
+                <p>네, 기존 Pro 구독을 취소한 후 3개월 플랜으로 새로 구독하시면 됩니다.</p>
             </details>
 
             <details class="pricing-faq-item">
@@ -526,80 +511,6 @@
 </div>
 
 <script>
-// 테스트용: 모달 없이 바로 나이스 결제창 호출
-window.directCheckout = async function(plan, btn) {
-    var originalText = btn.textContent;
-    btn.disabled = true;
-    btn.textContent = '처리 중...';
-
-    var csrfMeta = document.querySelector('meta[name="csrf-token"]');
-    var csrf = csrfMeta ? csrfMeta.content : '';
-
-    try {
-        if (plan === 'lifetime') {
-            var resp = await fetch('/api/payments/test-order', {
-                method: 'POST',
-                credentials: 'include',
-                headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf },
-                body: JSON.stringify({ plan: 'lifetime' })
-            });
-            var order = await resp.json();
-            if (!resp.ok) throw new Error(order.error || '주문 생성 실패');
-
-            AUTHNICE.requestPay({
-                clientId: order.clientId,
-                method: 'card',
-                orderId: order.orderId,
-                amount: order.amount,
-                goodsName: order.orderName,
-                returnUrl: window.location.origin + '/payments/nice-return',
-                fnError: function(result) {
-                    alert(result.resultMsg || '결제 실패');
-                    btn.disabled = false;
-                    btn.textContent = originalText;
-                }
-            });
-        } else {
-            // Pro: 테스트용 카드 입력 폼 (prompt)
-            var cardNo = prompt('테스트 카드번호 (16자리):');
-            if (!cardNo) { btn.disabled = false; btn.textContent = originalText; return; }
-            var expiry = prompt('유효기간 (MM/YY):');
-            if (!expiry) { btn.disabled = false; btn.textContent = originalText; return; }
-            var birth = prompt('생년월일 (6자리 YYMMDD):');
-            if (!birth) { btn.disabled = false; btn.textContent = originalText; return; }
-            var cardPw = prompt('비밀번호 앞 2자리:');
-            if (!cardPw) { btn.disabled = false; btn.textContent = originalText; return; }
-
-            var parts = expiry.split('/');
-            var resp = await fetch('/api/payments/test-register-billing', {
-                method: 'POST',
-                credentials: 'include',
-                headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf },
-                body: JSON.stringify({
-                    card_no: cardNo.replace(/\D/g, ''),
-                    exp_month: parts[0] || '',
-                    exp_year: parts[1] || '',
-                    id_no: birth,
-                    card_pw: cardPw
-                })
-            });
-            var data = await resp.json();
-            if (!resp.ok) throw new Error(data.error || '빌링키 발급 실패');
-            alert('빌링키 발급 성공! 카드: ' + data.card_company + ' ' + data.card_number);
-            btn.disabled = false;
-            btn.textContent = originalText;
-        }
-    } catch (e) {
-        if (e.message) {
-            alert(e.message);
-        }
-        btn.disabled = false;
-        btn.textContent = originalText;
-    }
-};
-</script>
-
-<script>
 (function() {
     // State
     var state = {
@@ -645,15 +556,15 @@ window.directCheckout = async function(plan, btn) {
             planPrice.innerHTML = '&#8361;3,800/월';
             payBtn.className = 'checkout-pay-btn';
         } else {
-            planBadge.textContent = 'Lifetime';
-            planBadge.className = 'checkout-plan-badge checkout-badge-lifetime';
-            planTitle.textContent = 'Lifetime 플랜';
-            planPrice.innerHTML = '&#8361;180,000 (1회)';
-            payBtn.className = 'checkout-pay-btn checkout-pay-lifetime';
+            planBadge.textContent = '3개월';
+            planBadge.className = 'checkout-plan-badge checkout-badge-three-month';
+            planTitle.textContent = '3개월 플랜';
+            planPrice.innerHTML = '&#8361;9,900/3개월';
+            payBtn.className = 'checkout-pay-btn checkout-pay-three-month';
         }
 
         payBtn.disabled = true;
-        payBtn.textContent = plan === 'pro' ? '카드 등록 및 구독 시작' : '결제하기';
+        payBtn.textContent = '카드 등록 및 구독 시작';
         selectedName.textContent = '';
         formError.textContent = '';
         billingError.textContent = '';
@@ -732,14 +643,14 @@ window.directCheckout = async function(plan, btn) {
 
             var badge = '';
             if (hasPlan) {
-                var badgeLabel = p.premium_plan === 'pro' ? 'Pro' : 'Lifetime';
+                var badgeLabel = p.premium_plan === 'pro' ? 'Pro' : (p.premium_plan === 'three_month' ? '3개월' : p.premium_plan);
                 badge = '<span class="checkout-premium-badge checkout-premium-badge-' + p.premium_plan + '">' + badgeLabel + '</span>';
             }
 
             var desc = '';
             if (samePlan) {
                 desc = '<span class="checkout-project-desc">' +
-                    (p.premium_plan === 'pro' ? '이미 Pro 구독 중' : '이미 Lifetime 적용됨') + '</span>';
+                    (p.premium_plan === 'pro' ? '이미 Pro 구독 중' : '이미 3개월 구독 중') + '</span>';
                 item.classList.add('disabled');
             } else if (p.description) {
                 desc = '<span class="checkout-project-desc">' + escapeHtml(p.description.substring(0, 60)) + '</span>';
@@ -774,18 +685,13 @@ window.directCheckout = async function(plan, btn) {
             items[i].classList.toggle('selected', items[i].dataset.projectId === id);
         }
 
-        var label = state.plan === 'pro' ? 'Pro' : 'Lifetime';
+        var label = state.plan === 'pro' ? 'Pro' : '3개월';
         selectedName.textContent = '"' + name + '" 에 ' + label + ' 플랜 적용';
         billingError.textContent = '';
 
-        // Pro: 카드 입력 폼 표시
-        if (state.plan === 'pro') {
-            cardForm.style.display = 'block';
-            payBtn.disabled = false;
-        } else {
-            cardForm.style.display = 'none';
-            payBtn.disabled = false;
-        }
+        // 카드 입력 폼 표시 (Pro, three_month 모두 빌링)
+        cardForm.style.display = 'block';
+        payBtn.disabled = false;
     }
 
     // Toggle create form
@@ -872,79 +778,51 @@ window.directCheckout = async function(plan, btn) {
         var csrf = csrfMeta ? csrfMeta.content : '';
 
         try {
-            if (state.plan === 'lifetime') {
-                // Lifetime: 단건 결제
-                var resp = await fetch('/api/payments/orders', {
-                    method: 'POST',
-                    credentials: 'include',
-                    headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf },
-                    body: JSON.stringify({ project_id: state.projectId, plan: state.plan })
-                });
-                var order = await resp.json();
+            // Pro / three_month: 카드 정보로 빌링키 발급 + 첫 결제
+            var cardNoEl = document.getElementById('checkoutCardNo');
+            var expiryEl = document.getElementById('checkoutCardExpiry');
+            var cardPwEl = document.getElementById('checkoutCardPw');
+            var birthEl = document.getElementById('checkoutCardBirth');
 
-                if (!resp.ok) {
-                    throw new Error(order.error || '주문 생성에 실패했습니다');
-                }
+            var cardNo = cardNoEl.value.replace(/\D/g, '');
+            var expiry = expiryEl.value.trim();
+            var cardPw = cardPwEl.value.trim();
+            var birth = birthEl.value.trim();
 
-                AUTHNICE.requestPay({
-                    clientId: order.clientId,
-                    method: 'card',
-                    orderId: order.orderId,
-                    amount: order.amount,
-                    goodsName: order.orderName,
-                    returnUrl: window.location.origin + '/payments/nice-return',
-                    fnError: function(result) {
-                        payBtn.disabled = false;
-                        payBtn.textContent = '결제하기';
-                        showError(result.resultMsg || '결제 실패');
-                    }
-                });
-            } else {
-                // Pro: 카드 정보로 빌링키 발급 + 첫 결제
-                var cardNoEl = document.getElementById('checkoutCardNo');
-                var expiryEl = document.getElementById('checkoutCardExpiry');
-                var cardPwEl = document.getElementById('checkoutCardPw');
-                var birthEl = document.getElementById('checkoutCardBirth');
+            // 클라이언트 검증
+            if (cardNo.length < 15 || cardNo.length > 16) { showBillingError('카드 번호를 정확히 입력해주세요'); return; }
+            if (!/^\d{2}\/\d{2}$/.test(expiry)) { showBillingError('유효기간을 MM/YY 형식으로 입력해주세요'); return; }
+            if (!/^\d{2}$/.test(cardPw)) { showBillingError('비밀번호 앞 2자리를 입력해주세요'); return; }
+            if (!/^\d{6}$/.test(birth)) { showBillingError('생년월일 6자리를 입력해주세요'); return; }
 
-                var cardNo = cardNoEl.value.replace(/\D/g, '');
-                var expiry = expiryEl.value.trim();
-                var cardPw = cardPwEl.value.trim();
-                var birth = birthEl.value.trim();
+            var expParts = expiry.split('/');
 
-                // 클라이언트 검증
-                if (cardNo.length < 15 || cardNo.length > 16) { showBillingError('카드 번호를 정확히 입력해주세요'); return; }
-                if (!/^\d{2}\/\d{2}$/.test(expiry)) { showBillingError('유효기간을 MM/YY 형식으로 입력해주세요'); return; }
-                if (!/^\d{2}$/.test(cardPw)) { showBillingError('비밀번호 앞 2자리를 입력해주세요'); return; }
-                if (!/^\d{6}$/.test(birth)) { showBillingError('생년월일 6자리를 입력해주세요'); return; }
+            var resp = await fetch('/api/payments/register-billing', {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf },
+                body: JSON.stringify({
+                    project_id: state.projectId,
+                    plan: state.plan,
+                    card_no: cardNo,
+                    exp_month: expParts[0],
+                    exp_year: expParts[1],
+                    id_no: birth,
+                    card_pw: cardPw
+                })
+            });
+            var data = await resp.json();
 
-                var expParts = expiry.split('/');
-
-                var resp = await fetch('/api/payments/register-billing', {
-                    method: 'POST',
-                    credentials: 'include',
-                    headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf },
-                    body: JSON.stringify({
-                        project_id: state.projectId,
-                        card_no: cardNo,
-                        exp_month: expParts[0],
-                        exp_year: expParts[1],
-                        id_no: birth,
-                        card_pw: cardPw
-                    })
-                });
-                var data = await resp.json();
-
-                if (!resp.ok) {
-                    throw new Error(data.error || '카드 등록에 실패했습니다');
-                }
-
-                // 성공 — 성공 페이지로 이동
-                window.location.href = '/pricing?billing_success=1&project=' + encodeURIComponent(state.projectName) +
-                    '&card=' + encodeURIComponent((data.card_company || '') + ' ' + (data.card_number || ''));
+            if (!resp.ok) {
+                throw new Error(data.error || '카드 등록에 실패했습니다');
             }
+
+            // 성공 — 성공 페이지로 이동
+            window.location.href = '/pricing?billing_success=1&project=' + encodeURIComponent(state.projectName) +
+                '&card=' + encodeURIComponent((data.card_company || '') + ' ' + (data.card_number || ''));
         } catch (e) {
             payBtn.disabled = false;
-            payBtn.textContent = state.plan === 'pro' ? '카드 등록 및 구독 시작' : '결제하기';
+            payBtn.textContent = '카드 등록 및 구독 시작';
             if (e.message) showBillingError(e.message);
         }
     });
@@ -959,7 +837,7 @@ window.directCheckout = async function(plan, btn) {
     function showBillingError(msg) {
         billingError.textContent = msg;
         payBtn.disabled = false;
-        payBtn.textContent = state.plan === 'pro' ? '카드 등록 및 구독 시작' : '결제하기';
+        payBtn.textContent = '카드 등록 및 구독 시작';
     }
 
     function escapeHtml(str) {

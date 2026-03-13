@@ -29,7 +29,7 @@
     <div class="payment-result-info">
       <div class="payment-result-info-row">
         <span class="payment-result-info-label">플랜</span>
-        <span class="payment-result-info-value"><%= if @payment.plan == "lifetime", do: "Lifetime", else: "Pro" %></span>
+        <span class="payment-result-info-value"><%= case @payment.plan do; "three_month" -> "3개월"; "pro" -> "Pro"; _ -> @payment.plan; end %></span>
       </div>
       <div class="payment-result-info-row">
         <span class="payment-result-info-label">결제 금액</span>
