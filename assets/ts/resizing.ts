@@ -61,6 +61,45 @@ export function enableTaskListResizing(): void {
 }
 
 /**
+ * AI 패널의 너비 조절 기능을 활성화
+ * 사용자가 패널 왼쪽 가장자리를 드래그하여 너비를 조절할 수 있음
+ */
+export function enableAIPanelResizing(): void {
+    const aiPanel = document.getElementById('aiPanel');
+    const resizer = aiPanel?.querySelector('.ai-panel-resizer');
+    if (!resizer || !aiPanel) return;
+
+    let startX: number, startWidth: number;
+
+    resizer.addEventListener('mousedown', function(e: Event) {
+        const mouseEvent = e as MouseEvent;
+        mouseEvent.preventDefault();
+        startX = mouseEvent.clientX;
+        startWidth = parseInt(getComputedStyle(aiPanel).width, 10);
+
+        document.addEventListener('mousemove', onResizeMouseMove);
+        document.addEventListener('mouseup', onResizeMouseUp);
+    });
+
+    function onResizeMouseMove(e: MouseEvent): void {
+        // AI 패널은 우측이므로 마우스 왼쪽 이동 = 너비 증가
+        const newWidth: number = startWidth - (e.clientX - startX);
+        const ganttContainerWidth: number = (document.querySelector('.gantt-container') as HTMLElement).offsetWidth;
+        const maxWidth: number = Math.floor(ganttContainerWidth * 1/2);
+
+        const clampedWidth = Math.min(Math.max(newWidth, 280), maxWidth);
+        aiPanel.style.width = clampedWidth + 'px';
+        document.documentElement.style.setProperty('--ai-panel-width', clampedWidth + 'px');
+    }
+
+    function onResizeMouseUp(): void {
+        document.removeEventListener('mousemove', onResizeMouseMove);
+        document.removeEventListener('mouseup', onResizeMouseUp);
+        localStorage.setItem('ai-panel-width', aiPanel.style.width);
+    }
+}
+
+/**
  * 작업 바의 양쪽 끝을 드래그하여 기간을 조절하는 기능을 활성화
  * 일반 작업에만 적용되며 그룹에는 적용되지 않음
  */

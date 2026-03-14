@@ -159,6 +159,7 @@ export function updateLockButtonUI(): void {
  */
 export function lockEditing(removeFlag = true): void {
     state.isEditLocked = true;
+    document.body.classList.remove('edit-unlocked');
     if (removeFlag) {
         const projectId = postgresApi?.getCurrentProject();
         if (projectId) {
@@ -186,6 +187,7 @@ export function unlockEditing(): void {
     const projectId = postgresApi?.getCurrentProject();
     if (!projectId) return;
     state.isEditLocked = false;
+    document.body.classList.add('edit-unlocked');
     localStorage.setItem(lsKeyEditUnlocked(projectId), 'true');
     updateLockButtonUI();
     updateEditButtonStates();
@@ -220,6 +222,7 @@ async function attemptUnlock(): Promise<void> {
         const requireEveryAccess = authResult?.project?.require_password_every_access ?? false;
         persistDEK(projectId, requireEveryAccess);
         state.isEditLocked = false;
+        document.body.classList.add('edit-unlocked');
         localStorage.setItem(lsKeyEditUnlocked(projectId), 'true');
         updateLockButtonUI();
         updateEditButtonStates();

@@ -10,6 +10,7 @@ import type { EditorLike } from './monacoAdapter';
 import type { TagEditorLike } from './inlineTagSyntax';
 import { initAIChat } from './aiChat';
 import { initImageUpload } from './imageUpload';
+import { toggleImportPopover, detectContentFromPaste } from './contentImport';
 import { toggleTagSyntax } from './inlineTagSyntax';
 import { initTagInput, renderTagChips } from './tagInput';
 import { renderMarkdownPreview, initMarkedOptions } from './editorShared';
@@ -238,6 +239,7 @@ async function initEditorMode(): Promise<void> {
     setupToolbar();
     setupMetaSection();
     setupImageUpload();
+    setupContentPasteDetection();
     setupKeyboardShortcuts();
 }
 
@@ -255,6 +257,31 @@ function setupImageUpload(): void {
         fileInput,
         container
     );
+}
+
+// ── 콘텐츠 붙여넣기 감지 ──────────────────────────────────────
+
+function setupContentPasteDetection(): void {
+    const container = document.getElementById('editorContainer');
+    if (!container) return;
+
+    container.addEventListener('paste', (e: Event) => {
+        const clipboardEvent = e as ClipboardEvent;
+        const text = clipboardEvent.clipboardData?.getData('text/plain');
+        if (!text) return;
+        detectContentFromPaste(text);
+    }, { capture: false });
+
+    // AI 채팅 입력창에도 감지 추가
+    const aiInput = document.getElementById('aiChatInput');
+    if (aiInput) {
+        aiInput.addEventListener('paste', (e: Event) => {
+            const clipboardEvent = e as ClipboardEvent;
+            const text = clipboardEvent.clipboardData?.getData('text/plain');
+            if (!text) return;
+            detectContentFromPaste(text);
+        });
+    }
 }
 
 // ── 메타데이터 섹션 ─────────────────────────────────────────
@@ -687,6 +714,9 @@ function setupToolbar(): void {
                     toggleTagSyntax(createTagEditorLikeAdapter());
                     scheduleSave();
                 }
+                return;
+            case 'import':
+                toggleImportPopover(btn);
                 return;
             case 'split':
                 toggleSplit();

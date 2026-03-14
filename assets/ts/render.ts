@@ -4,7 +4,7 @@ import { formatDate, addDaysToDate, dateDiffInDays, getTaskDepth, isTaskEffectiv
 import { getDefaultValues, markDirtyTask } from './data';
 import { selectTask, updateSelectionUI, enableTaskSelection, addEventListenersToGroupItems, addEventListenersToTaskActions } from './tasks';
 import { enableTimeLineDragAndDrop, enableTaskListDragAndDrop, enableTagGroupDragAndDrop } from './dragdrop';
-import { enableTaskListResizing, enableTaskBarResizing } from './resizing';
+import { enableTaskListResizing, enableTaskBarResizing, enableAIPanelResizing } from './resizing';
 import { LS_KEY_TASK_LIST_WIDTH } from './constants';
 import { isMobile, refreshMobileEditor } from './mobileEditor';
 import { openEditTaskModal, refreshEditTaskModal } from './modal';
@@ -317,6 +317,13 @@ export function renderGantt(): void {
             if (aiPanel) aiPanel.style.display = 'flex';
             document.body.classList.add('editor-mode');
 
+            // 저장된 AI 모델 라벨 즉시 복원 (동적 import 전)
+            const savedModelLabel = localStorage.getItem('ai-selected-model-label');
+            if (savedModelLabel) {
+                const labelEl = document.getElementById('aiModelLabel');
+                if (labelEl) labelEl.textContent = savedModelLabel;
+            }
+
             // 작업 렌더링 (태스크 목록은 표시)
             renderVisibleTasks();
 
@@ -325,6 +332,17 @@ export function renderGantt(): void {
                 taskListPanel.appendChild(createElement({ tag: 'div', className: 'task-list-resizer' }));
             }
             enableTaskListResizing();
+
+            // AI 패널 리사이저
+            if (aiPanel && !aiPanel.querySelector('.ai-panel-resizer')) {
+                aiPanel.appendChild(createElement({ tag: 'div', className: 'ai-panel-resizer' }));
+            }
+            const savedAIWidth = localStorage.getItem('ai-panel-width');
+            if (savedAIWidth && aiPanel) {
+                aiPanel.style.width = savedAIWidth;
+                document.documentElement.style.setProperty('--ai-panel-width', savedAIWidth);
+            }
+            enableAIPanelResizing();
 
             // 에디터 모드 초기화 (지연 로드)
             import('./editorMode').then(m => m.onEditorModeEnter());

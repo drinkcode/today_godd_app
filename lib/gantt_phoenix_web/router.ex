@@ -130,6 +130,9 @@ defmodule GanttPhoenixWeb.Router do
 
     # AI Chat
     post "/ai/chat", AIController, :chat
+
+    # YouTube Transcript
+    post "/ai/youtube-transcript", AIController, :youtube_transcript
   end
 
   # Enable LiveDashboard and test endpoints in development

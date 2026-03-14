@@ -304,4 +304,239 @@ defmodule GanttPhoenixWeb.AIController do
   end
 
   defp parse_sse_line(_, _), do: :skip
+
+  # ── YouTube 스크립트 추출 ─────────────────────────────────────
+
+  @doc """
+  YouTube 영상의 자막/스크립트를 추출합니다.
+  영상 페이지 HTML에서 자막 트랙 URL을 파싱하고, timedtext XML을 가져와 텍스트로 변환합니다.
+  """
+  def youtube_transcript(conn, %{"video_id" => video_id}) do
+    case fetch_youtube_transcript(video_id) do
+      {:ok, result} ->
+        json(conn, result)
+
+      {:error, reason} ->
+        conn
+        |> put_status(422)
+        |> json(%{error: reason})
+    end
+  end
+
+  defp fetch_youtube_transcript(video_id) do
+    Logger.info("[YT] Fetching transcript for video: #{video_id}")
+
+    # Step 1: YouTube 페이지에서 INNERTUBE_API_KEY 추출
+    page_url = "https://www.youtube.com/watch?v=#{video_id}"
+    page_headers = [
+      {"user-agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"},
+      {"accept-language", "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"},
+      {"cookie", "CONSENT=PENDING+999"}
+    ]
+
+    page_request = Finch.build(:get, page_url, page_headers)
+
+    case Finch.request(page_request, GanttPhoenix.Finch, receive_timeout: 15_000) do
+      {:ok, %{status: 200, body: html}} ->
+        api_key = extract_innertube_api_key(html)
+        Logger.info("[YT] API key: #{api_key}")
+
+        # Step 2: Innertube API로 ANDROID 클라이언트로 player 데이터 요청
+        # ANDROID 클라이언트는 exp=xpe 없는 자막 URL을 반환하여 직접 접근 가능
+        fetch_via_innertube(video_id, api_key)
+
+      {:ok, %{status: status}} ->
+        Logger.warning("[YT] HTTP #{status} for video #{video_id}")
+        {:error, "YouTube 페이지 로드 실패 (HTTP #{status})"}
+
+      {:error, reason} ->
+        Logger.error("[YT] Connection failed: #{inspect(reason)}")
+        {:error, "YouTube 연결 실패: #{inspect(reason)}"}
+    end
+  end
+
+  defp extract_innertube_api_key(html) do
+    case Regex.run(~r/"INNERTUBE_API_KEY"\s*:\s*"([a-zA-Z0-9_-]+)"/, html) do
+      [_, key] -> key
+      nil -> "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8"
+    end
+  end
+
+  defp fetch_via_innertube(video_id, api_key) do
+    innertube_url = "https://www.youtube.com/youtubei/v1/player?key=#{api_key}"
+    innertube_body = Jason.encode!(%{
+      "context" => %{
+        "client" => %{
+          "clientName" => "ANDROID",
+          "clientVersion" => "20.10.38"
+        }
+      },
+      "videoId" => video_id
+    })
+
+    innertube_headers = [
+      {"content-type", "application/json"},
+      {"user-agent", "com.google.android.youtube/20.10.38 (Linux; U; Android 11) gzip"}
+    ]
+
+    request = Finch.build(:post, innertube_url, innertube_headers, innertube_body)
+
+    case Finch.request(request, GanttPhoenix.Finch, receive_timeout: 15_000) do
+      {:ok, %{status: 200, body: body}} ->
+        case Jason.decode(body) do
+          {:ok, player_response} ->
+            metadata = extract_metadata(player_response, video_id)
+            caption_tracks = get_in(player_response, ["captions", "playerCaptionsTracklistRenderer", "captionTracks"])
+            Logger.info("[YT] captionTracks count: #{if is_list(caption_tracks), do: length(caption_tracks), else: 0}")
+
+            if is_list(caption_tracks) && length(caption_tracks) > 0 do
+              track = select_best_track(caption_tracks)
+              fetch_and_parse_captions(track["baseUrl"], metadata)
+            else
+              {:ok, Map.put(metadata, :transcript, nil)}
+            end
+
+          {:error, _} ->
+            {:error, "YouTube 응답 파싱 실패"}
+        end
+
+      {:ok, %{status: status}} ->
+        Logger.warning("[YT] Innertube HTTP #{status}")
+        {:error, "YouTube API 호출 실패 (HTTP #{status})"}
+
+      {:error, reason} ->
+        Logger.error("[YT] Innertube error: #{inspect(reason)}")
+        {:error, "YouTube API 연결 실패: #{inspect(reason)}"}
+    end
+  end
+
+  defp extract_metadata(player_response, video_id) do
+    video_details = player_response["videoDetails"] || %{}
+
+    %{
+      video_id: video_id,
+      title: video_details["title"] || "제목 없음",
+      channel: video_details["author"] || "알 수 없음",
+      duration_seconds: parse_int(video_details["lengthSeconds"]),
+      thumbnail: "https://img.youtube.com/vi/#{video_id}/mqdefault.jpg"
+    }
+  end
+
+  defp parse_int(nil), do: 0
+  defp parse_int(s) when is_binary(s) do
+    case Integer.parse(s) do
+      {n, _} -> n
+      :error -> 0
+    end
+  end
+  defp parse_int(n) when is_integer(n), do: n
+
+  defp select_best_track(tracks) do
+    # 우선순위: 한국어 수동 > 영어 수동 > 한국어 자동 > 첫 번째
+    manual_ko = Enum.find(tracks, fn t ->
+      String.starts_with?(t["languageCode"] || "", "ko") && t["kind"] != "asr"
+    end)
+
+    manual_en = Enum.find(tracks, fn t ->
+      String.starts_with?(t["languageCode"] || "", "en") && t["kind"] != "asr"
+    end)
+
+    auto_ko = Enum.find(tracks, fn t ->
+      String.starts_with?(t["languageCode"] || "", "ko")
+    end)
+
+    manual_ko || manual_en || auto_ko || List.first(tracks)
+  end
+
+  defp fetch_and_parse_captions(nil, metadata) do
+    {:ok, Map.put(metadata, :transcript, nil)}
+  end
+
+  defp fetch_and_parse_captions(base_url, metadata) do
+    # JSON 내 유니코드 이스케이프가 남아있을 수 있으므로 디코딩
+    clean_url = base_url
+    |> String.replace("\\u0026", "&")
+    |> String.replace("\\u003d", "=")
+
+    Logger.info("[YT] Fetching captions from: #{String.slice(clean_url, 0, 120)}...")
+    request = Finch.build(:get, clean_url)
+
+    case Finch.request(request, GanttPhoenix.Finch, receive_timeout: 10_000) do
+      {:ok, %{status: 200, body: xml_body}} ->
+        segments = parse_timedtext_xml(xml_body)
+        Logger.info("[YT] Parsed #{length(segments)} caption segments")
+        {:ok, Map.put(metadata, :transcript, segments)}
+
+      {:ok, %{status: status}} ->
+        Logger.warning("[YT] Caption fetch HTTP #{status}")
+        {:ok, Map.put(metadata, :transcript, nil)}
+
+      {:error, reason} ->
+        Logger.error("[YT] Caption fetch error: #{inspect(reason)}")
+        {:ok, Map.put(metadata, :transcript, nil)}
+    end
+  end
+
+  defp parse_timedtext_xml(xml) do
+    # ANDROID API: <p t="18640" d="3240">text</p> (밀리초)
+    #   자동 생성 자막은 <p t="..." d="..."><s ac="255">텍스트</s></p> 형태
+    # WEB API:     <text start="1.23" dur="4.56">text</text> (초)
+    cond do
+      String.contains?(xml, "<p t=") ->
+        Regex.scan(~r/<p t="([^"]*)"[^>]*>(.*?)<\/p>/s, xml)
+        |> Enum.map(fn [_, ms_str, raw_text] ->
+          text = strip_xml_tags(raw_text) |> String.trim()
+          seconds = parse_float(ms_str) / 1000.0
+          %{time: format_timestamp(seconds), text: decode_xml_entities(text)}
+        end)
+        |> Enum.reject(&skip_transcript_entry?/1)
+
+      true ->
+        Regex.scan(~r/<text start="([^"]*)"[^>]*>(.*?)<\/text>/s, xml)
+        |> Enum.map(fn [_, start_str, raw_text] ->
+          text = strip_xml_tags(raw_text) |> String.trim()
+          seconds = parse_float(start_str)
+          %{time: format_timestamp(seconds), text: decode_xml_entities(text)}
+        end)
+        |> Enum.reject(&skip_transcript_entry?/1)
+    end
+  end
+
+  defp strip_xml_tags(text) do
+    Regex.replace(~r/<[^>]*>/, text, "")
+  end
+
+  defp skip_transcript_entry?(%{text: text}) do
+    text == "" or Regex.match?(~r/^\[.*\]$/, text)
+  end
+
+  defp parse_float(s) do
+    case Float.parse(s) do
+      {f, _} -> f
+      :error -> 0.0
+    end
+  end
+
+  defp format_timestamp(seconds) do
+    total = round(seconds)
+    h = div(total, 3600)
+    m = div(rem(total, 3600), 60)
+    s = rem(total, 60)
+
+    if h > 0 do
+      :io_lib.format("~2..0B:~2..0B:~2..0B", [h, m, s]) |> to_string()
+    else
+      :io_lib.format("~2..0B:~2..0B", [m, s]) |> to_string()
+    end
+  end
+
+  defp decode_xml_entities(text) do
+    text
+    |> String.replace("&amp;", "&")
+    |> String.replace("&lt;", "<")
+    |> String.replace("&gt;", ">")
+    |> String.replace("&quot;", "\"")
+    |> String.replace("&#39;", "'")
+    |> String.replace("\\n", "\n")
+  end
 end

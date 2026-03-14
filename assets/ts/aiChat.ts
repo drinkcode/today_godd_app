@@ -260,6 +260,7 @@ function toggleDropdown(): void {
             item.addEventListener('click', () => {
                 selectedModel = model.id;
                 localStorage.setItem('ai-selected-model', model.id);
+                localStorage.setItem('ai-selected-model-label', model.short);
                 const labelEl = document.getElementById('aiModelLabel');
                 if (labelEl) labelEl.textContent = model.short;
                 closeDropdown();
@@ -585,7 +586,15 @@ export function initAIChat(): void {
     }
 
     // Ollama 모델 갱신 콜백 등록
-    setOnModelsChanged((models) => updateOllamaModels(models));
+    setOnModelsChanged((models) => {
+        updateOllamaModels(models);
+        // Ollama 모델 로드 후 저장된 모델 라벨 재복원
+        const info = getModelInfo(selectedModel);
+        if (info) {
+            const lbl = document.getElementById('aiModelLabel');
+            if (lbl) lbl.textContent = info.short;
+        }
+    });
 
     // Ollama 연결 확인 (비차단)
     checkOllamaConnection().then(available => {
