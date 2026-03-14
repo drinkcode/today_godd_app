@@ -79,7 +79,8 @@ function formatTranscriptDescription(result: TranscriptAPIResult, url: string): 
         parts.push('### 스크립트');
         parts.push('');
         for (const seg of result.transcript) {
-            parts.push(`[${seg.time}] ${seg.text}`);
+            parts.push(`**${seg.time}** · ${seg.text}`);
+            parts.push('');
         }
     } else {
         parts.push('---');

@@ -481,33 +481,75 @@ defmodule GanttPhoenixWeb.AIController do
     # ANDROID API: <p t="18640" d="3240">text</p> (밀리초)
     #   자동 생성 자막은 <p t="..." d="..."><s ac="255">텍스트</s></p> 형태
     # WEB API:     <text start="1.23" dur="4.56">text</text> (초)
-    cond do
-      String.contains?(xml, "<p t=") ->
-        Regex.scan(~r/<p t="([^"]*)"[^>]*>(.*?)<\/p>/s, xml)
-        |> Enum.map(fn [_, ms_str, raw_text] ->
-          text = strip_xml_tags(raw_text) |> String.trim()
-          seconds = parse_float(ms_str) / 1000.0
-          %{time: format_timestamp(seconds), text: decode_xml_entities(text)}
-        end)
-        |> Enum.reject(&skip_transcript_entry?/1)
+    segments =
+      cond do
+        String.contains?(xml, "<p t=") ->
+          Regex.scan(~r/<p t="([^"]*)"[^>]*>(.*?)<\/p>/s, xml)
+          |> Enum.map(fn [_, ms_str, raw_text] ->
+            text = strip_xml_tags(raw_text) |> String.trim()
+            seconds = parse_float(ms_str) / 1000.0
+            cleaned = decode_xml_entities(text) |> strip_noise_markers()
+            %{time: format_timestamp(seconds), text: cleaned, seconds: seconds, last_seconds: seconds}
+          end)
 
-      true ->
-        Regex.scan(~r/<text start="([^"]*)"[^>]*>(.*?)<\/text>/s, xml)
-        |> Enum.map(fn [_, start_str, raw_text] ->
-          text = strip_xml_tags(raw_text) |> String.trim()
-          seconds = parse_float(start_str)
-          %{time: format_timestamp(seconds), text: decode_xml_entities(text)}
-        end)
-        |> Enum.reject(&skip_transcript_entry?/1)
-    end
+        true ->
+          Regex.scan(~r/<text start="([^"]*)"[^>]*>(.*?)<\/text>/s, xml)
+          |> Enum.map(fn [_, start_str, raw_text] ->
+            text = strip_xml_tags(raw_text) |> String.trim()
+            seconds = parse_float(start_str)
+            cleaned = decode_xml_entities(text) |> strip_noise_markers()
+            %{time: format_timestamp(seconds), text: cleaned, seconds: seconds, last_seconds: seconds}
+          end)
+      end
+
+    segments
+    |> Enum.reject(&skip_transcript_entry?/1)
+    |> merge_transcript_segments()
   end
 
   defp strip_xml_tags(text) do
     Regex.replace(~r/<[^>]*>/, text, "")
   end
 
+  defp strip_noise_markers(text) do
+    Regex.replace(~r/\s*\[[^\]]*(?:music|음악|박수|웃음|applause|laughter)\]\s*/i, text, " ")
+    |> String.trim()
+  end
+
   defp skip_transcript_entry?(%{text: text}) do
     text == "" or Regex.match?(~r/^\[.*\]$/, text)
+  end
+
+  defp merge_transcript_segments(segments) do
+    segments
+    |> Enum.reduce([], fn seg, acc ->
+      case acc do
+        [] ->
+          [seg]
+
+        [current | rest] ->
+          gap = seg.seconds - current.last_seconds
+          duration = seg.seconds - current.seconds
+          should_break = gap > 5 or (duration >= 20 and ends_with_sentence?(current.text))
+          if should_break do
+            [seg | acc]
+          else
+            merged = %{
+              time: current.time,
+              seconds: current.seconds,
+              last_seconds: seg.seconds,
+              text: current.text <> " " <> seg.text
+            }
+            [merged | rest]
+          end
+      end
+    end)
+    |> Enum.reverse()
+    |> Enum.map(fn seg -> %{time: seg.time, text: seg.text} end)
+  end
+
+  defp ends_with_sentence?(text) do
+    Regex.match?(~r/[.!?。]\s*$/, text)
   end
 
   defp parse_float(s) do
