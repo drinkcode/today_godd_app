@@ -10401,6 +10401,7 @@ function loadTaskInEditor2(taskId) {
   }
   const task = state.tasks.find((t) => t.id === taskId);
   if (!task) return;
+  if (currentTaskId === taskId) return;
   currentTaskId = taskId;
   if (isPreviewMode) togglePreview();
   if (isSplitMode2) toggleSplit();

@@ -420,9 +420,12 @@ export function loadTaskInEditor(taskId: string): void {
     const task = state.tasks.find(t => t.id === taskId);
     if (!task) return;
 
+    // 같은 태스크 재로드 시 — split/preview 상태 유지
+    if (currentTaskId === taskId) return;
+
     currentTaskId = taskId;
 
-    // 미리보기/분할 모드 해제
+    // 미리보기/분할 모드 해제 (다른 태스크로 전환할 때만)
     if (isPreviewMode) togglePreview();
     if (isSplitMode) toggleSplit();
 
