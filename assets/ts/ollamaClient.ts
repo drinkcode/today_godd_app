@@ -540,6 +540,20 @@ function renderCatalog(container: HTMLElement): void {
             GPU VRAM이 부족해도 시스템 RAM으로 실행 가능합니다 (속도 저하)<br>
             설치 완료 후 AI 채팅 드롭다운에서 모델을 선택하세요
         </div>
+        ${!['localhost', '127.0.0.1'].some(h => window.location.hostname === h) ? `
+        <div class="ai-ollama-cors-guide">
+            <div class="ai-ollama-cors-title">CORS 설정 안내</div>
+            <div class="ai-ollama-cors-desc">이 앱은 서버에서 제공되고 있어 로컬 Ollama 연결 시 CORS 설정이 필요합니다.</div>
+            <div class="ai-ollama-cors-commands">
+                <div class="ai-ollama-cors-os"><strong>Windows (PowerShell):</strong></div>
+                <code class="ai-ollama-cors-cmd">$env:OLLAMA_ORIGINS = "${window.location.origin}"; ollama serve</code>
+                <div class="ai-ollama-cors-os"><strong>Windows (CMD):</strong></div>
+                <code class="ai-ollama-cors-cmd">set OLLAMA_ORIGINS=${window.location.origin} && ollama serve</code>
+                <div class="ai-ollama-cors-os"><strong>macOS / Linux:</strong></div>
+                <code class="ai-ollama-cors-cmd">OLLAMA_ORIGINS=${window.location.origin} ollama serve</code>
+            </div>
+            <div class="ai-ollama-cors-note">Ollama가 이미 실행 중이면 트레이에서 종료 후 위 명령어로 재시작하세요.</div>
+        </div>` : ''}
     `;
 
     container.querySelector('.ai-ollama-install-close')?.addEventListener('click', closeGuide);

@@ -324,8 +324,13 @@ export function renderGantt(): void {
                 if (labelEl) labelEl.textContent = savedModelLabel;
             }
 
-            // 작업 렌더링 (태스크 목록은 표시)
-            renderVisibleTasks();
+            // 작업 렌더링 (에디터 모드: 가상 스크롤 없이 전체 렌더링)
+            renderTaskListItems(state.visibleTasksCache, 0, state.visibleTasksCache.length - 1, tasksMap);
+            enableTaskSelection();
+            addEventListenersToGroupItems();
+            addEventListenersToTaskActions();
+            addEventListenersToGroupToggleButtons();
+            updateSelectionUI();
 
             // 리사이저
             if (!taskListPanel.querySelector('.task-list-resizer')) {

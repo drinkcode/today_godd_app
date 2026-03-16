@@ -843,3 +843,11 @@ export function getEditorSelection(): string {
 export function getCurrentEditorTaskId(): string | null {
     return currentTaskId;
 }
+
+export function clearEditorTask(): void {
+    if (saveTimer) {
+        clearTimeout(saveTimer);
+        saveTimer = null;
+    }
+    currentTaskId = null;
+}

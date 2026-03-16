@@ -307,6 +307,11 @@ export async function deleteSelectedTasks(): Promise<void> {
         // 성공 메시지
         alert(`${totalItemsToDelete}개의 항목이 삭제되었습니다.`);
 
+        // 에디터 모드 상태 초기화 (삭제된 태스크의 autosave 방지)
+        if (state.viewMode === 'editor') {
+            import('./editorMode').then(m => m.clearEditorTask());
+        }
+
         // 로컬 데이터에서 삭제
         await loadTasksOrder();
 

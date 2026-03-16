@@ -848,12 +848,12 @@ export async function addTaskFromAPI(taskData: Partial<Task>): Promise<{ success
             return { success: false, message: `ID '${newTask.id}'인 작업이 이미 존재합니다` };
         }
 
-        // 작업 추가
-        state.tasks.push(newTask);
+        // 작업 추가 (최상단)
+        state.tasks.unshift(newTask);
         searchEngine.updateTask(newTask);
 
         // 서버에 개별 생성 + 리오더
-        await createTaskOnServer(newTask, state.tasks.length - 1);
+        await createTaskOnServer(newTask, 0);
         markDirtyReorder();
         renderGantt();
 

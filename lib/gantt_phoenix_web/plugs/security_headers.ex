@@ -28,7 +28,7 @@ defmodule GanttPhoenixWeb.Plugs.SecurityHeaders do
       "img-src 'self' data: https:",
       "font-src 'self' data:",
       "frame-src https://*.nicepay.co.kr",
-      "connect-src 'self' https://api.nicepay.co.kr wss://today.godd.app"
+      "connect-src 'self' https://api.nicepay.co.kr wss://today.godd.app http://localhost:* http://127.0.0.1:*"
     ] |> Enum.join("; ")
 
     put_resp_header(conn, "content-security-policy", csp_value)

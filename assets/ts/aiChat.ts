@@ -463,6 +463,28 @@ function toggleSettingsPopover(): void {
             showOllamaInstallGuide();
         });
         ollamaSection.appendChild(installLink);
+
+        // 서버 배포 환경에서 CORS 안내
+        const isRemote = !['localhost', '127.0.0.1'].some(h => window.location.hostname === h);
+        if (isRemote) {
+            const corsGuide = document.createElement('div');
+            corsGuide.className = 'ai-ollama-cors-guide';
+            const origin = window.location.origin;
+            corsGuide.innerHTML = `
+                <div class="ai-ollama-cors-title">CORS 설정 필요</div>
+                <div class="ai-ollama-cors-desc">서버 배포 환경에서 로컬 Ollama를 사용하려면<br>Ollama 실행 시 CORS를 허용해야 합니다.</div>
+                <div class="ai-ollama-cors-commands">
+                    <div class="ai-ollama-cors-os"><strong>Windows (PowerShell):</strong></div>
+                    <code class="ai-ollama-cors-cmd">$env:OLLAMA_ORIGINS = "${origin}"; ollama serve</code>
+                    <div class="ai-ollama-cors-os"><strong>Windows (CMD):</strong></div>
+                    <code class="ai-ollama-cors-cmd">set OLLAMA_ORIGINS=${origin} && ollama serve</code>
+                    <div class="ai-ollama-cors-os"><strong>macOS / Linux:</strong></div>
+                    <code class="ai-ollama-cors-cmd">OLLAMA_ORIGINS=${origin} ollama serve</code>
+                </div>
+                <div class="ai-ollama-cors-note">Ollama가 이미 실행 중이면 트레이에서 종료 후 위 명령어로 재시작하세요.</div>
+            `;
+            ollamaSection.appendChild(corsGuide);
+        }
     }
 
     settingsEl.appendChild(ollamaSection);
