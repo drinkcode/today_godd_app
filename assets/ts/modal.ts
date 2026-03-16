@@ -1416,10 +1416,17 @@ function toggleMarkdownHelp(btn: HTMLElement): void {
     }
 
     const rect = btn.getBoundingClientRect();
-    // Show popover above the button
-    popover.style.top = 'auto';
-    popover.style.bottom = (window.innerHeight - rect.top + 6) + 'px';
-    popover.style.left = Math.max(8, rect.left - 160) + 'px';
+    const popoverHeight = 300;
+
+    // 버튼 위에 공간이 충분하면 위에, 아니면 아래에 표시
+    if (rect.top > popoverHeight + 10) {
+        popover.style.top = 'auto';
+        popover.style.bottom = (window.innerHeight - rect.top + 6) + 'px';
+    } else {
+        popover.style.bottom = 'auto';
+        popover.style.top = (rect.bottom + 6) + 'px';
+    }
+    popover.style.left = Math.max(8, Math.min(rect.left - 160, window.innerWidth - 350)) + 'px';
     popover.classList.add('active');
 }
 
@@ -1516,7 +1523,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const popover = document.getElementById('markdownHelpPopover');
         if (!popover || !popover.classList.contains('active')) return;
         const target = e.target as HTMLElement;
-        if (!popover.contains(target) && !target.closest('.markdown-help-btn')) {
+        if (!popover.contains(target) && !target.closest('[data-action="markdownHelp"]') && !target.closest('.markdown-help-btn')) {
             closeMarkdownHelp();
         }
     });

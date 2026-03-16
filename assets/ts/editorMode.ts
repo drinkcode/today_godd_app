@@ -857,9 +857,7 @@ function setupToolbar(): void {
             case 'fullscreen':
                 toggleFullscreen();
                 return;
-            case 'markdownHelp':
-                toggleMarkdownHelp(btn);
-                return;
+            // markdownHelp는 아래 직접 onclick으로 처리
         }
 
         // 텍스트 포맷팅 액션
@@ -907,6 +905,15 @@ function setupToolbar(): void {
         editorInstance.focus();
         scheduleSave();
     });
+
+    // 마크다운 도움말 버튼 — 직접 onclick (delegation에서 SVG 클릭 이슈 방지)
+    const editorHelpBtn = document.getElementById('editorHelpBtn');
+    if (editorHelpBtn) {
+        editorHelpBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            toggleMarkdownHelp(editorHelpBtn);
+        });
+    }
 }
 
 // ── 키보드 단축키 ───────────────────────────────────────────
