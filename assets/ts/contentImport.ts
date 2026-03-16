@@ -137,7 +137,27 @@ function makePlaceholder(id: string, label: string, icon: string, category: Cont
     };
 }
 
-const providers: ContentProvider[] = [
+// ── 프로바이더 설명 (런치패드 UI용) ──────────────────────
+export const PROVIDER_DESCRIPTIONS: Record<string, string> = {
+    youtube: '자막 추출',
+    webpage: '본문 추출',
+    pdf: '텍스트 추출',
+    docx: '텍스트 추출',
+    excel: '데이터 추출',
+    ppt: '텍스트 추출',
+    hwp: '텍스트 추출',
+    'video-audio': '음성 인식',
+    recording: '녹음 및 인식',
+};
+
+export const CATEGORIES: { key: ContentProvider['category']; label: string }[] = [
+    { key: 'link', label: '링크' },
+    { key: 'document', label: '문서' },
+    { key: 'media', label: '미디어' },
+    { key: 'live', label: '실시간' },
+];
+
+export const providers: ContentProvider[] = [
     youtubeProvider,
     makePlaceholder('webpage', '웹페이지', WEBPAGE_SVG, 'link'),
     makePlaceholder('pdf', 'PDF', PDF_SVG, 'document'),
@@ -203,16 +223,34 @@ function handleEscKey(e: KeyboardEvent): void {
     if (e.key === 'Escape') closePopover();
 }
 
+/** 런치패드에서 특정 프로바이더의 상세 뷰를 팝오버로 바로 여는 헬퍼 */
+export function openProviderById(providerId: string, anchorBtn: HTMLElement, prefilledUrl?: string): void {
+    if (currentPopover) closePopover();
+
+    const provider = providers.find(p => p.id === providerId);
+    if (!provider || !provider.enabled) return;
+
+    const popover = document.createElement('div');
+    popover.className = 'import-popover';
+    currentPopover = popover;
+
+    const toolbar = anchorBtn.closest('.editor-toolbar') as HTMLElement;
+    if (toolbar) {
+        toolbar.style.position = 'relative';
+        toolbar.appendChild(popover);
+    } else {
+        document.body.appendChild(popover);
+    }
+
+    renderProviderView(popover, provider, prefilledUrl);
+
+    setTimeout(() => document.addEventListener('click', handleOutsideClick), 0);
+    document.addEventListener('keydown', handleEscKey);
+}
+
 // ── 메인 뷰: 소스 그리드 ──────────────────────────────────
 
 function renderMainView(popover: HTMLElement): void {
-    const categories: { key: ContentProvider['category']; label: string }[] = [
-        { key: 'link', label: '링크' },
-        { key: 'document', label: '문서' },
-        { key: 'media', label: '미디어' },
-        { key: 'live', label: '실시간' },
-    ];
-
     let html = `
         <div class="import-popover-title">콘텐츠 가져오기</div>
         <div class="import-smart-input-wrap">
@@ -220,7 +258,7 @@ function renderMainView(popover: HTMLElement): void {
         </div>
     `;
 
-    for (const cat of categories) {
+    for (const cat of CATEGORIES) {
         const items = providers.filter(p => p.category === cat.key);
         if (items.length === 0) continue;
 
@@ -408,24 +446,14 @@ async function handleExtraction(provider: ContentProvider, input: string, status
         });
 
         if (taskResult.success) {
-            const lineInfo = result.metadata?.lineCount ? ` — 스크립트 ${result.metadata.lineCount}줄` : '';
-            statusArea.innerHTML = `
-                <div class="import-detail-success">
-                    <span class="import-detail-success-icon">&#10003;</span>
-                    <span>작업 생성 완료${lineInfo}</span>
-                    <button class="import-detail-goto-btn" data-task-id="${taskResult.taskId}">작업 보기</button>
-                </div>
-            `;
-
-            statusArea.querySelector('.import-detail-goto-btn')?.addEventListener('click', async () => {
-                if (taskResult.taskId && state.viewMode === 'editor') {
-                    const { loadTaskInEditor } = await import('./editorMode');
-                    state.selectedTaskIds.clear();
-                    state.selectedTaskIds.add(taskResult.taskId);
-                    loadTaskInEditor(taskResult.taskId);
-                }
-                closePopover();
-            });
+            // 자동으로 해당 작업으로 전환
+            if (taskResult.taskId && state.viewMode === 'editor') {
+                const { loadTaskInEditor } = await import('./editorMode');
+                state.selectedTaskIds.clear();
+                state.selectedTaskIds.add(taskResult.taskId);
+                loadTaskInEditor(taskResult.taskId);
+            }
+            closePopover();
         } else {
             statusArea.innerHTML = `<div class="import-detail-error">작업 생성 실패: ${taskResult.message}</div>`;
         }
@@ -480,16 +508,27 @@ function showInlineDetectionBar(provider: ContentProvider, input: string): void 
         bar.remove();
         activeBar = null;
 
-        // 팝오버로 열어서 추출 진행
-        const importBtn = document.getElementById('editorImportBtn');
-        if (importBtn && !currentPopover) {
-            toggleImportPopover(importBtn);
-            // 약간의 딜레이 후 프로바이더 뷰로 전환
-            setTimeout(() => {
-                if (currentPopover) {
-                    renderProviderView(currentPopover, provider, input);
-                }
-            }, 50);
+        const { getCurrentEditorTaskId, insertTextAtCursor } = await import('./editorMode');
+
+        if (getCurrentEditorTaskId()) {
+            // 현재 작업 편집 중 → 추출 결과를 에디터에 삽입
+            try {
+                const result = await provider.extract(input);
+                insertTextAtCursor('\n\n' + result.description + '\n');
+            } catch {
+                // 추출 실패 시 무시
+            }
+        } else {
+            // 작업 미선택 → 기존처럼 팝오버로 새 작업 생성
+            const importBtn = document.getElementById('editorImportBtn');
+            if (importBtn && !currentPopover) {
+                toggleImportPopover(importBtn);
+                setTimeout(() => {
+                    if (currentPopover) {
+                        renderProviderView(currentPopover, provider, input);
+                    }
+                }, 50);
+            }
         }
     });
 

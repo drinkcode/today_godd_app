@@ -303,12 +303,9 @@
             </button>
         </div>
         <button id="todayButton" title="오늘"><span class="btn-icon">📌</span><span class="btn-label">오늘</span></button>
-        <button id="toggleTaskNameBtn" title="작업명 위치 변경"><span class="btn-icon">↔️</span><span class="btn-label">작업명 위치 변경</span></button>
         <button id="addRootTaskButton" title="추가" style="margin-left: 10px;" disabled><span class="btn-icon">➕</span><span class="btn-label">추가</span></button>
         <button id="deleteSelectedButton" title="선택 항목 삭제" disabled><span class="btn-icon">🗑️</span><span class="btn-label">선택 항목 삭제</span></button>
         <button id="setDefaultValuesButton" title="초기값 설정"><span class="btn-icon">⚙️</span><span class="btn-label">초기값 설정</span></button>
-        <button id="baselineToggleButton" title="기준선 설정" style="margin-left: 10px;"><span class="btn-icon">📏</span><span class="btn-label">기준선 설정</span></button>
-        <button id="baselineRemoveButton" title="기준선 제거"><span class="btn-icon">✖️</span><span class="btn-label">기준선 제거</span></button>
         <button id="toggleTagSidebarBtn" title="태그 사이드바" style="margin-left: 10px;"><span class="btn-icon">🏷️</span><span class="btn-label">태그</span></button>
         <button id="togglePrioritySortBtn" title="우선순위 정렬"><span class="btn-icon">⚡</span><span class="btn-label">우선순위</span></button>
     </div>
@@ -546,9 +543,32 @@
         <!-- 에디터 + 미리보기 컨테이너 -->
         <div id="editorContainer" class="editor-container">
             <div class="editor-placeholder" id="editorPlaceholder">
-                <div class="editor-placeholder-icon">📝</div>
-                <div class="editor-placeholder-text">왼쪽 태스크 목록에서<br>태스크를 선택하세요</div>
-                <div class="editor-placeholder-hint">클릭하면 여기서 편집할 수 있습니다</div>
+                <!-- Hero -->
+                <div class="ep-hero">
+                    <div class="ep-hero-icon">
+                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+                        </svg>
+                    </div>
+                    <h2 class="ep-hero-title">무엇을 기록할까요?</h2>
+                    <p class="ep-hero-subtitle">새 노트를 작성하거나, 콘텐츠를 가져와 보세요</p>
+                </div>
+                <!-- Primary CTA -->
+                <button class="ep-new-note-btn" id="epNewNoteBtn">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                        <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+                    </svg>
+                    <span>새 노트 추가</span>
+                </button>
+                <!-- Smart URL Input -->
+                <div class="ep-smart-input-wrap">
+                    <div class="ep-divider-label"><span>또는 콘텐츠 가져오기</span></div>
+                    <input type="text" class="ep-smart-input" id="epSmartInput" placeholder="URL을 붙여넣으세요 (YouTube, 웹페이지...)" autocomplete="off">
+                </div>
+                <!-- Source Grid (JS가 동적 렌더링) -->
+                <div class="ep-sources" id="epSources"></div>
+                <!-- 하단 힌트 -->
+                <div class="ep-hint">왼쪽 목록에서 기존 태스크를 선택할 수도 있습니다</div>
             </div>
             <div class="editor-preview-wrap" id="editorPreviewWrap" style="display: none;">
                 <div id="editorPreview" class="markdown-preview editor-preview"></div>

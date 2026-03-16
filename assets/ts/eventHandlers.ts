@@ -1,8 +1,8 @@
 import type { KeyboardShortcut, ButtonBinding } from './types';
 import { state } from './config';
-import { scrollToDate, getTodayDate, loadBaselinePosition, toggleBaselineMode, removeBaseline } from './utils';
+import { scrollToDate, getTodayDate, loadBaselinePosition } from './utils';
 import { saveBulk, updateProjectThumbnail } from './data';
-import { renderGantt, renderVisibleTasks } from './render';
+import { renderGantt } from './render';
 import { addTask, deleteSelectedTasks, collapseAllGroups, expandAllGroups, toggleGroupColorMode } from './tasks';
 import { openDefaultValueModal } from './modal';
 import { postgresApi } from './postgresApi';
@@ -272,17 +272,6 @@ export const buttonBindings: ButtonBinding[] = [
         },
     },
     {
-        elementId: 'toggleTaskNameBtn',
-        event: 'click',
-        description: '작업명 표시 위치 토글',
-        handler: () => {
-            state.taskNameOutsideBar = !state.taskNameOutsideBar;
-            const btn = document.getElementById('toggleTaskNameBtn') as HTMLButtonElement;
-            if (btn) btn.textContent = state.taskNameOutsideBar ? '작업명 내부로' : '작업명 위치 변경';
-            renderVisibleTasks();
-        },
-    },
-    {
         elementId: 'toggleViewModeBtn',
         event: 'click',
         description: '뷰 모드 전환 (타임라인/캘린더/에디터)',
@@ -309,18 +298,6 @@ export const buttonBindings: ButtonBinding[] = [
             // 화면 재렌더링
             renderGantt();
         },
-    },
-    {
-        elementId: 'baselineToggleButton',
-        event: 'click',
-        description: '기준선 설정 모드 토글',
-        handler: () => toggleBaselineMode(),
-    },
-    {
-        elementId: 'baselineRemoveButton',
-        event: 'click',
-        description: '기준선 제거',
-        handler: () => removeBaseline(),
     },
     {
         elementId: 'toggleTagSidebarBtn',

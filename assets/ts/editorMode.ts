@@ -10,13 +10,14 @@ import type { EditorLike } from './monacoAdapter';
 import type { TagEditorLike } from './inlineTagSyntax';
 import { initAIChat } from './aiChat';
 import { initImageUpload } from './imageUpload';
-import { toggleImportPopover, detectContentFromPaste } from './contentImport';
+import { toggleImportPopover, detectContentFromPaste, providers, CATEGORIES, PROVIDER_DESCRIPTIONS, openProviderById } from './contentImport';
 import { toggleTagSyntax } from './inlineTagSyntax';
 import { initTagInput, renderTagChips } from './tagInput';
 import { renderMarkdownPreview, initMarkedOptions } from './editorShared';
 import { toggleMarkdownHelp } from './modal';
 import { renderGantt } from './render';
 import type { Task } from './types';
+import { canCreateTask } from './permissions';
 
 type MonacoLib = typeof import('monaco-editor');
 type MonacoEditor = import('monaco-editor').editor.IStandaloneCodeEditor;
@@ -112,6 +113,17 @@ function createTagEditorLikeAdapter(): TagEditorLike {
 
 // ── 초기화 ──────────────────────────────────────────────────
 
+/** 에디터 헤더/메타/툴바 표시 토글 (태스크 선택 여부에 따라) */
+function setEditorChromeVisible(visible: boolean): void {
+    const header = document.querySelector('#editorPanel .editor-panel-header') as HTMLElement;
+    const meta = document.getElementById('editorMetaSection');
+    const toolbar = document.getElementById('editorToolbar');
+    const display = visible ? '' : 'none';
+    if (header) header.style.display = display;
+    if (meta) meta.style.display = display;
+    if (toolbar) toolbar.style.display = display;
+}
+
 export async function onEditorModeEnter(): Promise<void> {
     if (!initialized) {
         await initEditorMode();
@@ -122,6 +134,13 @@ export async function onEditorModeEnter(): Promise<void> {
     if (state.selectedTaskIds.size > 0) {
         const taskId = Array.from(state.selectedTaskIds)[0];
         loadTaskInEditor(taskId);
+    } else {
+        // 태스크 미선택 → 런치패드 표시, 에디터 크롬 숨김
+        const placeholder = document.getElementById('editorPlaceholder');
+        const editorWrap = document.querySelector('#editorContainer .editor-wrap') as HTMLElement;
+        if (placeholder) placeholder.style.display = '';
+        if (editorWrap) editorWrap.style.display = 'none';
+        setEditorChromeVisible(false);
     }
 }
 
@@ -175,7 +194,7 @@ async function initEditorMode(): Promise<void> {
         readOnly: state.isEditLocked,
     });
 
-    if (placeholder) placeholder.style.display = 'none';
+    // placeholder 표시/숨김은 onEditorModeEnter()와 loadTaskInEditor()에서 관리
 
     // 에디터 내용 변경 시 자동 저장 + 분할 모드 미리보기 업데이트
     editorInstance.onDidChangeModelContent(() => {
@@ -184,6 +203,14 @@ async function initEditorMode(): Promise<void> {
         if (isSplitMode) {
             updateSplitPreview();
         }
+    });
+
+    // Monaco 붙여넣기 감지 → 콘텐츠 추출 인라인 바
+    editorInstance.onDidPaste((e) => {
+        const model = editorInstance!.getModel();
+        if (!model) return;
+        const pastedText = model.getValueInRange(e.range);
+        if (pastedText) detectContentFromPaste(pastedText);
     });
 
     // Monaco → Preview 스크롤 동기화
@@ -241,6 +268,103 @@ async function initEditorMode(): Promise<void> {
     setupImageUpload();
     setupContentPasteDetection();
     setupKeyboardShortcuts();
+    setupEmptyStateLaunchpad();
+}
+
+// ── 빈 상태 런치패드 ────────────────────────────────────────
+
+function setupEmptyStateLaunchpad(): void {
+    // 1. 소스 그리드 렌더링
+    const sourcesContainer = document.getElementById('epSources');
+    if (sourcesContainer) {
+        let html = '';
+        for (const cat of CATEGORIES) {
+            const items = providers.filter(p => p.category === cat.key);
+            if (!items.length) continue;
+            html += `<div class="ep-category-label">${cat.label}</div>`;
+            html += `<div class="ep-source-grid">`;
+            for (const p of items) {
+                const disabled = p.enabled ? '' : ' disabled';
+                const badge = p.enabled ? '' : `<span class="ep-source-badge">준비 중</span>`;
+                const desc = PROVIDER_DESCRIPTIONS[p.id] || '';
+                html += `
+                    <button class="ep-source-item${disabled}" data-provider-id="${p.id}">
+                        <span class="ep-source-icon">${p.icon}</span>
+                        <span class="ep-source-info">
+                            <span class="ep-source-label">${p.label}</span>
+                            ${desc ? `<span class="ep-source-desc">${desc}</span>` : ''}
+                        </span>
+                        ${badge}
+                    </button>
+                `;
+            }
+            html += `</div>`;
+        }
+        sourcesContainer.innerHTML = html;
+    }
+
+    // 2. "새 노트 추가" 버튼
+    document.getElementById('epNewNoteBtn')?.addEventListener('click', async () => {
+        if (!canCreateTask()) return;
+        const { addTaskFromAPI } = await import('./data');
+        const result = await addTaskFromAPI({ name: '새 노트' });
+        if (result.success && result.taskId) {
+            state.selectedTaskIds.clear();
+            state.selectedTaskIds.add(result.taskId);
+            loadTaskInEditor(result.taskId);
+            setTimeout(() => {
+                const nameInput = document.getElementById('editorTaskName') as HTMLInputElement;
+                if (nameInput) { nameInput.focus(); nameInput.select(); }
+            }, 100);
+        }
+    });
+
+    // 3. Smart URL 입력 (붙여넣기 + Enter)
+    const smartInput = document.getElementById('epSmartInput') as HTMLInputElement;
+    if (smartInput) {
+        const handleSmartInput = (text: string) => {
+            if (!text.trim()) return;
+            for (const p of providers) {
+                if (p.enabled && p.detect?.(text.trim())) {
+                    const importBtn = document.getElementById('editorImportBtn');
+                    if (importBtn) {
+                        openProviderById(p.id, importBtn, text.trim());
+                    }
+                    return;
+                }
+            }
+        };
+
+        smartInput.addEventListener('paste', () => {
+            setTimeout(() => handleSmartInput(smartInput.value), 0);
+        });
+        smartInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') handleSmartInput(smartInput.value);
+        });
+    }
+
+    // 4. 소스 카드 클릭
+    document.getElementById('epSources')?.addEventListener('click', (e) => {
+        const btn = (e.target as HTMLElement).closest('.ep-source-item') as HTMLElement;
+        if (!btn) return;
+        const id = btn.dataset.providerId;
+        const provider = providers.find(p => p.id === id);
+        if (!provider) return;
+        if (!provider.enabled) {
+            const existing = btn.querySelector('.import-tooltip');
+            if (existing) return;
+            const tooltip = document.createElement('span');
+            tooltip.className = 'import-tooltip';
+            tooltip.textContent = '준비 중인 기능입니다';
+            btn.appendChild(tooltip);
+            setTimeout(() => tooltip.remove(), 2000);
+            return;
+        }
+        const importBtn = document.getElementById('editorImportBtn');
+        if (importBtn) {
+            openProviderById(provider.id, importBtn);
+        }
+    });
 }
 
 // ── 이미지 업로드 초기화 ────────────────────────────────────
@@ -266,6 +390,8 @@ function setupContentPasteDetection(): void {
     if (!container) return;
 
     container.addEventListener('paste', (e: Event) => {
+        const target = e.target as HTMLElement;
+        if (target.closest('#editorPlaceholder')) return; // 런치패드 내부 paste 무시
         const clipboardEvent = e as ClipboardEvent;
         const text = clipboardEvent.clipboardData?.getData('text/plain');
         if (!text) return;
@@ -424,6 +550,7 @@ export function loadTaskInEditor(taskId: string): void {
     if (currentTaskId === taskId) return;
 
     currentTaskId = taskId;
+    setEditorChromeVisible(true);
 
     // 미리보기/분할 모드 해제 (다른 태스크로 전환할 때만)
     if (isPreviewMode) togglePreview();
@@ -853,4 +980,11 @@ export function clearEditorTask(): void {
         saveTimer = null;
     }
     currentTaskId = null;
+
+    // 런치패드(플레이스홀더) 다시 표시
+    const placeholder = document.getElementById('editorPlaceholder');
+    const editorWrap = document.querySelector('#editorContainer .editor-wrap') as HTMLElement;
+    if (placeholder) placeholder.style.display = '';
+    if (editorWrap) editorWrap.style.display = 'none';
+    setEditorChromeVisible(false);
 }

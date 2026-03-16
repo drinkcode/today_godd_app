@@ -703,67 +703,87 @@ export async function addEventListenersToTaskActions(): Promise<void> {
 }
 
 /**
- * 하위 작업 추가 버튼 클릭 이벤트 핸들러
+ * 작업 추가 버튼 클릭 이벤트 핸들러
  * @param {Event} e - 클릭 이벤트
  * @returns {Promise<void>}
- * @description 선택된 그룹이나 작업 아래에 새로운 하위 작업을 추가합니다.
+ * @description 그룹이면 자식으로, 일반 작업이면 형제로 새 작업을 추가합니다.
  */
 async function addSubTaskBtnClickHandler(this: Element, e: Event): Promise<void> {
     const mouseEvent = e as MouseEvent;
     mouseEvent.stopPropagation(); // 이벤트 버블링 방지
 
-    // 부모 작업 ID 가져오기
+    // 클릭한 작업 ID 가져오기
     const parentId: string = (this as HTMLElement).dataset.parentId || '';
     const parentTask: Task | undefined = state.tasks.find(t => t.id === parentId);
     if (!parentTask) return;
 
-    // 새 작업 이름 입력받기
-    const newTaskName: string | null = prompt("새 하위 작업의 이름을 입력하세요:", "새 하위 작업");
-    if (newTaskName) {
-        let startDate: Date, endDate: Date;
+    // 새 작업 이름
+    const newTaskName: string = "무제";
 
-        // 기본값 설정 가져오기
-        const defaultValues = getDefaultValues();
+    let startDate: Date, endDate: Date;
+    let newParentId: string | null;
 
-        // 시작 및 종료 날짜 설정
-        if (parentTask.isGroup) {
-            // 그룹의 하위 작업인 경우: 오늘 날짜 또는 타임라인 범위 내 가장 가까운 날짜 사용
-            const today: Date = getTodayDate();
-            if (isDateInRange(today, state.timelineStartDate, state.timelineEndDate)) {
-                startDate = today;
-            } else {
-                startDate = getClosestDateInRange(today, state.timelineStartDate, state.timelineEndDate);
-            }
-            // 설정에서 기본 작업 기간 사용
-            endDate = addDaysToDate(startDate, defaultValues.taskDuration - 1);
+    // 기본값 설정 가져오기
+    const defaultValues = getDefaultValues();
+
+    const parentIndex: number = state.tasks.findIndex(t => t.id === parentId);
+    let insertAtIndex: number;
+
+    if (parentTask.isGroup) {
+        // 그룹 → 자식으로 추가 (현재 동작 유지)
+        newParentId = parentId;
+        insertAtIndex = parentIndex + 1;
+
+        // 오늘 날짜 또는 타임라인 범위 내 가장 가까운 날짜 사용
+        const today: Date = getTodayDate();
+        if (isDateInRange(today, state.timelineStartDate, state.timelineEndDate)) {
+            startDate = today;
         } else {
-            // 일반 작업의 하위 작업인 경우: 부모 작업과 동일한 기간 사용
-            startDate = new Date(parentTask.start || '');
-            endDate = new Date(parentTask.end || '');
+            startDate = getClosestDateInRange(today, state.timelineStartDate, state.timelineEndDate);
+        }
+        endDate = addDaysToDate(startDate, defaultValues.taskDuration - 1);
+    } else {
+        // 일반 작업 → 형제로 추가 (같은 parentId)
+        newParentId = parentTask.parentId || null;
+
+        // 삽입 위치: 클릭한 작업과 그 하위 항목들 바로 뒤
+        insertAtIndex = parentIndex + 1;
+        while (insertAtIndex < state.tasks.length) {
+            if (isDescendantOf(state.tasks[insertAtIndex].id, parentId)) {
+                insertAtIndex++;
+            } else {
+                break;
+            }
         }
 
-        // 새 하위 작업 생성
-        const newTask: Task = {
-            id: generateUniqueId(),
-            name: newTaskName,
-            isGroup: false,
-            parentId: parentId,
-            start: formatDate(startDate),
-            end: formatDate(endDate),
-            color: defaultValues.taskColor,
-            description: '',
-        };
-
-        // 부모 작업 바로 다음 위치에 삽입
-        const parentIndex: number = state.tasks.findIndex(t => t.id === parentId);
-        let insertAtIndex: number = parentIndex + 1;
-        state.tasks.splice(insertAtIndex, 0, newTask);
-
-        // 서버에 개별 생성 및 리오더
-        await createTaskOnServer(newTask, insertAtIndex);
-        markDirtyReorder();
-        renderGantt();
+        // 오늘 날짜 또는 타임라인 범위 내 가장 가까운 날짜 사용
+        const today: Date = getTodayDate();
+        if (isDateInRange(today, state.timelineStartDate, state.timelineEndDate)) {
+            startDate = today;
+        } else {
+            startDate = getClosestDateInRange(today, state.timelineStartDate, state.timelineEndDate);
+        }
+        endDate = addDaysToDate(startDate, defaultValues.taskDuration - 1);
     }
+
+    // 새 작업 생성
+    const newTask: Task = {
+        id: generateUniqueId(),
+        name: newTaskName,
+        isGroup: false,
+        parentId: newParentId,
+        start: formatDate(startDate),
+        end: formatDate(endDate),
+        color: defaultValues.taskColor,
+        description: '',
+    };
+
+    state.tasks.splice(insertAtIndex, 0, newTask);
+
+    // 서버에 개별 생성 및 리오더
+    await createTaskOnServer(newTask, insertAtIndex);
+    markDirtyReorder();
+    renderGantt();
 }
 
 /**
@@ -779,30 +799,29 @@ async function addSubGroupBtnClickHandler(this: Element, e: Event): Promise<void
     // 부모 그룹 ID 가져오기
     const parentId: string = (this as HTMLElement).dataset.parentId || '';
 
-    // 새 그룹 이름 입력받기
-    const newGroupName: string | null = prompt("새 하위 그룹의 이름을 입력하세요:", "새 하위 그룹");
-    if (newGroupName) {
-        // 새 하위 그룹 생성
-        const newGroup: Task = {
-            id: generateUniqueId(),
-            name: newGroupName,
-            isGroup: true,
-            parentId: parentId,
-            color: getDefaultValues().groupColor || '#e0e0e0',
-            isCollapsed: false,
-            description: '',
-        };
+    // 새 그룹 이름
+    const newGroupName: string = "무제";
 
-        // 부모 그룹 바로 다음 위치에 삽입
-        const parentIndex: number = state.tasks.findIndex(t => t.id === parentId);
-        let insertAtIndex: number = parentIndex + 1;
-        state.tasks.splice(insertAtIndex, 0, newGroup);
+    // 새 하위 그룹 생성
+    const newGroup: Task = {
+        id: generateUniqueId(),
+        name: newGroupName,
+        isGroup: true,
+        parentId: parentId,
+        color: getDefaultValues().groupColor || '#e0e0e0',
+        isCollapsed: false,
+        description: '',
+    };
 
-        // 서버에 개별 생성 및 리오더
-        await createTaskOnServer(newGroup, insertAtIndex);
-        markDirtyReorder();
-        renderGantt();
-    }
+    // 부모 그룹 바로 다음 위치에 삽입
+    const parentIndex: number = state.tasks.findIndex(t => t.id === parentId);
+    let insertAtIndex: number = parentIndex + 1;
+    state.tasks.splice(insertAtIndex, 0, newGroup);
+
+    // 서버에 개별 생성 및 리오더
+    await createTaskOnServer(newGroup, insertAtIndex);
+    markDirtyReorder();
+    renderGantt();
 }
 
 /* ========================================================================
