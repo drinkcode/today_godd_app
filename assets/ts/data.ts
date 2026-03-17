@@ -749,8 +749,30 @@ export function startAutoBackup(): void {
     console.log('자동 백업 시스템 시작 - 30분마다 확인하고 8시간이 지났으면 백업');
 }
 
+// 이전 세션에서 pending_discard 플래그가 남아있으면 정리 (bfcache 우회 대비)
+(function cleanupPendingDiscards() {
+    const currentUrl = window.location.pathname;
+    for (const key of Object.keys(localStorage)) {
+        if (!key.startsWith('pending_discard_')) continue;
+        const projectId = key.replace('pending_discard_', '');
+        // bfcache 복귀 시 현재 프로젝트 페이지면 건너뜀 (아직 사용 중)
+        if (currentUrl === `/project/${projectId}`) continue;
+        const token = localStorage.getItem(`quickstart_discard_token_${projectId}`);
+        if (token) {
+            fetch(`/api/projects/${projectId}/discard`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ token })
+            }).catch(() => {});
+        }
+        localStorage.removeItem(`pending_discard_${projectId}`);
+        localStorage.removeItem(`quickstart_project_${projectId}`);
+        localStorage.removeItem(`quickstart_discard_token_${projectId}`);
+    }
+})();
+
 // 페이지 언로드 시 백업 (브라우저 닫을 때)
-window.addEventListener('beforeunload', () => {
+window.addEventListener('beforeunload', (e) => {
     // Dirty 작업 flush (데이터 유실 방지)
     flushDirtyOnUnload();
 
@@ -763,6 +785,56 @@ window.addEventListener('beforeunload', () => {
             );
         }
     }
+
+    // 퀵스타트 프로젝트 이탈: 삭제 예약 + (태스크 있으면) Stay/Leave 경고
+    const qsProjectId = postgresApi?.getCurrentProject();
+    if (qsProjectId && localStorage.getItem(`quickstart_project_${qsProjectId}`) === 'true') {
+        localStorage.setItem(`pending_discard_${qsProjectId}`, 'true');
+        if (state.tasks.length > 0) {
+            beforeUnloadTriggered = true;
+            e.preventDefault();
+            e.returnValue = ''; // Chrome/Edge에서 beforeunload 대화상자 표시에 필수
+        }
+    }
+});
+
+// beforeunload 후 "머무르기" 선택 시 프로젝트 설정 모달 표시
+let beforeUnloadTriggered = false;
+
+window.addEventListener('focus', async () => {
+    if (beforeUnloadTriggered) {
+        beforeUnloadTriggered = false;
+        // 사용자가 머무르기 선택 → 삭제 예약 취소
+        const qsProjectId = postgresApi?.getCurrentProject();
+        if (qsProjectId) {
+            localStorage.removeItem(`pending_discard_${qsProjectId}`);
+        }
+        // 동적 import로 순환 의존성 방지
+        const { projectManager } = await import('./projectManager');
+        projectManager.showProjectSetupModal();
+    }
+});
+
+// pagehide: 페이지가 실제 종료될 때 즉시 beacon 전송 (fast path)
+// e.persisted = true면 bfcache 진입 → beacon 생략, pending_discard 플래그가 다음 페이지에서 처리함
+window.addEventListener('pagehide', (e) => {
+    if (!e.persisted) {
+        const qsProjectId = postgresApi?.getCurrentProject();
+        if (qsProjectId && localStorage.getItem(`quickstart_project_${qsProjectId}`) === 'true') {
+            const token = localStorage.getItem(`quickstart_discard_token_${qsProjectId}`);
+            if (navigator.sendBeacon && token) {
+                navigator.sendBeacon(
+                    `/api/projects/${qsProjectId}/discard`,
+                    new Blob([JSON.stringify({ token })], { type: 'application/json' })
+                );
+            }
+            localStorage.removeItem(`pending_discard_${qsProjectId}`);
+            localStorage.removeItem(`quickstart_project_${qsProjectId}`);
+            localStorage.removeItem(`quickstart_discard_token_${qsProjectId}`);
+            localStorage.removeItem('currentProjectId');
+        }
+    }
+    // e.persisted = true: pending_discard 플래그 유지 → 다음 페이지 init에서 cleanup 처리
 });
 
 // ============================================================================

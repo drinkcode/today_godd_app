@@ -133,7 +133,21 @@ async function initializeApp(): Promise<void> {
 
     // 12-1. 빈 프로젝트 온보딩 가이드
     if (state.tasks.length === 0 && postgresApi.getCurrentProject()) {
-        showOnboardingOverlay();
+        if (projectManager.isQuickStartProject()) {
+            // 퀵스타트 프로젝트: 에디터 뷰로 전환 → 런치패드 표시
+            state.viewMode = 'editor';
+            localStorage.setItem('gantt_viewMode', 'editor');
+            const btn = document.getElementById('toggleViewModeBtn') as HTMLButtonElement;
+            if (btn) btn.textContent = '✏️ 에디터';
+            renderGantt();
+        } else {
+            showOnboardingOverlay();
+        }
+    }
+
+    // 11-2. 퀵스타트 프로젝트 재방문 시 설정 모달 표시
+    if (state.tasks.length > 0 && projectManager.isQuickStartProject()) {
+        projectManager.showProjectSetupModal();
     }
 
     // 13. 태그 사이드바 초기화

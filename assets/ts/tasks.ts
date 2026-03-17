@@ -8,6 +8,7 @@ import { openEditTaskModal } from './modal';
 import { DOUBLE_TAP_DELAY_MS, HEADER_HEIGHT_BASELINE } from './constants';
 import { updateBatchToolbarVisibility, closeAllPopovers } from './batchActions';
 import { canEditTask, canCreateTask, isEditor } from './permissions';
+import { projectManager } from './projectManager';
 
 /* ========================================================================
  * 작업 선택 관련 함수들 (Task Selection Functions)
@@ -920,6 +921,11 @@ export async function addTask(parentId: string | null = null, type: 'task' | 'gr
     await createTaskOnServer(newTask, state.tasks.indexOf(newTask));
     markDirtyReorder();
     renderGantt();
+
+    // 퀵스타트 프로젝트: 태스크 3개 이상이면 설정 모달 표시
+    if (projectManager.isQuickStartProject() && state.tasks.length >= 3) {
+        projectManager.showProjectSetupModal();
+    }
 
     return newTask.id;
 }

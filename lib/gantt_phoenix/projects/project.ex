@@ -57,7 +57,11 @@ defmodule GanttPhoenix.Projects.Project do
     |> changeset(attrs)
     |> cast(attrs, [:password])
     |> validate_premium_features()
-    |> validate_length(:password, min: 1, max: 72)
+    |> then(fn cs ->
+      if get_change(cs, :password),
+        do: validate_length(cs, :password, min: 1, max: 72),
+        else: cs
+    end)
     |> put_password_hash()
   end
 
@@ -133,9 +137,9 @@ defmodule GanttPhoenix.Projects.Project do
     password = get_change(changeset, :password)
 
     cond do
-      # 모든 프로젝트는 비밀번호 필수
-      password == nil || password == "" ->
-        add_error(changeset, :password, "비밀번호는 필수입니다.")
+      # 비밀번호가 빈 문자열이면 에러 (nil은 허용 — 퀵스타트 프로젝트)
+      password == "" ->
+        add_error(changeset, :password, "비밀번호는 빈 문자열일 수 없습니다.")
 
       # 무료 프로젝트: 공개 + 외부인 비밀번호 불필요만 가능
       !is_premium && (!is_public || require_password_for_access) ->

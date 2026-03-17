@@ -73,8 +73,10 @@ defmodule GanttPhoenixWeb.Router do
     put "/projects/:id", ProjectController, :update
     delete "/projects/:id", ProjectController, :delete
     put "/projects/:id/password", ProjectController, :update_password
+    put "/projects/:id/set-password", ProjectController, :set_password
     post "/projects/:id/thumbnail", ProjectController, :update_thumbnail
     get "/projects/:id/file-upload-token", ProjectController, :file_upload_token
+    post "/projects/:id/discard", ProjectController, :discard
 
     # API Keys
     get "/projects/:id/api-key", ApiKeyController, :show

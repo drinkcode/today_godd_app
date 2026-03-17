@@ -170,7 +170,12 @@ const createProjectManager = () => {
         const items = [
             { label: '새 프로젝트', icon: '➕', action: () => { closeProjectMenu(); showNewProjectModal(); }, disabled: false },
             { label: '프로젝트 설정', icon: '⚙️', action: () => { closeProjectMenu(); showProjectSettingsModal(); }, disabled: !hasCurrentProject },
-            { label: '프로젝트 전체보기', icon: '📋', action: () => { closeProjectMenu(); window.location.href = '/projects'; }, disabled: false },
+            { label: '프로젝트 전체보기', icon: '📋', action: async () => {
+                closeProjectMenu();
+                const projectId = postgresApi.getCurrentProject();
+                if (projectId) await discardQuickstartProject(projectId);
+                window.location.href = '/projects';
+            }, disabled: false },
             { label: 'ID로 접속', icon: '🔗', action: () => { closeProjectMenu(); showJoinByIdModal(); }, disabled: false },
         ];
 
@@ -913,6 +918,12 @@ const createProjectManager = () => {
      * 프로젝트 선택 모달 표시 (URL 직접 접속 실패 시, 초기 진입 시 사용)
      */
     const showProjectSelectionModal = async (): Promise<void> => {
+        // 퀵스타트 프로젝트에서 전환 시도 → 먼저 설정 유도
+        if (isQuickStartProject() && state.tasks.length > 0) {
+            showProjectSetupModal();
+            return;
+        }
+
         closeModal();
 
         modalElement = createModalOverlay();
@@ -2094,6 +2105,12 @@ const createProjectManager = () => {
      * 프로젝트 선택
      */
     const selectProject = async (projectId: string, skipUrlUpdate: boolean = false): Promise<void> => {
+        // 이전 프로젝트가 퀵스타트이면 SPA 전환 시 자동 삭제 (태스크 유무 무관)
+        const previousProjectId = postgresApi.getCurrentProject();
+        if (previousProjectId && previousProjectId !== projectId) {
+            await discardQuickstartProject(previousProjectId);
+        }
+
         // 이전 프로젝트의 E2E 키 정리 (프로젝트 전환 시 키 충돌 방지)
         clearKeys();
         // 멤버 상태 초기화 (이전 세션의 멤버 정보가 잔존하지 않도록)
@@ -2962,6 +2979,163 @@ const createProjectManager = () => {
         document.head.appendChild(style);
     };
 
+    /* ===== 퀵스타트 (비밀번호 없이 즉시 시작) ===== */
+
+    /**
+     * 현재 프로젝트가 퀵스타트(비밀번호 미설정) 프로젝트인지 확인
+     */
+    const isQuickStartProject = (): boolean => {
+        const projectId = postgresApi.getCurrentProject();
+        return !!projectId && localStorage.getItem(`quickstart_project_${projectId}`) === 'true';
+    };
+
+    /**
+     * 퀵스타트 프로젝트를 서버에서 삭제하고 관련 localStorage를 정리한다.
+     * 세션 없이도 서명된 토큰으로 인증한다.
+     */
+    const discardQuickstartProject = async (projectId: string): Promise<void> => {
+        if (localStorage.getItem(`quickstart_project_${projectId}`) !== 'true') return;
+        const token = localStorage.getItem(`quickstart_discard_token_${projectId}`);
+        if (!token) return;
+        try {
+            await fetch(`/api/projects/${projectId}/discard`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ token })
+            });
+        } catch (_) { /* 실패 무시 */ }
+        localStorage.removeItem(`pending_discard_${projectId}`);
+        localStorage.removeItem(`quickstart_project_${projectId}`);
+        localStorage.removeItem(`quickstart_discard_token_${projectId}`);
+        localStorage.removeItem('currentProjectId');
+    };
+
+    /**
+     * 퀵스타트: 비밀번호 없이 프로젝트 자동 생성 후 런치패드 표시
+     */
+    const bootstrapQuickStart = async (): Promise<void> => {
+        try {
+            const result = await postgresApi.createProject('내 노트');
+            if (result.success && result.project) {
+                const projectId = result.project.id;
+                // URL 변경 (리로드 없음)
+                history.pushState({}, '', `/project/${projectId}`);
+                // 퀵스타트 플래그 저장
+                localStorage.setItem(`quickstart_project_${projectId}`, 'true');
+                // 프로젝트 인증 (세션 설정은 이미 서버에서 완료됨)
+                await selectProject(projectId, true);
+                // 퀵스타트 프로젝트는 비밀번호 없으므로 즉시 편집 잠금 해제
+                unlockEditing();
+            }
+        } catch (error) {
+            console.error('퀵스타트 프로젝트 생성 실패, 기존 모달로 폴백:', error);
+            showNewProjectModal();
+        }
+    };
+
+    /**
+     * 프로젝트 설정 유도 모달 (이름 + 비밀번호)
+     */
+    const showProjectSetupModal = (): void => {
+        closeModal();
+
+        modalElement = createModalOverlay();
+        const modalContent = createModalContent();
+
+        const projectId = postgresApi.getCurrentProject();
+
+        modalContent.innerHTML = `
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2 style="margin: 0;">프로젝트 설정</h2>
+            </div>
+            <p style="color: #666; font-size: 14px; margin-bottom: 20px;">
+                다른 기기에서도 접근하고, 메모를 안전하게 보호하세요.
+            </p>
+            <form id="quickstart-setup-form">
+                <div class="form-group">
+                    <label for="setup-project-name">프로젝트 이름</label>
+                    <input type="text" id="setup-project-name" value="내 노트" placeholder="프로젝트 이름">
+                </div>
+                <div class="form-group">
+                    <label for="setup-project-password">비밀번호</label>
+                    <small style="display: block; color: #666; margin-bottom: 5px;">프로젝트 관리 및 편집에 사용됩니다</small>
+                    <div style="position: relative;">
+                        <input type="password" id="setup-project-password" placeholder="비밀번호 입력" style="padding-right: 40px;">
+                        <button type="button" id="setup-toggle-password" style="
+                            position: absolute; right: 5px; top: 50%; transform: translateY(-50%);
+                            background: none; border: none; cursor: pointer; padding: 5px; color: #666;
+                        " title="비밀번호 표시/숨기기">
+                            <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+                                <path d="M10 4.5C5 4.5 1 10 1 10s4 5.5 9 5.5 9-5.5 9-5.5-4-5.5-9-5.5zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/>
+                                <path d="M10 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 8px;">설정 완료</button>
+            </form>
+            <div style="text-align: center; margin-top: 12px;">
+                <button type="button" id="setup-later-btn" style="
+                    background: none; border: none; cursor: pointer;
+                    color: #999; font-size: 13px; padding: 4px 8px;
+                ">나중에 하기</button>
+            </div>
+        `;
+
+        modalElement.appendChild(modalContent);
+        document.body.appendChild(modalElement);
+        addStyles();
+
+        // 비밀번호 토글
+        const passwordInput = document.getElementById('setup-project-password') as HTMLInputElement;
+        document.getElementById('setup-toggle-password')?.addEventListener('click', () => {
+            passwordInput.type = passwordInput.type === 'password' ? 'text' : 'password';
+        });
+
+        // 나중에 하기
+        document.getElementById('setup-later-btn')?.addEventListener('click', closeModal);
+
+        // 폼 제출
+        document.getElementById('quickstart-setup-form')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const nameInput = document.getElementById('setup-project-name') as HTMLInputElement;
+            const name = nameInput.value.trim();
+            const password = passwordInput.value.trim();
+
+            if (!name) {
+                alert('프로젝트 이름을 입력해주세요.');
+                return;
+            }
+            if (!password) {
+                alert('비밀번호를 입력해주세요.');
+                return;
+            }
+
+            try {
+                if (!projectId) return;
+
+                // 이름 업데이트
+                await postgresApi.updateProject(projectId, name);
+
+                // 비밀번호 설정
+                await postgresApi.setInitialPassword(projectId, password);
+
+                // 퀵스타트 플래그 제거
+                localStorage.removeItem(`quickstart_project_${projectId}`);
+
+                // 프로젝트 표시 업데이트
+                updateProjectDisplay();
+
+                closeModal();
+            } catch (error: any) {
+                alert(`설정 실패: ${error.message}`);
+            }
+        });
+
+        // 배경 클릭/Escape로 닫기 허용
+        setupModalCloseHandlers(modalElement);
+    };
+
     /**
      * 초기화
      */
@@ -2988,8 +3162,8 @@ const createProjectManager = () => {
             // Promise를 저장하여 initializeApp()에서 await 가능
             initPromise = selectProjectFromUrl(projectIdFromUrl);
         } else {
-            // URL에 프로젝트 ID가 없으면 프로젝트 생성 모달 표시
-            showNewProjectModal();
+            // URL에 프로젝트 ID가 없으면 퀵스타트 (비밀번호 없이 자동 프로젝트 생성)
+            initPromise = bootstrapQuickStart();
         }
 
         // 프로젝트 전환 버튼 추가
@@ -3002,7 +3176,7 @@ const createProjectManager = () => {
             if (projectId) {
                 selectProjectFromUrl(projectId);
             } else {
-                showNewProjectModal();
+                bootstrapQuickStart();
             }
         });
     };
@@ -3018,6 +3192,8 @@ const createProjectManager = () => {
         showProjectMenu,
         showNewProjectModal,
         showProjectSettingsModal,
+        showProjectSetupModal,
+        isQuickStartProject,
         getInitPromise: () => initPromise,
     };
 };

@@ -172,12 +172,32 @@ const createPostgresApiService = () => {
                     if (result.file_upload_token) {
                         localStorage.setItem(`file_upload_token_${result.project.id}`, result.file_upload_token);
                     }
+                    if (result.discard_token) {
+                        localStorage.setItem(`quickstart_discard_token_${result.project.id}`, result.discard_token);
+                    }
                 }
                 return result;
             } catch (error) {
                 console.error('프로젝트 생성 실패:', error);
                 throw error;
             }
+        },
+
+        /**
+         * 비밀번호 없는 프로젝트에 최초 비밀번호 설정
+         */
+        setInitialPassword: async (projectId: string, password: string): Promise<any> => {
+            const response = await fetch(`${window.location.origin}/api/projects/${projectId}/set-password`, {
+                method: 'PUT',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ password })
+            });
+            if (!response.ok) {
+                const errorData = await response.json();
+                throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
+            }
+            return await response.json();
         },
 
         /**

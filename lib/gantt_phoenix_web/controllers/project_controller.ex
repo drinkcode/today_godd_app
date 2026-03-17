@@ -59,7 +59,8 @@ defmodule GanttPhoenixWeb.ProjectController do
             nil
         end
 
-      response = %{success: true, project: project}
+      discard_token = Phoenix.Token.sign(GanttPhoenixWeb.Endpoint, "qs_discard", project.id)
+      response = %{success: true, project: project, discard_token: discard_token}
       response = if file_upload_token, do: Map.put(response, :file_upload_token, file_upload_token), else: response
 
       conn
@@ -287,6 +288,51 @@ defmodule GanttPhoenixWeb.ProjectController do
     end
   end
 
+  def update(conn, %{"id" => id, "name" => _name} = params) do
+    authorized = get_session(conn, :authorized_projects) || []
+
+    if id in authorized do
+      # password_hash가 nil인 프로젝트만 비밀번호 없이 업데이트 허용
+      project = Projects.get_project!(id)
+
+      if is_nil(project.password_hash) do
+        attrs =
+          %{
+            name: Map.get(params, "name"),
+            description: Map.get(params, "description"),
+            is_public: Map.get(params, "is_public"),
+            require_password_for_access: Map.get(params, "require_password_for_access"),
+            require_password_every_access: Map.get(params, "require_password_every_access")
+          }
+          |> Enum.reject(fn {_k, v} -> is_nil(v) end)
+          |> Map.new()
+
+        case Projects.update_project_info(id, attrs) do
+          {:ok, project} ->
+            json(conn, %{success: true, project: project})
+
+          {:error, :not_found} ->
+            conn
+            |> put_status(:not_found)
+            |> json(%{error: "프로젝트를 찾을 수 없습니다."})
+
+          {:error, changeset} ->
+            conn
+            |> put_status(:bad_request)
+            |> json(%{error: "프로젝트 정보 업데이트에 실패했습니다.", details: changeset})
+        end
+      else
+        conn
+        |> put_status(:bad_request)
+        |> json(%{error: "비밀번호가 필요합니다."})
+      end
+    else
+      conn
+      |> put_status(:forbidden)
+      |> json(%{error: "프로젝트에 대한 권한이 없습니다."})
+    end
+  end
+
   def update(conn, %{"id" => _id}) do
     conn
     |> put_status(:bad_request)
@@ -356,6 +402,55 @@ defmodule GanttPhoenixWeb.ProjectController do
     |> json(%{error: "현재 비밀번호와 새 비밀번호가 필요합니다."})
   end
 
+  def set_password(conn, %{"id" => id, "password" => password}) when is_binary(password) do
+    authorized = get_session(conn, :authorized_projects) || []
+
+    if id in authorized do
+      password = String.trim(password)
+
+      if password == "" do
+        conn
+        |> put_status(:bad_request)
+        |> json(%{error: "비밀번호를 입력해주세요."})
+      else
+        case Projects.set_initial_password(id, password) do
+          {:ok, _project} ->
+            pw_verified = get_session(conn, :password_verified_projects) || []
+            pw_verified = [id | Enum.reject(pw_verified, &(&1 == id))] |> Enum.take(10)
+
+            conn
+            |> put_session(:password_verified_projects, pw_verified)
+            |> json(%{success: true, message: "비밀번호가 설정되었습니다."})
+
+          {:error, :password_already_set} ->
+            conn
+            |> put_status(:conflict)
+            |> json(%{error: "이미 비밀번호가 설정되어 있습니다."})
+
+          {:error, :not_found} ->
+            conn
+            |> put_status(:not_found)
+            |> json(%{error: "프로젝트를 찾을 수 없습니다."})
+
+          {:error, _} ->
+            conn
+            |> put_status(:bad_request)
+            |> json(%{error: "비밀번호 설정에 실패했습니다."})
+        end
+      end
+    else
+      conn
+      |> put_status(:forbidden)
+      |> json(%{error: "프로젝트에 대한 권한이 없습니다."})
+    end
+  end
+
+  def set_password(conn, _params) do
+    conn
+    |> put_status(:bad_request)
+    |> json(%{error: "비밀번호가 필요합니다."})
+  end
+
   def delete(conn, %{"id" => id, "password" => password}) do
     # Check authorization
     authorized = get_session(conn, :authorized_projects) || []
@@ -405,6 +500,48 @@ defmodule GanttPhoenixWeb.ProjectController do
     conn
     |> put_status(:bad_request)
     |> json(%{error: "비밀번호가 필요합니다."})
+  end
+
+  def discard(conn, %{"id" => id} = params) do
+    authorized = get_session(conn, :authorized_projects) || []
+    token = Map.get(params, "token")
+
+    is_authorized =
+      id in authorized ||
+      match?(
+        {:ok, ^id},
+        Phoenix.Token.verify(GanttPhoenixWeb.Endpoint, "qs_discard", token, max_age: 86400 * 7)
+      )
+
+    if is_authorized do
+      try do
+        project = Projects.get_project!(id)
+
+        if project.file_upload_token_id do
+          Task.start(fn -> FileUploadService.delete_token(project.file_upload_token_id) end)
+        end
+
+        case Projects.delete_project(project) do
+          {:ok, _} ->
+            new_authorized = Enum.reject(authorized, &(&1 == id))
+            conn
+            |> put_session(:authorized_projects, new_authorized)
+            |> json(%{success: true})
+
+          {:error, _} ->
+            conn
+            |> put_status(:bad_request)
+            |> json(%{error: "삭제 실패"})
+        end
+      rescue
+        Ecto.NoResultsError ->
+          json(conn, %{success: true})
+      end
+    else
+      conn
+      |> put_status(:forbidden)
+      |> json(%{error: "권한 없음"})
+    end
   end
 
   def update_thumbnail(conn, %{"id" => id, "thumbnail_url" => thumbnail_url}) do

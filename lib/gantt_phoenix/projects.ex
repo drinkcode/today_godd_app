@@ -169,6 +169,11 @@ defmodule GanttPhoenix.Projects do
     result
   end
 
+  def count_items_for_project(project_id) do
+    alias GanttPhoenix.Tasks.TaskItem
+    Repo.aggregate(from(t in TaskItem, where: t.project_id == ^project_id), :count, :id)
+  end
+
   @doc """
   Returns an `%Ecto.Changeset{}` for tracking project changes.
 
@@ -241,6 +246,33 @@ defmodule GanttPhoenix.Projects do
         else
           {:error, :invalid_password}
         end
+    end
+  end
+
+  @doc """
+  Sets the initial password for a passwordless (quickstart) project.
+  Only works when password_hash is nil.
+  """
+  def set_initial_password(id, password) do
+    case Repo.get(Project, id) do
+      nil ->
+        {:error, :not_found}
+
+      %Project{password_hash: nil} = project ->
+        result =
+          project
+          |> Project.registration_changeset(%{password: password})
+          |> Repo.update()
+
+        case result do
+          {:ok, _} -> GanttPhoenix.Cache.invalidate_project(id)
+          _ -> :ok
+        end
+
+        result
+
+      %Project{} ->
+        {:error, :password_already_set}
     end
   end
 
