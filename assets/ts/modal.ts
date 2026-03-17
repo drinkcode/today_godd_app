@@ -1581,6 +1581,20 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
+        // Ctrl+Shift+F: 전체화면 토글
+        if (keyEvent.ctrlKey && keyEvent.shiftKey && keyEvent.key.toLowerCase() === 'f') {
+            keyEvent.preventDefault();
+            keyEvent.stopPropagation();
+            if (isFullscreenModalOpen) {
+                const fullscreenCloseBtn = document.getElementById('fullscreenCloseBtn') as HTMLButtonElement;
+                if (fullscreenCloseBtn) fullscreenCloseBtn.click();
+            } else if (isTaskEditModalOpen) {
+                const fullscreenToggleBtn = document.getElementById('fullscreenToggleBtn') as HTMLButtonElement;
+                if (fullscreenToggleBtn) fullscreenToggleBtn.click();
+            }
+            return;
+        }
+
         // Ctrl+Alt+S: Split 모드 토글
         if (keyEvent.ctrlKey && keyEvent.altKey && keyEvent.key.toLowerCase() === 's') {
             keyEvent.preventDefault();

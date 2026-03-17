@@ -694,6 +694,16 @@ body.gantt-layout {
     overflow: hidden;
 }
 
+/* 첫 페인트 깜빡임 방지: 뷰 모드에 따라 불필요한 패널 숨김 */
+.gantt-container[data-initial-view="editor"] > .task-list-panel,
+.gantt-container[data-initial-view="editor"] > .timeline-panel {
+    display: none !important;
+}
+.gantt-container[data-initial-view="calendar"] > .task-list-panel,
+.gantt-container[data-initial-view="calendar"] > .timeline-panel {
+    display: none !important;
+}
+
 .task-list-panel {
     display: flex;
     position: sticky;
@@ -3387,6 +3397,10 @@ body.gantt-layout {
 }
 .editor-mode .keyboard-shortcuts-btn {
     right: calc(var(--ai-panel-width, 380px) + 20px);
+}
+.editor-mode.ai-panel-collapsed .keyboard-shortcuts-btn {
+    right: 40px;
+    bottom: 40px;
 }
 
 .keyboard-shortcuts-btn:hover {
@@ -7520,6 +7534,65 @@ body.gantt-layout {
 }
 .ai-panel-resizer:hover {
     background-color: var(--theme-primary);
+}
+
+/* ── 패널 접기/펼치기 ──────────────────────────────────────── */
+
+.edge-hover-trigger {
+    position: absolute;
+    top: 0;
+    width: 12px;
+    height: 100%;
+    z-index: 20;
+    display: none;
+}
+.edge-hover-trigger.left { left: 0; }
+.edge-hover-trigger.right { right: 0; }
+
+.edge-expand-btn {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 24px;
+    height: 48px;
+    background: var(--theme-primary, #FF4081);
+    color: white;
+    border: none;
+    cursor: pointer;
+    border-radius: 0 6px 6px 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 2px 0 8px rgba(0, 0, 0, 0.15);
+    z-index: 21;
+    transition: opacity 0.15s ease;
+}
+.edge-expand-btn.right-side {
+    border-radius: 6px 0 0 6px;
+    right: 0;
+}
+.edge-hover-trigger:hover .edge-expand-btn {
+    display: flex;
+}
+
+.editor-mode .task-list-panel,
+.editor-mode .ai-panel {
+    overflow: hidden;
+}
+.editor-mode.panel-transitions .task-list-panel,
+.editor-mode.panel-transitions .ai-panel {
+    transition: width 200ms ease, min-width 200ms ease, opacity 150ms ease;
+}
+
+.task-list-panel.collapsed,
+.ai-panel.collapsed {
+    width: 0 !important;
+    min-width: 0 !important;
+    padding: 0 !important;
+    opacity: 0;
+    pointer-events: none;
+    flex-basis: 0 !important;
+    border: none !important;
 }
 
 /* ── 콘텐츠 가져오기 팝오버 ──────────────────────────────── */

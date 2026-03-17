@@ -170,7 +170,17 @@ export async function captureThumbnail(): Promise<void> {
     }
 
     try {
-        const html2canvas = (await import('html2canvas')).default;
+        // html2canvas를 CDN에서 동적 로드
+        if (!(window as any).html2canvas) {
+            await new Promise<void>((resolve, reject) => {
+                const script = document.createElement('script');
+                script.src = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';
+                script.onload = () => resolve();
+                script.onerror = () => reject(new Error('html2canvas CDN load failed'));
+                document.head.appendChild(script);
+            });
+        }
+        const html2canvas = (window as any).html2canvas;
         console.log('[Capture] 캡처 시작');
 
         const canvas = await html2canvas(ganttContainer, {

@@ -527,11 +527,16 @@ export async function loadTasksOrder(): Promise<void> {
         state.tasks = [];
     }
 
-    // 로드 성공 후 검색 엔진 인덱스 빌드
-    searchEngine.build(state.tasks);
-
     // 로드 성공 후 순서 스냅샷 저장
     snapshotOrder();
+
+    // 검색 엔진 인덱스 빌드 (유휴 시 실행)
+    const idleBuild = () => searchEngine.build(state.tasks);
+    if ('requestIdleCallback' in window) {
+        (window as any).requestIdleCallback(idleBuild);
+    } else {
+        setTimeout(idleBuild, 100);
+    }
 
     // 타임라인 설정 복원 (프로젝트별)
     const projectId = postgresApi?.getCurrentProject() || 'gantt';
@@ -558,21 +563,27 @@ export async function loadTasksOrder(): Promise<void> {
     // 태그 가중치 로드
     await loadTagWeights();
 
-    // Context Recall 초기화
-    const apiUrl = getApiBaseUrl();
-    if (apiUrl) {
-        loadContextRecallData(apiUrl).then(() => {
+    // Context Recall 초기화 (유휴 시 실행)
+    const initRecall = () => {
+        const apiUrl = getApiBaseUrl();
+        if (apiUrl) {
+            loadContextRecallData(apiUrl).then(() => {
+                initContextRecall(state.tasks);
+                buildCooccurrenceMatrix();
+            }).catch(err => {
+                console.warn('[Data] Context recall load failed:', err);
+                initContextRecall(state.tasks);
+                buildCooccurrenceMatrix();
+            });
+        } else {
             initContextRecall(state.tasks);
             buildCooccurrenceMatrix();
-        }).catch(err => {
-            console.warn('[Data] Context recall load failed:', err);
-            // 서버 데이터 없어도 인덱스는 빌드
-            initContextRecall(state.tasks);
-            buildCooccurrenceMatrix();
-        });
+        }
+    };
+    if ('requestIdleCallback' in window) {
+        (window as any).requestIdleCallback(initRecall);
     } else {
-        initContextRecall(state.tasks);
-        buildCooccurrenceMatrix();
+        setTimeout(initRecall, 200);
     }
 }
 

@@ -129,7 +129,7 @@
 
 /* 링크 스타일 */
 .markdown-preview a {
-    color: #0969da;
+    color: var(--theme-primary, #FF4081);
     text-decoration: none;
 }
 

@@ -128,6 +128,7 @@ export async function onEditorModeEnter(): Promise<void> {
     if (!initialized) {
         await initEditorMode();
         initAIChat();
+        setupPanelCollapse();
         initialized = true;
     }
 
@@ -546,6 +547,10 @@ export function loadTaskInEditor(taskId: string): void {
     const task = state.tasks.find(t => t.id === taskId);
     if (!task) return;
 
+    // 접힌 패널 자동 펼침 (런치패드에서 작업 생성/선택 시)
+    expandTaskListPanel();
+    expandAIPanel();
+
     // 같은 태스크 재로드 시 — split/preview 상태 유지
     if (currentTaskId === taskId) return;
 
@@ -746,6 +751,8 @@ function togglePreview(): void {
         renderMarkdownPreview(preview, editorInstance?.getValue() || '');
         if (monacoEl) monacoEl.style.display = 'none';
         previewWrap.style.display = 'block';
+        previewWrap.setAttribute('tabindex', '-1');
+        previewWrap.focus();
         const ph = document.getElementById('editorPlaceholder');
         if (ph) ph.style.display = 'none';
         document.getElementById('editorPreviewBtn')?.classList.add('active');
@@ -916,6 +923,102 @@ function setupToolbar(): void {
     }
 }
 
+// ── 패널 접기/펼치기 ─────────────────────────────────────────
+
+let panelCollapseInitialized = false;
+
+function setupPanelCollapse(): void {
+    if (panelCollapseInitialized) return;
+    panelCollapseInitialized = true;
+
+    // 엣지 펼침 버튼
+    document.getElementById('taskListExpandBtn')?.addEventListener('click', () => toggleTaskListPanel());
+    document.getElementById('aiPanelExpandBtn')?.addEventListener('click', () => toggleAIPanel());
+
+    // document 레벨 단축키 (에디터 모드 전용)
+    document.addEventListener('keydown', (e) => {
+        if (!document.body.classList.contains('editor-mode')) return;
+        // Ctrl+B → 작업 목록 토글
+        if (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b') {
+            e.preventDefault();
+            toggleTaskListPanel();
+        }
+        // Ctrl+J → AI 패널 토글
+        if (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'j') {
+            e.preventDefault();
+            toggleAIPanel();
+        }
+    });
+
+    // localStorage에서 이전 상태 복원
+    if (localStorage.getItem('editorTaskListCollapsed') === '1') toggleTaskListPanel();
+    if (localStorage.getItem('editorAIPanelCollapsed') === '1') toggleAIPanel();
+}
+
+function collapseTaskListPanel(): void {
+    const panel = document.getElementById('taskListPanel');
+    const trigger = document.getElementById('leftEdgeTrigger');
+    if (!panel || !trigger || panel.classList.contains('collapsed')) return;
+    panel.classList.add('collapsed');
+    trigger.style.display = 'block';
+    setTimeout(() => editorInstance?.layout(), 250);
+}
+
+function expandTaskListPanel(): void {
+    const panel = document.getElementById('taskListPanel');
+    const trigger = document.getElementById('leftEdgeTrigger');
+    if (!panel || !trigger) return;
+    // display: none 또는 collapsed 상태 둘 다 처리
+    panel.style.display = 'flex';
+    panel.classList.remove('collapsed');
+    trigger.style.display = 'none';
+    setTimeout(() => editorInstance?.layout(), 250);
+}
+
+function toggleTaskListPanel(): void {
+    const panel = document.getElementById('taskListPanel');
+    if (!panel) return;
+    if (panel.classList.contains('collapsed')) {
+        expandTaskListPanel();
+    } else {
+        collapseTaskListPanel();
+    }
+    localStorage.setItem('editorTaskListCollapsed', panel.classList.contains('collapsed') ? '1' : '0');
+}
+
+function collapseAIPanel(): void {
+    const panel = document.getElementById('aiPanel');
+    const trigger = document.getElementById('rightEdgeTrigger');
+    if (!panel || !trigger || panel.classList.contains('collapsed')) return;
+    panel.classList.add('collapsed');
+    document.body.classList.add('ai-panel-collapsed');
+    trigger.style.display = 'block';
+    setTimeout(() => editorInstance?.layout(), 250);
+}
+
+function expandAIPanel(): void {
+    const panel = document.getElementById('aiPanel');
+    const trigger = document.getElementById('rightEdgeTrigger');
+    if (!panel || !trigger) return;
+    // display: none 또는 collapsed 상태 둘 다 처리
+    panel.style.display = 'flex';
+    panel.classList.remove('collapsed');
+    document.body.classList.remove('ai-panel-collapsed');
+    trigger.style.display = 'none';
+    setTimeout(() => editorInstance?.layout(), 250);
+}
+
+function toggleAIPanel(): void {
+    const panel = document.getElementById('aiPanel');
+    if (!panel) return;
+    if (panel.classList.contains('collapsed')) {
+        expandAIPanel();
+    } else {
+        collapseAIPanel();
+    }
+    localStorage.setItem('editorAIPanelCollapsed', panel.classList.contains('collapsed') ? '1' : '0');
+}
+
 // ── 키보드 단축키 ───────────────────────────────────────────
 
 function setupKeyboardShortcuts(): void {
@@ -948,6 +1051,12 @@ function setupKeyboardShortcuts(): void {
         if (e.altKey && !e.ctrlKey && e.key === 'i') {
             e.preventDefault();
             document.getElementById('editorImageFileInput')?.click();
+            return;
+        }
+        // Ctrl+Shift+F → 전체화면 토글
+        if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'f') {
+            e.preventDefault();
+            toggleFullscreen();
             return;
         }
     });

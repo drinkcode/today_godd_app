@@ -234,6 +234,10 @@ export function renderGantt(): void {
     state.isRendering = true;
     state.renderCallCount++;
 
+    // 첫 페인트 깜빡임 방지용 data-initial-view 속성 제거 (JS가 제어권 인수)
+    const ganttContainer = document.getElementById('ganttContainer');
+    if (ganttContainer) ganttContainer.removeAttribute('data-initial-view');
+
     try {
         // 1. 데이터 준비 파이프라인
         updatePinnedTaskDates();
@@ -299,7 +303,7 @@ export function renderGantt(): void {
             // 에디터/AI 패널 숨기기
             if (editorPanel) editorPanel.style.display = 'none';
             if (aiPanel) aiPanel.style.display = 'none';
-            document.body.classList.remove('editor-mode');
+            document.body.classList.remove('editor-mode', 'panel-transitions');
 
             // 캘린더 뷰 렌더링
             renderCalendarView();
@@ -309,13 +313,35 @@ export function renderGantt(): void {
             // 타임라인 패널 숨기기
             timelinePanel.style.display = 'none';
 
-            // 작업 목록 패널 표시
-            taskListPanel.style.display = 'flex';
+            const hasNoTasks = state.tasks.length === 0;
 
-            // 에디터/AI 패널 표시
+            // 작업 0개 → 패널을 display: none 유지 (플래시 원천 차단)
+            if (!hasNoTasks) {
+                taskListPanel.style.display = 'flex';
+                if (aiPanel) {
+                    aiPanel.style.display = 'flex';
+                    if (!aiPanel.classList.contains('collapsed')) {
+                        document.body.classList.remove('ai-panel-collapsed');
+                    }
+                }
+            } else {
+                taskListPanel.style.display = 'none';
+                if (aiPanel) aiPanel.style.display = 'none';
+                document.body.classList.add('ai-panel-collapsed');
+                const leftTrigger = document.getElementById('leftEdgeTrigger');
+                const rightTrigger = document.getElementById('rightEdgeTrigger');
+                if (leftTrigger) leftTrigger.style.display = 'block';
+                if (rightTrigger) rightTrigger.style.display = 'block';
+            }
+
+            // 에디터 패널은 항상 표시
             if (editorPanel) editorPanel.style.display = 'flex';
-            if (aiPanel) aiPanel.style.display = 'flex';
             document.body.classList.add('editor-mode');
+
+            // 첫 프레임 이후 transition 활성화
+            requestAnimationFrame(() => {
+                document.body.classList.add('panel-transitions');
+            });
 
             // 저장된 AI 모델 라벨 즉시 복원 (동적 import 전)
             const savedModelLabel = localStorage.getItem('ai-selected-model-label');
@@ -364,7 +390,7 @@ export function renderGantt(): void {
             // 에디터/AI 패널 숨기기
             if (editorPanel) editorPanel.style.display = 'none';
             if (aiPanel) aiPanel.style.display = 'none';
-            document.body.classList.remove('editor-mode');
+            document.body.classList.remove('editor-mode', 'panel-transitions');
 
             // 그리드 생성 및 렌더링
             createGridContainers();

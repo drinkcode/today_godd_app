@@ -6,8 +6,18 @@
  */
 
 declare const mermaid: {
+    initialize: (config: Record<string, unknown>) => void;
     run: (config?: { nodes?: NodeListOf<Element> }) => Promise<void>;
 } | undefined;
+
+let mermaidInitialized = false;
+
+function ensureMermaidInit(): void {
+    if (!mermaidInitialized && typeof mermaid !== 'undefined') {
+        mermaid.initialize({ startOnLoad: false, theme: 'default' });
+        mermaidInitialized = true;
+    }
+}
 
 export function renderMermaidBlocks(container: HTMLElement): void {
     const mermaidBlocks = container.querySelectorAll('pre code.language-mermaid');
@@ -23,6 +33,7 @@ export function renderMermaidBlocks(container: HTMLElement): void {
     });
 
     if (typeof mermaid !== 'undefined') {
+        ensureMermaidInit();
         mermaid.run({ nodes: container.querySelectorAll('.mermaid') });
     }
 }
