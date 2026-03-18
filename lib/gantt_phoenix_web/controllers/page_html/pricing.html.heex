@@ -33,6 +33,16 @@
         <p class="pricing-subtitle">모든 플랜에서 핵심 기능을 무료로 사용할 수 있습니다</p>
     </section>
 
+    <!-- 결제 주기 토글 -->
+    <div class="pricing-billing-toggle">
+        <span id="toggleMonthly" class="toggle-label toggle-active">월간</span>
+        <button class="toggle-switch" id="billingToggle" type="button" aria-label="결제 주기 전환">
+            <span class="toggle-thumb"></span>
+        </button>
+        <span id="toggleAnnual" class="toggle-label">연간</span>
+        <span class="toggle-badge">17% 할인</span>
+    </div>
+
     <!-- 가격 카드 -->
     <section class="pricing-cards-wrapper">
         <div class="pricing-cards">
@@ -116,13 +126,14 @@
                         </svg>
                     </div>
                     <h3 class="pricing-plan-name">Pro</h3>
-                    <div class="pricing-price-original">&#8361;5,800</div>
+                    <div class="pricing-price-original" id="proOriginal">&#8361;9,800</div>
                     <div class="pricing-price">
                         <span class="pricing-currency">&#8361;</span>
-                        <span class="pricing-amount">3,800</span>
-                        <span class="pricing-period">/월</span>
+                        <span class="pricing-amount" id="proAmount">6,800</span>
+                        <span class="pricing-period" id="proPeriod">/월</span>
                     </div>
-                    <p class="pricing-price-daily">하루 약 127원</p>
+                    <p class="pricing-price-daily" id="proDaily">하루 약 227원</p>
+                    <p class="pricing-price-monthly" id="proMonthly" style="display:none">월 환산 &#8361;5,667</p>
                     <p class="pricing-plan-desc">팀과 함께 성장하는 프로페셔널 플랜</p>
                 </div>
 
@@ -174,12 +185,12 @@
                 </ul>
 
                 <div class="pricing-card-footer">
-                    <button type="button" class="pricing-btn pricing-btn-primary" id="proBuyBtn" onclick="openCheckout('pro')">Pro 시작하기</button>
+                    <button type="button" class="pricing-btn pricing-btn-primary" id="proBuyBtn" onclick="openCheckout(currentProPlan())">Pro 시작하기</button>
                 </div>
             </div>
 
             <!-- 3개월 (자동 갱신) -->
-            <div class="pricing-card pricing-card-three-month">
+            <div class="pricing-card pricing-card-three-month" id="threeMonthCard">
                 <div class="pricing-badge pricing-badge-three-month">3개월</div>
                 <div class="pricing-card-header">
                     <div class="pricing-plan-icon pricing-icon-three-month">
@@ -188,13 +199,13 @@
                         </svg>
                     </div>
                     <h3 class="pricing-plan-name">3개월</h3>
-                    <div class="pricing-price-original">&#8361;14,900</div>
+                    <div class="pricing-price-original">&#8361;29,400</div>
                     <div class="pricing-price">
                         <span class="pricing-currency">&#8361;</span>
-                        <span class="pricing-amount">9,900</span>
+                        <span class="pricing-amount">17,900</span>
                         <span class="pricing-period">/3개월</span>
                     </div>
-                    <p class="pricing-price-daily">하루 약 110원</p>
+                    <p class="pricing-price-daily">하루 약 199원</p>
                     <p class="pricing-plan-desc">장기 사용자를 위한 합리적인 선택</p>
                 </div>
 
@@ -250,6 +261,79 @@
                 </div>
             </div>
 
+            <!-- 연간 (연간 토글 시 표시) -->
+            <div class="pricing-card pricing-card-annual" id="annualCard" style="display:none">
+                <div class="pricing-badge pricing-badge-annual">연간</div>
+                <div class="pricing-card-header">
+                    <div class="pricing-plan-icon pricing-icon-annual">
+                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10"/>
+                            <polyline points="12 6 12 12 16 14"/>
+                        </svg>
+                    </div>
+                    <h3 class="pricing-plan-name">연간</h3>
+                    <div class="pricing-price-original">&#8361;81,600</div>
+                    <div class="pricing-price">
+                        <span class="pricing-currency">&#8361;</span>
+                        <span class="pricing-amount">68,000</span>
+                        <span class="pricing-period">/년</span>
+                    </div>
+                    <p class="pricing-price-daily">월 환산 &#8361;5,667</p>
+                    <p class="pricing-plan-desc">장기 사용자를 위한 최고 가성비 플랜</p>
+                </div>
+
+                <ul class="pricing-features">
+                    <li class="included">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        작업 <strong>무제한</strong>
+                    </li>
+                    <li class="included">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        실시간 동기화
+                    </li>
+                    <li class="included">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        태그 무제한
+                    </li>
+                    <li class="included">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        색상 기능
+                    </li>
+                    <li class="included">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        타임라인
+                    </li>
+                    <li class="included">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        캘린더
+                    </li>
+                    <li class="included">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        모든 기기 지원
+                    </li>
+                    <li class="included">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        맥락 회상
+                    </li>
+                    <li class="included highlight">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        <strong>비공개</strong>
+                    </li>
+                    <li class="included highlight">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        <strong>완전 암호화(E2E)</strong>
+                    </li>
+                    <li class="included highlight">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        <strong>REST API</strong>
+                    </li>
+                </ul>
+
+                <div class="pricing-card-footer">
+                    <button type="button" class="pricing-btn pricing-btn-annual" id="annualBuyBtn" onclick="openCheckout('annual')">연간 구독 시작</button>
+                </div>
+            </div>
+
         </div>
     </section>
 
@@ -263,7 +347,7 @@
                         <th class="pricing-table-feature">기능</th>
                         <th>Free</th>
                         <th class="pricing-table-highlight">Pro</th>
-                        <th>3개월</th>
+                        <th id="tableThirdCol">3개월</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -350,17 +434,22 @@
 
             <details class="pricing-faq-item">
                 <summary>구독을 취소하면 데이터는 어떻게 되나요?</summary>
-                <p>구독을 취소해도 데이터는 삭제되지 않습니다. 무료 플랜의 제한 내에서 계속 사용할 수 있으며, 언제든 다시 구독할 수 있습니다.</p>
+                <p>취소해도 남은 결제 기간까지 Pro를 계속 사용할 수 있습니다. 기간이 만료되면 무료 플랜으로 자동 전환되며, 데이터는 삭제되지 않습니다.</p>
             </details>
 
             <details class="pricing-faq-item">
-                <summary>3개월 구독은 자동 갱신되나요?</summary>
-                <p>네, 3개월 구독은 등록된 카드로 90일마다 자동 결제됩니다. 언제든 구독을 취소할 수 있으며, 취소 후에도 남은 기간 동안 프리미엄을 사용할 수 있습니다.</p>
+                <summary>환불이 가능한가요?</summary>
+                <p>디지털 콘텐츠 특성상 결제 즉시 서비스가 시작되므로, 원칙적으로 환불이 어렵습니다. 단, 결제 오류·이중 청구 등 서비스 측 귀책 사유가 있는 경우 고객센터(<a href="mailto:hayannun3471@gmail.com">hayannun3471@gmail.com</a>)로 문의해 주시면 검토 후 안내해 드립니다.</p>
             </details>
 
             <details class="pricing-faq-item">
-                <summary>Pro에서 3개월로 변경할 수 있나요?</summary>
-                <p>네, 기존 Pro 구독을 취소한 후 3개월 플랜으로 새로 구독하시면 됩니다.</p>
+                <summary>3개월/연간 구독은 자동 갱신되나요?</summary>
+                <p>네, 자동 갱신됩니다. 3개월 구독은 90일마다, 연간 구독은 365일마다 등록된 카드로 자동 결제됩니다. 언제든 구독을 취소할 수 있으며, 취소 후에도 남은 기간 동안 프리미엄을 사용할 수 있습니다.</p>
+            </details>
+
+            <details class="pricing-faq-item">
+                <summary>플랜 간 변경이 가능한가요?</summary>
+                <p>네, 기존 구독을 취소한 후 원하는 플랜으로 새로 구독하시면 됩니다. 월간 → 연간으로 변경하면 17% 할인 혜택을 누릴 수 있습니다.</p>
             </details>
 
             <details class="pricing-faq-item">
@@ -511,6 +600,53 @@
 </div>
 
 <script>
+// 결제 주기 토글
+(function() {
+    var isAnnual = false;
+
+    function currentProPlan() {
+        return isAnnual ? 'annual' : 'pro';
+    }
+    window.currentProPlan = currentProPlan;
+
+    function updateBillingUI() {
+        document.getElementById('toggleMonthly').classList.toggle('toggle-active', !isAnnual);
+        document.getElementById('toggleAnnual').classList.toggle('toggle-active', isAnnual);
+        document.getElementById('billingToggle').classList.toggle('is-annual', isAnnual);
+
+        document.getElementById('threeMonthCard').style.display = isAnnual ? 'none' : '';
+        document.getElementById('annualCard').style.display = isAnnual ? '' : 'none';
+        document.getElementById('tableThirdCol').textContent = isAnnual ? '연간' : '3개월';
+
+        if (isAnnual) {
+            document.getElementById('proOriginal').style.display = 'none';
+            document.getElementById('proAmount').textContent = '68,000';
+            document.getElementById('proPeriod').textContent = '/년';
+            document.getElementById('proDaily').style.display = 'none';
+            document.getElementById('proMonthly').style.display = '';
+            document.getElementById('proBuyBtn').textContent = 'Pro 연간 시작하기';
+        } else {
+            document.getElementById('proOriginal').style.display = '';
+            document.getElementById('proAmount').textContent = '6,800';
+            document.getElementById('proPeriod').textContent = '/월';
+            document.getElementById('proDaily').style.display = '';
+            document.getElementById('proMonthly').style.display = 'none';
+            document.getElementById('proBuyBtn').textContent = 'Pro 시작하기';
+        }
+    }
+
+    document.getElementById('billingToggle').addEventListener('click', function() {
+        isAnnual = !isAnnual;
+        updateBillingUI();
+    });
+    document.getElementById('toggleAnnual').addEventListener('click', function() {
+        if (!isAnnual) { isAnnual = true; updateBillingUI(); }
+    });
+    document.getElementById('toggleMonthly').addEventListener('click', function() {
+        if (isAnnual) { isAnnual = false; updateBillingUI(); }
+    });
+})();
+
 (function() {
     // State
     var state = {
@@ -553,13 +689,19 @@
             planBadge.textContent = 'Pro';
             planBadge.className = 'checkout-plan-badge checkout-badge-pro';
             planTitle.textContent = 'Pro 플랜';
-            planPrice.innerHTML = '&#8361;3,800/월';
+            planPrice.innerHTML = '&#8361;6,800/월';
             payBtn.className = 'checkout-pay-btn';
+        } else if (plan === 'annual') {
+            planBadge.textContent = '연간';
+            planBadge.className = 'checkout-plan-badge checkout-badge-annual';
+            planTitle.textContent = '연간 플랜';
+            planPrice.innerHTML = '&#8361;68,000/년 <small>(월 &#8361;5,667)</small>';
+            payBtn.className = 'checkout-pay-btn checkout-pay-annual';
         } else {
             planBadge.textContent = '3개월';
             planBadge.className = 'checkout-plan-badge checkout-badge-three-month';
             planTitle.textContent = '3개월 플랜';
-            planPrice.innerHTML = '&#8361;9,900/3개월';
+            planPrice.innerHTML = '&#8361;17,900/3개월';
             payBtn.className = 'checkout-pay-btn checkout-pay-three-month';
         }
 
@@ -643,14 +785,14 @@
 
             var badge = '';
             if (hasPlan) {
-                var badgeLabel = p.premium_plan === 'pro' ? 'Pro' : (p.premium_plan === 'three_month' ? '3개월' : p.premium_plan);
+                var badgeLabel = p.premium_plan === 'pro' ? 'Pro' : (p.premium_plan === 'three_month' ? '3개월' : (p.premium_plan === 'annual' ? '연간' : p.premium_plan));
                 badge = '<span class="checkout-premium-badge checkout-premium-badge-' + p.premium_plan + '">' + badgeLabel + '</span>';
             }
 
             var desc = '';
             if (samePlan) {
-                desc = '<span class="checkout-project-desc">' +
-                    (p.premium_plan === 'pro' ? '이미 Pro 구독 중' : '이미 3개월 구독 중') + '</span>';
+                var alreadyMsg = p.premium_plan === 'pro' ? '이미 Pro 구독 중' : (p.premium_plan === 'annual' ? '이미 연간 구독 중' : '이미 3개월 구독 중');
+                desc = '<span class="checkout-project-desc">' + alreadyMsg + '</span>';
                 item.classList.add('disabled');
             } else if (p.description) {
                 desc = '<span class="checkout-project-desc">' + escapeHtml(p.description.substring(0, 60)) + '</span>';
@@ -685,7 +827,7 @@
             items[i].classList.toggle('selected', items[i].dataset.projectId === id);
         }
 
-        var label = state.plan === 'pro' ? 'Pro' : '3개월';
+        var label = state.plan === 'pro' ? 'Pro' : (state.plan === 'annual' ? '연간' : '3개월');
         selectedName.textContent = '"' + name + '" 에 ' + label + ' 플랜 적용';
         billingError.textContent = '';
 

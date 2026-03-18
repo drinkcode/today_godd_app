@@ -49,49 +49,101 @@
             <a href="/" class="projects-cta-button">프로젝트 만들기</a>
         </div>
     <% else %>
-        <div class="projects-grid">
-            <%= for project <- @projects do %>
-                <a href={"/project/#{project.id}"} class="project-card">
-                    <div class="project-thumbnail">
-                        <%= if project.thumbnail_url && !project.require_password_for_access do %>
-                            <img src={project.thumbnail_url} alt={"#{project.name} 썸네일"} loading="lazy" />
-                        <% else %>
-                            <div class="no-thumbnail">
-                                <%= if project.require_password_for_access do %>
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                                        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                                    </svg>
-                                    <p>비밀번호가 필요한 프로젝트입니다</p>
-                                <% else %>
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
-                                        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-                                        <circle cx="8.5" cy="8.5" r="1.5"></circle>
-                                        <polyline points="21 15 16 10 5 21"></polyline>
-                                    </svg>
-                                    <p>아직 썸네일이 생성 되지 않았습니다</p>
-                                <% end %>
-                            </div>
-                        <% end %>
-                    </div>
-                    <div class="project-content">
-                        <h3 class="project-name"><%= project.name %></h3>
-                        <%= if project.description do %>
-                            <p class="project-description"><%= project.description %></p>
-                        <% end %>
-                        <div class="project-meta">
-                            <div class="project-date">
-                                <span>📅</span>
-                                <span><%= format_date(project.created_at) %></span>
-                            </div>
-                            <%= if project.is_public do %>
-                                <span class="project-badge">공개</span>
+        <!-- 검색 / 통계 바 -->
+        <div class="projects-controls">
+            <div class="projects-search-wrap">
+                <svg class="projects-search-icon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input type="text" id="project-search" class="projects-search-input" placeholder="프로젝트 이름으로 검색..." autocomplete="off" />
+                <button class="projects-search-clear" id="search-clear" style="display:none" aria-label="검색어 지우기">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <span class="projects-total-count" id="projects-count"><%= length(@projects) %>개의 프로젝트</span>
+        </div>
+
+        <!-- 내 프로젝트 섹션 (JS로 표시/구성) -->
+        <section class="my-projects-section" id="my-projects-section" style="display:none">
+            <div class="projects-section-header">
+                <h2 class="projects-section-title my-projects-title-text">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" stroke="none">
+                        <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                    </svg>
+                    내 프로젝트
+                    <span class="projects-section-count" id="my-projects-count"></span>
+                </h2>
+            </div>
+            <div class="projects-grid" id="my-projects-grid"></div>
+        </section>
+
+        <!-- 전체 프로젝트 섹션 -->
+        <section class="all-projects-section">
+            <div class="projects-section-header" id="all-projects-header" style="display:none">
+                <h2 class="projects-section-title">
+                    전체 프로젝트
+                </h2>
+            </div>
+            <div class="projects-grid" id="all-projects-grid">
+                <%= for project <- @projects do %>
+                    <a href={"/project/#{project.id}"}
+                       class="project-card"
+                       data-project-id={project.id}
+                       data-name={project.name}
+                       data-desc={project.description || ""}>
+                        <div class="project-thumbnail">
+                            <%= if project.thumbnail_url && !project.require_password_for_access do %>
+                                <img src={project.thumbnail_url} alt={"#{project.name} 썸네일"} loading="lazy" />
+                            <% else %>
+                                <div class="no-thumbnail">
+                                    <%= if project.require_password_for_access do %>
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                                            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                                        </svg>
+                                        <p>비밀번호 보호 프로젝트</p>
+                                    <% else %>
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+                                            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                                            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                                            <polyline points="21 15 16 10 5 21"></polyline>
+                                        </svg>
+                                        <p>썸네일 준비 중</p>
+                                    <% end %>
+                                </div>
                             <% end %>
                         </div>
-                    </div>
-                </a>
-            <% end %>
-        </div>
+                        <div class="project-content">
+                            <h3 class="project-name"><%= project.name %></h3>
+                            <%= if project.description do %>
+                                <p class="project-description"><%= project.description %></p>
+                            <% end %>
+                            <div class="project-meta">
+                                <div class="project-date">
+                                    <span>📅</span>
+                                    <span><%= format_date(project.created_at) %></span>
+                                </div>
+                                <%= if project.is_public do %>
+                                    <span class="project-badge">공개</span>
+                                <% end %>
+                            </div>
+                        </div>
+                    </a>
+                <% end %>
+            </div>
+            <!-- 검색 결과 없음 -->
+            <div class="no-search-results" id="no-results" style="display:none">
+                <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <p>검색 결과가 없습니다</p>
+            </div>
+        </section>
     <% end %>
 </main>
 
@@ -106,4 +158,247 @@
         }
     });
 
+    // localStorage에서 내 프로젝트 ID 목록 추출
+    function getMyProjectIds() {
+        try {
+            return Object.keys(localStorage)
+                .filter(k => k.startsWith('project_token_'))
+                .map(k => k.replace('project_token_', ''));
+        } catch (e) {
+            return [];
+        }
+    }
+
+    // 날짜 포맷 (서버의 format_date/1 대응)
+    function formatDateKR(isoString) {
+        try {
+            const d = new Date(isoString);
+            return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일`;
+        } catch (e) {
+            return '';
+        }
+    }
+
+    // 내 목록에서 제거 버튼을 카드에 추가
+    function addDeleteButton(card) {
+        const btn = document.createElement('button');
+        btn.className = 'card-delete-btn';
+        btn.setAttribute('aria-label', '내 목록에서 제거');
+        btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>`;
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            removeFromMyProjects(card);
+        });
+        card.appendChild(btn);
+    }
+
+    // "내 프로젝트" 목록에서 제거
+    function removeFromMyProjects(card) {
+        const projectId = card.dataset.projectId;
+        const isDynamic = card.dataset.dynamic === 'true'; // 비공개 프로젝트 (동적 생성)
+        try { localStorage.removeItem(`project_token_${projectId}`); } catch (e) {}
+
+        card.style.transition = 'opacity 0.2s ease, transform 0.2s ease';
+        card.style.opacity = '0';
+        card.style.transform = 'scale(0.95)';
+        setTimeout(() => {
+            if (isDynamic) {
+                // 비공개 프로젝트: 전체 목록에 원래 없었으므로 DOM 제거
+                card.remove();
+            } else {
+                // 공개 프로젝트: X 버튼 제거 후 전체 프로젝트 그리드로 복귀
+                card.querySelector('.card-delete-btn')?.remove();
+                card.style.opacity = '';
+                card.style.transform = '';
+                card.style.transition = '';
+                const allGrid = document.getElementById('all-projects-grid');
+                const allHeader = document.getElementById('all-projects-header');
+                allGrid.appendChild(card);
+                allHeader.style.display = '';
+            }
+            updateMyProjectsCount();
+        }, 200);
+    }
+
+    // 비공개 프로젝트용 카드 동적 생성
+    function createProjectCard(project) {
+        const a = document.createElement('a');
+        a.href = `/project/${project.id}`;
+        a.className = 'project-card';
+        a.dataset.projectId = project.id;
+        a.dataset.name = project.name || '';
+        a.dataset.desc = project.description || '';
+        a.dataset.dynamic = 'true';
+
+        // 썸네일
+        const thumbDiv = document.createElement('div');
+        thumbDiv.className = 'project-thumbnail';
+
+        if (project.thumbnail_url && !project.require_password_for_access) {
+            const img = document.createElement('img');
+            img.src = project.thumbnail_url;
+            img.alt = `${project.name} 썸네일`;
+            img.loading = 'lazy';
+            thumbDiv.appendChild(img);
+        } else {
+            const noThumb = document.createElement('div');
+            noThumb.className = 'no-thumbnail';
+            if (project.require_password_for_access) {
+                noThumb.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg><p>비밀번호 보호 프로젝트</p>`;
+            } else {
+                noThumb.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg><p>썸네일 준비 중</p>`;
+            }
+            thumbDiv.appendChild(noThumb);
+        }
+
+        // 컨텐츠
+        const contentDiv = document.createElement('div');
+        contentDiv.className = 'project-content';
+
+        const nameEl = document.createElement('h3');
+        nameEl.className = 'project-name';
+        nameEl.textContent = project.name;
+        contentDiv.appendChild(nameEl);
+
+        if (project.description) {
+            const descEl = document.createElement('p');
+            descEl.className = 'project-description';
+            descEl.textContent = project.description;
+            contentDiv.appendChild(descEl);
+        }
+
+        const metaDiv = document.createElement('div');
+        metaDiv.className = 'project-meta';
+
+        const dateDiv = document.createElement('div');
+        dateDiv.className = 'project-date';
+        dateDiv.innerHTML = `<span>📅</span><span>${formatDateKR(project.created_at)}</span>`;
+        metaDiv.appendChild(dateDiv);
+
+        const badge = document.createElement('span');
+        badge.className = 'project-badge project-badge-private';
+        badge.textContent = '비공개';
+        metaDiv.appendChild(badge);
+
+        contentDiv.appendChild(metaDiv);
+        a.appendChild(thumbDiv);
+        a.appendChild(contentDiv);
+
+        return a;
+    }
+
+    // ── 내 프로젝트 초기화 (공개 이동 + 비공개 로딩) ──
+    async function initMyProjects() {
+        const mySection = document.getElementById('my-projects-section');
+        const myGrid = document.getElementById('my-projects-grid');
+        const myCountEl = document.getElementById('my-projects-count');
+        const allGrid = document.getElementById('all-projects-grid');
+        const allHeader = document.getElementById('all-projects-header');
+        if (!mySection) return;
+
+        let totalMine = 0;
+
+        // 1단계: 공개 프로젝트를 localStorage 기반으로 이동
+        const myIds = new Set(getMyProjectIds());
+        myIds.forEach(id => {
+            const card = allGrid.querySelector(`[data-project-id="${id}"]`);
+            if (card) {
+                addDeleteButton(card);
+                myGrid.appendChild(card);
+                totalMine++;
+            }
+        });
+
+        // 2단계: /api/projects/mine 로 비공개 프로젝트 로딩
+        try {
+            const res = await fetch('/api/projects/mine');
+            if (res.ok) {
+                const projects = await res.json();
+                projects.forEach(project => {
+                    // 비공개 프로젝트이고 아직 그리드에 없는 경우에만 추가
+                    if (project.is_public === false &&
+                        !myGrid.querySelector(`[data-project-id="${project.id}"]`)) {
+                        const card = createProjectCard(project);
+                        addDeleteButton(card);
+                        myGrid.appendChild(card);
+                        totalMine++;
+                    }
+                });
+            }
+        } catch (e) { /* 네트워크 오류 무시 */ }
+
+        // 내 프로젝트가 있으면 섹션 표시
+        if (totalMine > 0) {
+            myCountEl.textContent = totalMine + '개';
+            mySection.style.display = '';
+            if (allGrid.children.length > 0) {
+                allHeader.style.display = '';
+            }
+        }
+    }
+
+    function updateMyProjectsCount() {
+        const myGrid = document.getElementById('my-projects-grid');
+        const mySection = document.getElementById('my-projects-section');
+        const myCountEl = document.getElementById('my-projects-count');
+        const allHeader = document.getElementById('all-projects-header');
+        if (!myGrid) return;
+
+        const remaining = myGrid.querySelectorAll('.project-card').length;
+        if (remaining <= 0) {
+            mySection.style.display = 'none';
+            allHeader.style.display = 'none';
+        } else {
+            myCountEl.textContent = remaining + '개';
+        }
+    }
+
+    // ── 검색 필터 ──
+    function setupSearch() {
+        const input = document.getElementById('project-search');
+        const clearBtn = document.getElementById('search-clear');
+        const countEl = document.getElementById('projects-count');
+        const noResults = document.getElementById('no-results');
+        if (!input) return;
+
+        const totalCount = document.querySelectorAll('.project-card').length;
+        let debounceTimer;
+
+        function applyFilter(query) {
+            const q = query.trim().toLowerCase();
+            let visible = 0;
+
+            document.querySelectorAll('.project-card').forEach(card => {
+                const name = (card.dataset.name || '').toLowerCase();
+                const desc = (card.dataset.desc || '').toLowerCase();
+                const match = !q || name.includes(q) || desc.includes(q);
+                card.style.display = match ? '' : 'none';
+                if (match) visible++;
+            });
+
+            clearBtn.style.display = q ? '' : 'none';
+            countEl.textContent = q
+                ? visible + '개의 검색결과'
+                : totalCount + '개의 프로젝트';
+            noResults.style.display = (q && visible === 0) ? '' : 'none';
+        }
+
+        input.addEventListener('input', () => {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(() => applyFilter(input.value), 150);
+        });
+
+        clearBtn.addEventListener('click', () => {
+            input.value = '';
+            applyFilter('');
+            input.focus();
+        });
+    }
+
+    initMyProjects();
+    setupSearch();
 </script>

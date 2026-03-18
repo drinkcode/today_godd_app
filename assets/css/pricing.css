@@ -78,6 +78,83 @@
     background: linear-gradient(180deg, var(--color-white) 0%, var(--color-gray-50) 100%);
 }
 
+/* 연간 카드 */
+.pricing-card-annual {
+    border: 2px solid #0d7a3e;
+    background: linear-gradient(180deg, #f0faf4 0%, var(--color-white) 100%);
+    box-shadow: 0 8px 40px rgba(13, 122, 62, 0.08);
+}
+
+.pricing-card-annual:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 20px 60px rgba(13, 122, 62, 0.15);
+}
+
+/* --- 결제 주기 토글 --- */
+.pricing-billing-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0 2.5rem;
+}
+
+.toggle-label {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--color-gray-400);
+    cursor: pointer;
+    transition: color 0.2s;
+    user-select: none;
+}
+
+.toggle-label.toggle-active {
+    color: var(--color-gray-900);
+}
+
+.toggle-switch {
+    position: relative;
+    width: 48px;
+    height: 26px;
+    background: var(--color-gray-200);
+    border: none;
+    border-radius: 13px;
+    cursor: pointer;
+    transition: background 0.25s;
+    padding: 0;
+    flex-shrink: 0;
+}
+
+.toggle-switch.is-annual {
+    background: #0d7a3e;
+}
+
+.toggle-thumb {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 20px;
+    height: 20px;
+    background: var(--color-white);
+    border-radius: 50%;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.toggle-switch.is-annual .toggle-thumb {
+    transform: translateX(22px);
+}
+
+.toggle-badge {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #0d7a3e;
+    background: #dcfce7;
+    padding: 0.2rem 0.6rem;
+    border-radius: 20px;
+    letter-spacing: 0.03em;
+}
+
 /* --- 뱃지 --- */
 .pricing-badge {
     position: absolute;
@@ -97,6 +174,11 @@
 .pricing-badge-three-month {
     background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+.pricing-badge-annual {
+    background: linear-gradient(135deg, #0d7a3e 0%, #166534 100%);
+    box-shadow: 0 4px 12px rgba(13, 122, 62, 0.3);
 }
 
 /* --- 카드 헤더 --- */
@@ -127,6 +209,18 @@
 .pricing-icon-three-month {
     background: #1a1a2e;
     color: #e0d4ff;
+}
+
+.pricing-icon-annual {
+    background: #dcfce7;
+    color: #0d7a3e;
+}
+
+.pricing-price-monthly {
+    font-size: 0.85rem;
+    color: #0d7a3e;
+    font-weight: 600;
+    margin-top: 0.25rem;
 }
 
 .pricing-plan-name {
@@ -305,6 +399,25 @@
     transform: translateY(-2px);
     box-shadow: 0 6px 24px var(--theme-primary-alpha-30);
     color: var(--color-white);
+}
+
+.pricing-btn-annual {
+    background: linear-gradient(135deg, #0d7a3e 0%, #166534 100%);
+    color: #fff;
+    box-shadow: 0 4px 16px rgba(13, 122, 62, 0.25);
+    border: none;
+    border-radius: 12px;
+    padding: 0.9rem 1.5rem;
+    font-size: 1rem;
+    font-weight: 700;
+    width: 100%;
+    cursor: pointer;
+    transition: all 0.25s;
+}
+
+.pricing-btn-annual:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 28px rgba(13, 122, 62, 0.35);
 }
 
 .pricing-btn-three-month {
@@ -696,6 +809,10 @@
 
 .checkout-badge-three-month {
     background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+}
+
+.checkout-badge-annual {
+    background: linear-gradient(135deg, #0d7a3e 0%, #166534 100%);
 }
 
 .checkout-plan-title {
@@ -1117,6 +1234,16 @@
     background: var(--theme-primary-dark);
     transform: translateY(-2px);
     box-shadow: 0 6px 24px var(--theme-primary-alpha-30);
+}
+
+.checkout-pay-annual {
+    background: linear-gradient(135deg, #0d7a3e 0%, #166534 100%);
+    box-shadow: 0 4px 16px rgba(13, 122, 62, 0.2);
+}
+
+.checkout-pay-annual:not(:disabled):hover {
+    box-shadow: 0 8px 28px rgba(13, 122, 62, 0.3);
+    transform: translateY(-2px);
 }
 
 .checkout-pay-three-month {

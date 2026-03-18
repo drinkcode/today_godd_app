@@ -17,7 +17,7 @@ defmodule GanttPhoenixWeb.PaymentController do
         |> put_status(403)
         |> json(%{error: "프로젝트 접근 권한이 없습니다."})
 
-      plan not in ["pro", "three_month"] ->
+      plan not in ["pro", "three_month", "annual"] ->
         conn
         |> put_status(400)
         |> json(%{error: "잘못된 플랜입니다."})
@@ -175,7 +175,7 @@ defmodule GanttPhoenixWeb.PaymentController do
     "exp_year" => exp_year,
     "id_no" => id_no,
     "card_pw" => card_pw
-  }) when plan in ["pro", "three_month"] do
+  }) when plan in ["pro", "three_month", "annual"] do
     authorized = get_session(conn, :authorized_projects) || []
 
     cond do
@@ -300,7 +300,12 @@ defmodule GanttPhoenixWeb.PaymentController do
 
   defp save_billing_result(bid, project_id, order_id, amount, regist_response, charge_response, plan) do
     now = DateTime.utc_now() |> DateTime.truncate(:second)
-    period_days = if plan == "pro", do: 30, else: 90
+    period_days = case plan do
+      "pro" -> 30
+      "three_month" -> 90
+      "annual" -> 365
+      _ -> 30
+    end
     period_end = DateTime.add(now, period_days, :day) |> DateTime.truncate(:second)
 
     card_company = regist_response["cardName"] || charge_response["cardCode"]

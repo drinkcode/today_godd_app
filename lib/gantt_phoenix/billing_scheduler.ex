@@ -37,7 +37,12 @@ defmodule GanttPhoenix.BillingScheduler do
       amount = Payments.plan_amount(plan)
       order_id = Payments.generate_billing_order_id(subscription.project_id)
       order_name = Payments.plan_name(plan)
-      period_days = if plan == "pro", do: 30, else: 90
+      period_days = case plan do
+        "pro" -> 30
+        "three_month" -> 90
+        "annual" -> 365
+        _ -> 30
+      end
 
       case NicePayments.charge_billing(
         subscription.billing_key,

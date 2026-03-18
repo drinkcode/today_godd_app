@@ -4,13 +4,15 @@ defmodule GanttPhoenix.Payments do
   alias GanttPhoenix.Payments.Payment
 
   @plan_amounts %{
-    "pro" => 3800,
-    "three_month" => 9900
+    "pro" => 6800,
+    "three_month" => 17900,
+    "annual" => 68000
   }
 
   @plan_names %{
     "pro" => "오행시 Pro 월간 구독",
-    "three_month" => "오행시 3개월 구독"
+    "three_month" => "오행시 3개월 구독",
+    "annual" => "오행시 Pro 연간 구독"
   }
 
   def plan_amount(plan), do: Map.get(@plan_amounts, plan)
