@@ -1,16 +1,20 @@
 {
   "name": "gantt-desktop",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "description": "오행시 간트 데스크톱",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "build:win": "electron-builder --win",
     "build:mac": "electron-builder --mac",
-    "build:linux": "electron-builder --linux"
+    "build:linux": "electron-builder --linux",
+    "postinstall": "node scripts/strip-cuda-dlls.js",
+    "download:gpu": "node scripts/download-directml.js",
+    "setup:gpu": "node scripts/setup-gpu.js"
   },
   "dependencies": {
-    "electron-store": "^8.1.0"
+    "electron-store": "^8.1.0",
+    "ffmpeg-static": "^5.2.0"
   },
   "devDependencies": {
     "electron": "^33.0.0",
@@ -22,6 +26,24 @@
     "directories": {
       "output": "dist"
     },
+    "files": [
+      "**/*",
+      "!stt/gpu/**"
+    ],
+    "extraResources": [
+      {
+        "from": "tray-icon.ico",
+        "to": "tray-icon.ico"
+      },
+      {
+        "from": "dist/faster-whisper-stt",
+        "to": "faster-whisper-stt",
+        "filter": ["**/*"]
+      }
+    ],
+    "asarUnpack": [
+      "node_modules/ffmpeg-static/**"
+    ],
     "win": {
       "target": "nsis",
       "icon": "../priv/static/images/icons/icon-512x512.png"

@@ -7982,6 +7982,410 @@ body.gantt-layout {
     background: var(--bg-tertiary, #f0f0f0);
 }
 
+/* ── 다운로드 프롬프트 모달 ──────────────────────────── */
+
+.download-prompt-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    background: rgba(0,0,0,0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: download-overlay-in 0.2s ease;
+}
+
+@keyframes download-overlay-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.download-prompt-modal {
+    background: var(--bg-primary, #fff);
+    border-radius: 16px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+    padding: 32px;
+    width: 380px;
+    max-width: 90vw;
+    text-align: center;
+    animation: download-modal-in 0.25s ease;
+}
+
+@keyframes download-modal-in {
+    from { opacity: 0; transform: scale(0.95) translateY(8px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.download-prompt-header {
+    margin-bottom: 24px;
+}
+
+.download-prompt-icon {
+    margin-bottom: 12px;
+}
+
+.download-prompt-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text-primary, #333);
+    margin: 0 0 8px;
+    font-family: 'Noto Sans KR', sans-serif;
+}
+
+.download-prompt-desc {
+    font-size: 13px;
+    color: var(--text-secondary, #666);
+    line-height: 1.6;
+    margin: 0;
+    font-family: 'Noto Sans KR', sans-serif;
+}
+
+.download-prompt-links {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 20px;
+}
+
+.download-prompt-link {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border: 1px solid var(--border-light, #e0e0e0);
+    border-radius: 10px;
+    text-decoration: none;
+    color: var(--text-primary, #333);
+    font-size: 14px;
+    font-weight: 500;
+    transition: all 0.15s;
+    font-family: 'Noto Sans KR', sans-serif;
+}
+
+.download-prompt-link:hover {
+    border-color: var(--theme-primary, #4a90d9);
+    background: var(--theme-primary-alpha-08, rgba(74,144,217,0.08));
+}
+
+.download-prompt-link.recommended {
+    border-color: var(--theme-primary, #4a90d9);
+    background: var(--theme-primary-alpha-08, rgba(74,144,217,0.08));
+}
+
+.download-prompt-link-icon {
+    display: flex;
+    align-items: center;
+    color: var(--text-secondary, #666);
+}
+
+.download-prompt-link-label {
+    flex: 1;
+}
+
+.download-prompt-link-badge {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--theme-primary, #4a90d9);
+    background: var(--theme-primary-alpha-10, rgba(74,144,217,0.1));
+    padding: 2px 8px;
+    border-radius: 4px;
+}
+
+.download-prompt-close {
+    padding: 8px 24px;
+    border: 1px solid var(--border-light, #ddd);
+    border-radius: 8px;
+    background: var(--bg-secondary, #f8f8f8);
+    color: var(--text-secondary, #666);
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: 'Noto Sans KR', sans-serif;
+}
+
+.download-prompt-close:hover {
+    background: var(--bg-tertiary, #f0f0f0);
+}
+
+/* ── 파일 드롭존 ────────────────────────────────────── */
+
+.import-file-dropzone {
+    border: 2px dashed var(--border-light, #ddd);
+    border-radius: 12px;
+    padding: 28px 16px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.import-file-dropzone:hover,
+.import-file-dropzone.dragover {
+    border-color: var(--theme-primary, #4a90d9);
+    background: var(--theme-primary-alpha-08, rgba(74,144,217,0.08));
+}
+
+.import-file-dropzone-icon {
+    margin-bottom: 8px;
+}
+
+.import-file-dropzone-text {
+    font-size: 13px;
+    color: var(--text-primary, #333);
+    margin: 0 0 4px;
+    font-family: 'Noto Sans KR', sans-serif;
+}
+
+.import-file-dropzone-hint {
+    font-size: 11px;
+    color: var(--text-muted, #999);
+    margin: 0;
+    font-family: 'Noto Sans KR', sans-serif;
+}
+
+/* ── STT 진행 상태 ──────────────────────────────────── */
+
+.import-stt-progress {
+    padding: 8px 0;
+}
+
+.import-file-info {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.import-file-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-primary, #333);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 220px;
+}
+
+.import-file-size {
+    font-size: 11px;
+    color: var(--text-muted, #999);
+}
+
+.import-stt-status-text {
+    font-size: 12px;
+    color: var(--text-secondary, #666);
+    margin-bottom: 6px;
+    font-family: 'Noto Sans KR', sans-serif;
+}
+
+.import-progress-bar-wrap {
+    width: 100%;
+    height: 4px;
+    background: var(--bg-tertiary, #f0f0f0);
+    border-radius: 2px;
+    overflow: hidden;
+}
+
+.import-progress-bar {
+    height: 100%;
+    background: var(--theme-primary, #4a90d9);
+    border-radius: 2px;
+    transition: width 0.3s ease;
+}
+
+.import-progress-bar.indeterminate {
+    width: 100% !important;
+    animation: import-progress-indeterminate 1.5s infinite;
+    background: linear-gradient(90deg, var(--theme-primary, #4a90d9) 30%, var(--theme-primary-alpha-20, rgba(74,144,217,0.2)) 50%, var(--theme-primary, #4a90d9) 70%);
+    background-size: 200% 100%;
+}
+
+@keyframes import-progress-indeterminate {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+
+/* ── 녹음 UI ────────────────────────────────────────── */
+
+.import-recording-ui {
+    padding: 4px 0;
+}
+
+.import-recording-controls {
+    text-align: center;
+}
+
+.import-recording-level-wrap {
+    width: 100%;
+    height: 4px;
+    background: var(--bg-tertiary, #f0f0f0);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-bottom: 12px;
+}
+
+.import-recording-level-bar {
+    height: 100%;
+    background: #e53935;
+    border-radius: 2px;
+    transition: width 0.1s ease;
+    width: 0%;
+}
+
+.import-recording-time {
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--text-primary, #333);
+    font-variant-numeric: tabular-nums;
+    margin-bottom: 12px;
+}
+
+.import-recording-btns {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.import-recording-btn {
+    width: 48px;
+    height: 48px;
+    border: none;
+    border-radius: 50%;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+}
+
+.import-recording-btn.record {
+    background: #e53935;
+    color: #fff;
+}
+
+.import-recording-btn.record:hover {
+    background: #c62828;
+    transform: scale(1.05);
+}
+
+.import-recording-btn.stop {
+    background: var(--text-secondary, #666);
+    color: #fff;
+}
+
+.import-recording-btn.stop:hover {
+    background: var(--text-primary, #333);
+    transform: scale(1.05);
+}
+
+.import-gpu-setting {
+    position: relative;
+    display: inline-block;
+    margin-bottom: 8px;
+}
+
+.import-gpu-toggle {
+    background: none;
+    border: 1px solid var(--border-light, #ddd);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 12px;
+    color: var(--text-secondary, #666);
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.import-gpu-toggle:hover {
+    background: var(--bg-hover, #f0f0f0);
+}
+
+.import-gpu-dropdown {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 100;
+    min-width: 200px;
+    background: var(--bg-primary, #fff);
+    border: 1px solid var(--border-light, #ddd);
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+    padding: 4px 0;
+    margin-top: 4px;
+}
+
+.import-gpu-option {
+    padding: 8px 14px;
+    font-size: 13px;
+    cursor: pointer;
+    color: var(--text-primary, #333);
+    transition: background 0.1s;
+}
+
+.import-gpu-option:hover {
+    background: var(--bg-hover, #f5f5f5);
+}
+
+.import-gpu-option.active {
+    font-weight: 600;
+    color: var(--accent-color, #4a90d9);
+}
+
+.import-gpu-option.active::before {
+    content: '\2713 ';
+}
+
+.import-gpu-separator {
+    height: 1px;
+    background: var(--border-light, #e0e0e0);
+    margin: 4px 0;
+}
+
+.import-recording-transcript {
+    max-height: 160px;
+    overflow-y: auto;
+    text-align: left;
+    padding: 10px 12px;
+    border: 1px solid var(--border-light, #e0e0e0);
+    border-radius: 8px;
+    background: var(--bg-secondary, #f8f8f8);
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--text-primary, #333);
+    margin-bottom: 12px;
+    min-height: 60px;
+    font-family: 'Noto Sans KR', sans-serif;
+}
+
+.import-recording-placeholder {
+    color: var(--text-muted, #999);
+    font-style: italic;
+    margin: 0;
+}
+
+.import-recording-live-text {
+    margin: 0;
+    white-space: pre-wrap;
+}
+
+.import-recording-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.import-recording-actions .import-detail-extract-btn {
+    flex: 1;
+}
+
+.import-detail-extract-btn.secondary {
+    background: var(--bg-secondary, #f8f8f8);
+    color: var(--text-primary, #333);
+    border: 1px solid var(--border-light, #ddd);
+}
+
+.import-detail-extract-btn.secondary:hover {
+    background: var(--bg-tertiary, #f0f0f0);
+}
+
 .ai-panel-header {
     display: flex;
     align-items: center;

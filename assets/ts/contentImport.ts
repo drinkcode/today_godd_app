@@ -9,6 +9,8 @@
 import { parseYouTubeUrl } from './utils';
 import { state } from './config';
 import { canCreateTask } from './permissions';
+import { isElectron } from './electronDetect';
+import { showDownloadPrompt } from './downloadPrompt';
 
 // ── 타입 정의 ──────────────────────────────────────────────
 
@@ -165,9 +167,75 @@ export const providers: ContentProvider[] = [
     makePlaceholder('excel', 'Excel', EXCEL_SVG, 'document'),
     makePlaceholder('ppt', 'PPT', PPT_SVG, 'document'),
     makePlaceholder('hwp', '한글', HWP_SVG, 'document'),
-    makePlaceholder('video-audio', '영상/음성', VIDEO_SVG, 'media'),
-    makePlaceholder('recording', '실시간 녹음', MIC_SVG, 'live'),
+    {
+        id: 'video-audio',
+        label: '영상/음성',
+        icon: VIDEO_SVG,
+        category: 'media' as const,
+        enabled: true,
+        acceptsFile: (file: File) => file.type.startsWith('video/') || file.type.startsWith('audio/'),
+        extract: async (input: string | File) => {
+            if (!isElectron()) {
+                showDownloadPrompt();
+                throw new Error('데스크톱 앱에서 사용 가능합니다');
+            }
+            const { ensureSTTModel, transcribeAudioFile } = await import('./sttClient');
+            const modelReady = await ensureSTTModel();
+            if (!modelReady) throw new Error('음성 인식 모델 준비에 실패했습니다');
+            const file = input as File;
+            const result = await transcribeAudioFile(file);
+            return {
+                title: `음성 인식: ${file.name}`,
+                description: formatSTTDescription(file.name, result.text, result.segments),
+            };
+        },
+    },
+    {
+        id: 'recording',
+        label: '실시간 녹음',
+        icon: MIC_SVG,
+        category: 'live' as const,
+        enabled: true,
+        extract: async () => {
+            if (!isElectron()) {
+                showDownloadPrompt();
+                throw new Error('데스크톱 앱에서 사용 가능합니다');
+            }
+            throw new Error('녹음은 별도 UI에서 처리됩니다');
+        },
+    },
 ];
+
+// ── STT 결과 포맷 ────────────────────────────────────────
+
+function formatSTTTimestamp(seconds: number): string {
+    const m = Math.floor(seconds / 60);
+    const s = Math.floor(seconds % 60);
+    return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+function formatSTTDescription(fileName: string, fullText: string, segments?: { start: number; end: number; text: string }[]): string {
+    const parts: string[] = [];
+    parts.push(`## 음성 인식: ${fileName}`);
+    parts.push('');
+    if (segments && segments.length > 0) {
+        parts.push('---');
+        parts.push('');
+        for (const seg of segments) {
+            parts.push(`**${formatSTTTimestamp(seg.start)}** · ${seg.text}`);
+            parts.push('');
+        }
+    } else if (fullText) {
+        parts.push(fullText);
+    } else {
+        parts.push('*음성을 인식할 수 없습니다.*');
+    }
+    return parts.join('\n');
+}
+
+// ── 녹음 세션 상태 ──────────────────────────────────────
+
+let activeRecordingHandle: any = null;
 
 // ── 팝오버 UI ──────────────────────────────────────────────
 
@@ -353,6 +421,21 @@ function showTemporaryTooltip(el: HTMLElement, msg: string): void {
 // ── 프로바이더 상세 뷰 ────────────────────────────────────
 
 function renderProviderView(popover: HTMLElement, provider: ContentProvider, prefilledUrl?: string): void {
+    // Electron 전용 기능: 웹에서는 다운로드 유도
+    if ((provider.id === 'video-audio' || provider.id === 'recording') && !isElectron()) {
+        showDownloadPrompt();
+        return;
+    }
+
+    if (provider.category === 'media') {
+        renderMediaProviderView(popover, provider);
+        return;
+    }
+    if (provider.category === 'live') {
+        renderLiveProviderView(popover, provider);
+        return;
+    }
+
     let inputHtml = '';
     if (provider.category === 'link') {
         inputHtml = `
@@ -403,6 +486,424 @@ function renderProviderView(popover: HTMLElement, provider: ContentProvider, pre
     // prefilled URL이 있으면 자동 추출
     if (prefilledUrl) {
         handleExtraction(provider, prefilledUrl, statusArea);
+    }
+}
+
+// ── 미디어 프로바이더 뷰 (파일 업로드) ─────────────────
+
+function renderMediaProviderView(popover: HTMLElement, provider: ContentProvider): void {
+    popover.innerHTML = `
+        <div class="import-detail-header">
+            <button class="import-detail-back">&larr;</button>
+            <span class="import-detail-title">${provider.icon} ${provider.label}</span>
+        </div>
+        <div class="import-file-dropzone" id="importDropzone">
+            <div class="import-file-dropzone-icon">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted, #999)" stroke-width="1.5">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                    <polyline points="17 8 12 3 7 8"/>
+                    <line x1="12" y1="3" x2="12" y2="15"/>
+                </svg>
+            </div>
+            <p class="import-file-dropzone-text">영상/음성 파일을 드래그하거나 클릭하여 선택</p>
+            <p class="import-file-dropzone-hint">MP4, MP3, WAV, M4A, WebM 등</p>
+            <input type="file" class="import-file-input" accept="video/*,audio/*" style="display:none">
+        </div>
+        <div class="import-detail-status"></div>
+    `;
+
+    const backBtn = popover.querySelector('.import-detail-back') as HTMLElement;
+    const dropzone = popover.querySelector('#importDropzone') as HTMLElement;
+    const fileInput = popover.querySelector('.import-file-input') as HTMLInputElement;
+    const statusArea = popover.querySelector('.import-detail-status') as HTMLElement;
+
+    backBtn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        renderMainView(popover);
+    });
+
+    // 클릭으로 파일 선택
+    dropzone.addEventListener('click', (e) => {
+        e.stopPropagation();
+        fileInput.click();
+    });
+
+    // 드래그 & 드롭
+    dropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropzone.classList.add('dragover');
+    });
+    dropzone.addEventListener('dragleave', () => {
+        dropzone.classList.remove('dragover');
+    });
+    dropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropzone.classList.remove('dragover');
+        const file = e.dataTransfer?.files[0];
+        if (file && (file.type.startsWith('video/') || file.type.startsWith('audio/'))) {
+            handleMediaFile(provider, file, statusArea, dropzone);
+        }
+    });
+
+    fileInput.addEventListener('change', () => {
+        const file = fileInput.files?.[0];
+        if (file) handleMediaFile(provider, file, statusArea, dropzone);
+    });
+}
+
+function getProviderLabel(provider: string): string {
+    switch (provider) {
+        case 'cuda': return 'CUDA';
+        case 'directml': return 'DirectML';
+        case 'cpu': return 'CPU';
+        default: return provider.toUpperCase();
+    }
+}
+
+function buildGpuSettingHTML(info: { provider: string; availableProviders?: string[]; setting: { provider: string; gpuDeviceId: number }; gpus: { id: number; name: string }[] }): string {
+    const setting = info.setting || { provider: 'auto', gpuDeviceId: 0 };
+    const gpus = info.gpus || [];
+    const available = info.availableProviders || ['cpu'];
+    const hasGpu = available.some(p => p !== 'cpu');
+
+    // 현재 표시 레이블
+    let currentLabel: string;
+    if (setting.provider === 'auto') {
+        currentLabel = '자동' + (info.provider !== 'cpu' ? ` (${getProviderLabel(info.provider)})` : '');
+    } else if (setting.provider === 'cpu') {
+        currentLabel = 'CPU';
+    } else {
+        const gpu = gpus[setting.gpuDeviceId];
+        currentLabel = gpu ? `${gpu.name}` : getProviderLabel(setting.provider);
+    }
+
+    let optionsHTML = `
+        <div class="import-gpu-option${setting.provider === 'auto' ? ' active' : ''}" data-provider="auto" data-device-id="0">자동 (권장)</div>
+        <div class="import-gpu-option${setting.provider === 'cpu' ? ' active' : ''}" data-provider="cpu" data-device-id="0">CPU</div>
+    `;
+
+    // GPU provider별 GPU 목록 표시
+    if (hasGpu && gpus.length > 0) {
+        for (const gpuProvider of available.filter(p => p !== 'cpu')) {
+            optionsHTML += '<div class="import-gpu-separator"></div>';
+            for (const gpu of gpus) {
+                const isActive = setting.provider === gpuProvider && setting.gpuDeviceId === gpu.id;
+                optionsHTML += `<div class="import-gpu-option${isActive ? ' active' : ''}" data-provider="${gpuProvider}" data-device-id="${gpu.id}">${gpu.name} (${getProviderLabel(gpuProvider)})</div>`;
+            }
+        }
+    } else if (hasGpu) {
+        for (const gpuProvider of available.filter(p => p !== 'cpu')) {
+            optionsHTML += '<div class="import-gpu-separator"></div>';
+            const isActive = setting.provider === gpuProvider;
+            optionsHTML += `<div class="import-gpu-option${isActive ? ' active' : ''}" data-provider="${gpuProvider}" data-device-id="0">${getProviderLabel(gpuProvider)}</div>`;
+        }
+    }
+
+    return `
+        <button class="import-gpu-toggle" type="button">&#9881; ${currentLabel}</button>
+        <div class="import-gpu-dropdown" style="display:none">${optionsHTML}</div>
+    `;
+}
+
+async function handleMediaFile(provider: ContentProvider, file: File, statusArea: HTMLElement, dropzone: HTMLElement): Promise<void> {
+    dropzone.style.display = 'none';
+
+    // 모델 확인 + 다운로드
+    statusArea.innerHTML = `
+        <div class="import-stt-progress">
+            <div class="import-file-info">
+                <span class="import-file-name">${file.name}</span>
+                <span class="import-file-size">${(file.size / (1024 * 1024)).toFixed(1)} MB</span>
+            </div>
+            <div class="import-stt-status-text">음성 인식 모델 확인 중...</div>
+            <div class="import-progress-bar-wrap"><div class="import-progress-bar" style="width:0%"></div></div>
+        </div>
+    `;
+
+    const progressBar = statusArea.querySelector('.import-progress-bar') as HTMLElement;
+    const statusText = statusArea.querySelector('.import-stt-status-text') as HTMLElement;
+
+    try {
+        const { ensureSTTModel, transcribeAudioFile, getSTTProviderInfo, setSTTProvider } = await import('./sttClient');
+        const ready = await ensureSTTModel((data) => {
+            statusText.textContent = `모델 다운로드 중... ${data.percent.toFixed(0)}%`;
+            progressBar.style.width = `${data.percent}%`;
+        });
+        if (!ready) throw new Error('모델 준비 실패');
+
+        let providerInfo = await getSTTProviderInfo();
+        const updateStatusText = () => {
+            const isCPU = providerInfo.provider === 'cpu';
+            const gpuName = !isCPU && providerInfo.gpus?.length
+                ? ` - ${providerInfo.gpus[providerInfo.setting?.gpuDeviceId || 0]?.name || 'GPU'}`
+                : '';
+            statusText.textContent = isCPU
+                ? '음성 인식 중... (시간이 걸릴 수 있습니다)'
+                : `음성 인식 중...${gpuName}`;
+        };
+        updateStatusText();
+        progressBar.style.width = '100%';
+
+        // GPU 설정 드롭다운
+        const sttProgress = statusArea.querySelector('.import-stt-progress');
+        if (sttProgress) {
+            const gpuSettingEl = document.createElement('div');
+            gpuSettingEl.className = 'import-gpu-setting';
+            gpuSettingEl.innerHTML = buildGpuSettingHTML(providerInfo);
+            sttProgress.insertBefore(gpuSettingEl, statusText.nextSibling);
+
+            gpuSettingEl.querySelector('.import-gpu-toggle')?.addEventListener('click', () => {
+                const dropdown = gpuSettingEl.querySelector('.import-gpu-dropdown') as HTMLElement;
+                if (dropdown) dropdown.style.display = dropdown.style.display === 'none' ? 'block' : 'none';
+            });
+
+            gpuSettingEl.addEventListener('click', async (e) => {
+                const option = (e.target as HTMLElement).closest('[data-provider]') as HTMLElement;
+                if (!option) return;
+                const newProvider = option.dataset.provider!;
+                const newDeviceId = parseInt(option.dataset.deviceId || '0', 10);
+
+                const dropdown = gpuSettingEl.querySelector('.import-gpu-dropdown') as HTMLElement;
+                if (dropdown) dropdown.style.display = 'none';
+
+                statusText.textContent = '설정 변경 중...';
+                providerInfo = await setSTTProvider(newProvider, newDeviceId);
+                gpuSettingEl.innerHTML = buildGpuSettingHTML(providerInfo);
+                updateStatusText();
+            });
+        }
+
+        // 실시간 텍스트 표시 영역 추가
+        let liveTranscript = statusArea.querySelector('.import-recording-transcript') as HTMLElement;
+        if (!liveTranscript) {
+            liveTranscript = document.createElement('div');
+            liveTranscript.className = 'import-recording-transcript';
+            liveTranscript.innerHTML = '<p class="import-recording-live-text"></p>';
+            sttProgress?.appendChild(liveTranscript);
+        }
+        const liveText = liveTranscript.querySelector('.import-recording-live-text') as HTMLElement;
+
+        const result = await transcribeAudioFile(file, (seg) => {
+            if (liveText) {
+                liveText.textContent += seg.text + ' ';
+                liveTranscript.scrollTop = liveTranscript.scrollHeight;
+            }
+            let progress = '';
+            if (seg.duration && seg.duration > 0 && seg.end) {
+                const percent = Math.min(Math.round(seg.end / seg.duration * 100), 99);
+                progress = `${percent}%`;
+                progressBar.style.width = `${percent}%`;
+            } else if (seg.total > 0) {
+                progress = `(${seg.index + 1}/${seg.total})`;
+            }
+            statusText.textContent = `음성 인식 중... ${progress}`;
+        });
+
+        if (!canCreateTask()) {
+            statusArea.innerHTML = '<div class="import-detail-error">편집 권한이 없습니다</div>';
+            return;
+        }
+
+        const description = formatSTTDescription(file.name, result.text, result.segments);
+        const { addTaskFromAPI } = await import('./data');
+        const taskResult = await addTaskFromAPI({
+            name: `음성 인식: ${file.name}`,
+            description,
+        });
+
+        if (taskResult.success) {
+            if (taskResult.taskId && state.viewMode === 'editor') {
+                const { loadTaskInEditor } = await import('./editorMode');
+                state.selectedTaskIds.clear();
+                state.selectedTaskIds.add(taskResult.taskId);
+                loadTaskInEditor(taskResult.taskId);
+            }
+            closePopover();
+        } else {
+            statusArea.innerHTML = `<div class="import-detail-error">작업 생성 실패: ${taskResult.message}</div>`;
+        }
+    } catch (err: any) {
+        console.error('[STT-Import] handleMediaFile error:', err);
+        statusArea.innerHTML = `<div class="import-detail-error">${err.message || '음성 인식에 실패했습니다'}</div>`;
+        dropzone.style.display = '';
+    }
+}
+
+// ── 실시간 녹음 프로바이더 뷰 ──────────────────────────
+
+function renderLiveProviderView(popover: HTMLElement, provider: ContentProvider): void {
+    popover.innerHTML = `
+        <div class="import-detail-header">
+            <button class="import-detail-back">&larr;</button>
+            <span class="import-detail-title">${provider.icon} ${provider.label}</span>
+        </div>
+        <div class="import-recording-ui">
+            <div class="import-recording-model-status" id="recordingModelStatus">
+                <div class="import-stt-status-text">음성 인식 모델 확인 중...</div>
+                <div class="import-progress-bar-wrap"><div class="import-progress-bar" style="width:0%"></div></div>
+            </div>
+            <div class="import-recording-controls" id="recordingControls" style="display:none">
+                <div class="import-recording-level-wrap">
+                    <div class="import-recording-level-bar" id="recordingLevel"></div>
+                </div>
+                <div class="import-recording-time" id="recordingTime">00:00</div>
+                <div class="import-recording-btns">
+                    <button class="import-recording-btn record" id="recordStartBtn" title="녹음 시작">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="8"/></svg>
+                    </button>
+                    <button class="import-recording-btn stop" id="recordStopBtn" style="display:none" title="녹음 중지">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>
+                    </button>
+                </div>
+                <div class="import-recording-transcript" id="recordingTranscript">
+                    <p class="import-recording-placeholder">녹음 버튼을 눌러 시작하세요</p>
+                </div>
+                <div class="import-recording-actions" id="recordingActions" style="display:none">
+                    <button class="import-detail-extract-btn" id="recordInsertBtn">에디터에 삽입</button>
+                    <button class="import-detail-extract-btn secondary" id="recordNewTaskBtn">새 작업 생성</button>
+                </div>
+            </div>
+        </div>
+    `;
+
+    const backBtn = popover.querySelector('.import-detail-back') as HTMLElement;
+    const modelStatus = popover.querySelector('#recordingModelStatus') as HTMLElement;
+    const controls = popover.querySelector('#recordingControls') as HTMLElement;
+    const startBtn = popover.querySelector('#recordStartBtn') as HTMLElement;
+    const stopBtn = popover.querySelector('#recordStopBtn') as HTMLElement;
+    const levelBar = popover.querySelector('#recordingLevel') as HTMLElement;
+    const timeDisplay = popover.querySelector('#recordingTime') as HTMLElement;
+    const transcriptArea = popover.querySelector('#recordingTranscript') as HTMLElement;
+    const actionsArea = popover.querySelector('#recordingActions') as HTMLElement;
+    const insertBtn = popover.querySelector('#recordInsertBtn') as HTMLElement;
+    const newTaskBtn = popover.querySelector('#recordNewTaskBtn') as HTMLElement;
+
+    let fullTranscript = '';
+    let recordingStartTime = 0;
+    let timerInterval = 0;
+
+    backBtn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (activeRecordingHandle) {
+            activeRecordingHandle.stop();
+            activeRecordingHandle = null;
+        }
+        if (timerInterval) clearInterval(timerInterval);
+        renderMainView(popover);
+    });
+
+    // 모델 확인
+    initRecordingModel(modelStatus, controls);
+
+    startBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        startBtn.style.display = 'none';
+        stopBtn.style.display = '';
+        transcriptArea.innerHTML = '<p class="import-recording-live-text"></p>';
+        fullTranscript = '';
+        actionsArea.style.display = 'none';
+
+        recordingStartTime = Date.now();
+        timerInterval = window.setInterval(() => {
+            const elapsed = Math.floor((Date.now() - recordingStartTime) / 1000);
+            const m = Math.floor(elapsed / 60);
+            const s = elapsed % 60;
+            timeDisplay.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }, 1000);
+
+        try {
+            const { startLiveTranscription } = await import('./sttClient');
+            activeRecordingHandle = await startLiveTranscription(
+                (partial) => {
+                    const liveText = transcriptArea.querySelector('.import-recording-live-text');
+                    if (liveText) liveText.textContent = fullTranscript + partial;
+                },
+                (final) => {
+                    fullTranscript += final + ' ';
+                    const liveText = transcriptArea.querySelector('.import-recording-live-text');
+                    if (liveText) liveText.textContent = fullTranscript;
+                },
+                (level) => {
+                    levelBar.style.width = `${Math.min(level * 100, 100)}%`;
+                },
+            );
+        } catch (err: any) {
+            console.error('[STT-Import] startRecording error:', err);
+            clearInterval(timerInterval);
+            startBtn.style.display = '';
+            stopBtn.style.display = 'none';
+            transcriptArea.innerHTML = `<div class="import-detail-error">${err.message}</div>`;
+        }
+    });
+
+    stopBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        clearInterval(timerInterval);
+        stopBtn.style.display = 'none';
+        startBtn.style.display = '';
+        levelBar.style.width = '0%';
+
+        if (activeRecordingHandle) {
+            const finalText = await activeRecordingHandle.stop();
+            activeRecordingHandle = null;
+            if (finalText) fullTranscript = finalText;
+        }
+
+        if (fullTranscript.trim()) {
+            actionsArea.style.display = '';
+        }
+    });
+
+    insertBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (!fullTranscript.trim()) return;
+        const { getCurrentEditorTaskId, insertTextAtCursor } = await import('./editorMode');
+        if (getCurrentEditorTaskId()) {
+            insertTextAtCursor('\n\n' + fullTranscript.trim() + '\n');
+        }
+        closePopover();
+    });
+
+    newTaskBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (!fullTranscript.trim() || !canCreateTask()) return;
+        const { addTaskFromAPI } = await import('./data');
+        const now = new Date().toLocaleString('ko-KR');
+        const taskResult = await addTaskFromAPI({
+            name: `녹음 ${now}`,
+            description: fullTranscript.trim(),
+        });
+        if (taskResult.success) {
+            if (taskResult.taskId && state.viewMode === 'editor') {
+                const { loadTaskInEditor } = await import('./editorMode');
+                state.selectedTaskIds.clear();
+                state.selectedTaskIds.add(taskResult.taskId);
+                loadTaskInEditor(taskResult.taskId);
+            }
+            closePopover();
+        }
+    });
+}
+
+async function initRecordingModel(modelStatus: HTMLElement, controls: HTMLElement): Promise<void> {
+    const progressBar = modelStatus.querySelector('.import-progress-bar') as HTMLElement;
+    const statusText = modelStatus.querySelector('.import-stt-status-text') as HTMLElement;
+
+    try {
+        const { ensureSTTModel } = await import('./sttClient');
+        const ready = await ensureSTTModel((data) => {
+            statusText.textContent = `모델 다운로드 중... ${data.percent.toFixed(0)}%`;
+            progressBar.style.width = `${data.percent}%`;
+        });
+        if (!ready) throw new Error('모델 준비 실패');
+        modelStatus.style.display = 'none';
+        controls.style.display = '';
+    } catch (err: any) {
+        console.error('[STT-Import] initRecordingModel error:', err);
+        statusText.textContent = err.message || '모델 준비에 실패했습니다';
+        statusText.style.color = 'var(--theme-danger, #e53935)';
     }
 }
 

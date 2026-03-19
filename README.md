@@ -47,9 +47,9 @@
 
 브라우저 없이 바로 실행하세요. 웹 버전과 완전히 동기화됩니다.
 
-- [Windows 다운로드](https://github.com/drinkcode/today_godd_app/releases/download/v1.0.0/Setup.1.0.0.exe)
-- [Linux 다운로드](https://github.com/drinkcode/today_godd_app/releases/download/v1.0.0/gantt-desktop-1.0.0.tar.gz)
+- [Windows 다운로드](https://github.com/drinkcode/today_godd_app/releases/download/v1.0.2/Setup.1.0.2.exe)
 - macOS &mdash; 곧 출시
+- Linux &mdash; 곧 출시
 
 ---
 

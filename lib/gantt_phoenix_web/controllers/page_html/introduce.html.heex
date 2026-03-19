@@ -1005,9 +1005,9 @@
     // === 데스크톱 앱 다운로드 OS 감지 ===
     (function() {
         const DOWNLOAD_URLS = {
-            windows: 'https://github.com/drinkcode/today_godd_app/releases/download/v1.0.0/Setup.1.0.0.exe',
+            windows: 'https://github.com/drinkcode/today_godd_app/releases/download/v1.0.2/Setup.1.0.2.exe',
             mac: null,
-            linux: 'https://github.com/drinkcode/today_godd_app/releases/download/v1.0.0/gantt-desktop-1.0.0.tar.gz'
+            linux: null
         };
 
         const mainBtn = document.getElementById('downloadMainBtn');
@@ -1022,7 +1022,7 @@
 
         function updateMainButton(os) {
             const labels = { windows: 'Windows 다운로드', mac: 'macOS 다운로드', linux: 'Linux 다운로드' };
-            const versions = { windows: 'v1.0.0 · Windows 10+', mac: 'macOS 출시 예정', linux: 'v1.0.0 · tar.gz' };
+            const versions = { windows: 'v1.0.2 · Windows 10+', mac: 'macOS 출시 예정', linux: 'Linux 출시 예정' };
 
             mainText.textContent = labels[os] || labels.windows;
             versionText.textContent = versions[os] || versions.windows;

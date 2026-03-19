@@ -1,6 +1,7 @@
 import type { Task, DefaultValues } from './types';
 import { state } from './config';
 import { formatDate } from './utils';
+import { isElectron } from './electronDetect';
 
 import { renderGantt } from './render';
 import { postgresApi } from './postgresApi';
@@ -787,8 +788,9 @@ window.addEventListener('beforeunload', (e) => {
     }
 
     // 퀵스타트 프로젝트 이탈: 삭제 예약 + (태스크 있으면) Stay/Leave 경고
+    // Electron에서는 X = 트레이 숨기기이므로 경고 불필요
     const qsProjectId = postgresApi?.getCurrentProject();
-    if (qsProjectId && localStorage.getItem(`quickstart_project_${qsProjectId}`) === 'true') {
+    if (qsProjectId && localStorage.getItem(`quickstart_project_${qsProjectId}`) === 'true' && !isElectron()) {
         localStorage.setItem(`pending_discard_${qsProjectId}`, 'true');
         if (state.tasks.length > 0) {
             beforeUnloadTriggered = true;
