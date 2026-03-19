@@ -8067,6 +8067,12 @@ body.gantt-layout {
     background: var(--theme-primary-alpha-08, rgba(74,144,217,0.08));
 }
 
+.download-prompt-link.disabled {
+    opacity: 0.5;
+    cursor: default;
+    pointer-events: none;
+}
+
 .download-prompt-link.recommended {
     border-color: var(--theme-primary, #4a90d9);
     background: var(--theme-primary-alpha-08, rgba(74,144,217,0.08));
@@ -8360,6 +8366,15 @@ body.gantt-layout {
     color: var(--text-muted, #999);
     font-style: italic;
     margin: 0;
+}
+
+.import-recording-waiting {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-muted, #999);
+    font-size: 13px;
+    padding: 12px 0;
 }
 
 .import-recording-live-text {

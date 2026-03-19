@@ -198,6 +198,7 @@ function setupSTTHandlers() {
       }
       vadSession = new VadRecognitionSession(mainWindow);
       await vadSession.init();
+      vadSession.start();
       console.log('[STT] VAD session started');
       return { success: true };
     } catch (err) {

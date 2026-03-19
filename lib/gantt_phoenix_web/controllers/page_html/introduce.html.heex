@@ -429,11 +429,12 @@
                     <span>macOS</span>
                     <span class="coming-soon-badge">곧 출시</span>
                 </button>
-                <button class="download-platform-btn" data-platform="linux" id="dlLinux">
+                <button class="download-platform-btn disabled" data-platform="linux" id="dlLinux">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
                         <path d="M12.5 2c-.6 0-1.2.1-1.8.3C8.4 3 8.9 5.7 8.8 7.2c-.1 1.1-.3 2-1 3-1 1.1-2.1 2.8-2.7 4.5-.3.9-.4 1.7-.3 2.5.7.3 1.3.8 1.7 1.4.5.7.8 1.6.8 2.5 0 .5-.1 1-.3 1.4h2.7c.5 0 .9-.1 1.3-.4.3-.2.6-.5.8-.9.1-.2.2-.4.2-.6.3 0 .6-.1.9-.3.5-.3.9-.7 1.2-1.3.1-.2.2-.5.2-.7.4-.1.8-.3 1.1-.5.5-.4.9-.9 1.1-1.4.2-.5.3-1.1.2-1.7 0-.2 0-.3-.1-.5.1-.1.1-.2.2-.3.1-.3.2-.7.2-1s-.1-.7-.2-1c-.1-.1-.1-.2-.2-.3 0-.2.1-.3.1-.5 0-.7-.4-1.3-.9-1.7-.6-.3-1.2-.3-1.8 0-.2.1-.4.3-.6.5-.2-.1-.5-.2-.7-.3-.5-.1-1-.1-1.4 0-.3.1-.5.2-.7.3-.2-.2-.4-.4-.6-.5-.6-.3-1.2-.3-1.8 0-.5.4-.9 1-.9 1.7 0 .2 0 .3.1.5-.1.1-.1.2-.2.3-.1.3-.2.7-.2 1s.1.7.2 1c.1.1.1.2.2.3 0 .2-.1.3-.1.5 0 .6.1 1.2.3 1.7.2.5.6 1 1.1 1.4.3.2.7.4 1.1.5 0 .2.1.5.2.7.3.6.7 1 1.2 1.3.3.2.6.3.9.3 0 .2.1.4.2.6.2.4.5.7.8.9.4.3.8.4 1.3.4h2.7c-.2-.4-.3-.9-.3-1.4 0-.9.3-1.8.8-2.5.4-.6 1-1.1 1.7-1.4.1-.8 0-1.6-.3-2.5-.6-1.7-1.7-3.4-2.7-4.5-.7-1-.9-1.9-1-3-.1-1.5.4-4.2-1.9-4.9-.6-.2-1.2-.3-1.8-.3z"/>
                     </svg>
                     <span>Linux</span>
+                    <span class="coming-soon-badge">곧 출시</span>
                 </button>
             </div>
 
@@ -1018,7 +1019,6 @@
         const ua = navigator.userAgent;
         let detectedOS = 'windows';
         if (ua.indexOf('Mac') !== -1) detectedOS = 'mac';
-        else if (ua.indexOf('Linux') !== -1) detectedOS = 'linux';
 
         function updateMainButton(os) {
             const labels = { windows: 'Windows 다운로드', mac: 'macOS 다운로드', linux: 'Linux 다운로드' };
@@ -1049,6 +1049,7 @@
         document.querySelectorAll('.download-platform-btn').forEach(function(btn) {
             btn.addEventListener('click', function(e) {
                 e.preventDefault();
+                if (this.classList.contains('disabled')) return;
                 updateMainButton(this.dataset.platform);
             });
         });

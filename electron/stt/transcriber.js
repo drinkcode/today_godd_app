@@ -43,13 +43,46 @@ async function transcribeBlob(buffer, onSegment) {
   }
 }
 
+// ── Float32 PCM → WAV 변환 ────────────────────────────
+
+function createWavBuffer(float32Chunks, sampleRate) {
+  const combined = Buffer.concat(float32Chunks);
+  const float32 = new Float32Array(combined.buffer, combined.byteOffset, combined.byteLength / 4);
+  const int16 = Buffer.alloc(float32.length * 2);
+  for (let i = 0; i < float32.length; i++) {
+    const s = Math.max(-1, Math.min(1, float32[i]));
+    int16.writeInt16LE(s < 0 ? s * 0x8000 : s * 0x7FFF, i * 2);
+  }
+
+  const header = Buffer.alloc(44);
+  const dataSize = int16.length;
+  header.write('RIFF', 0);
+  header.writeUInt32LE(36 + dataSize, 4);
+  header.write('WAVE', 8);
+  header.write('fmt ', 12);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(1, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(sampleRate * 2, 28);
+  header.writeUInt16LE(2, 32);
+  header.writeUInt16LE(16, 34);
+  header.write('data', 36);
+  header.writeUInt32LE(dataSize, 40);
+
+  return Buffer.concat([header, int16]);
+}
+
 // ── 실시간 VAD 세션 (main.js 호환 래퍼) ──────────────
 
 class VadRecognitionSession {
   constructor(mainWindow) {
-    _mainWindow = mainWindow;
+    this._mainWindow = mainWindow;
     this._audioChunks = [];
     this._running = false;
+    this._fullText = '';
+    this._chunkInterval = null;
+    this._transcribing = false;
   }
 
   async init() {
@@ -62,6 +95,10 @@ class VadRecognitionSession {
   start() {
     this._running = true;
     this._audioChunks = [];
+    this._fullText = '';
+    // 30초마다 축적된 오디오를 인식
+    this._chunkInterval = setInterval(() => this._flushChunk(), 30000);
+    console.log('[STT] VAD session started (30s chunk mode)');
   }
 
   feedAudio(buffer) {
@@ -69,24 +106,48 @@ class VadRecognitionSession {
     this._audioChunks.push(Buffer.from(buffer));
   }
 
-  async stop() {
-    this._running = false;
-    if (this._audioChunks.length === 0) return { text: '' };
+  async _flushChunk() {
+    if (this._audioChunks.length === 0 || this._transcribing) return;
+    this._transcribing = true;
 
-    // 축적된 오디오를 임시 파일로 저장 후 인식
-    const tempPath = path.join(os.tmpdir(), `stt_vad_${Date.now()}`);
+    const chunks = this._audioChunks.splice(0);
+    const wavBuffer = createWavBuffer(chunks, 16000);
+    const tempPath = path.join(os.tmpdir(), `stt_chunk_${Date.now()}.wav`);
+
     try {
-      const combined = Buffer.concat(this._audioChunks);
-      fs.writeFileSync(tempPath, combined);
+      fs.writeFileSync(tempPath, wavBuffer);
+      console.log('[STT] Transcribing chunk (%d bytes, WAV)...', wavBuffer.length);
       const result = await fasterWhisper.transcribe(tempPath, { language: 'ko' });
-      return { text: result.text || '' };
+      if (result.text) {
+        this._fullText += (this._fullText ? ' ' : '') + result.text;
+        if (this._mainWindow && !this._mainWindow.isDestroyed()) {
+          this._mainWindow.webContents.send('stt:transcript-partial', this._fullText);
+        }
+        console.log('[STT] Chunk recognized:', result.text.substring(0, 50));
+      }
     } catch (err) {
-      console.error('[STT] VAD stop transcribe error:', err.message);
-      return { text: '' };
+      console.error('[STT] chunk transcribe error:', err.message);
     } finally {
-      this._audioChunks = [];
+      this._transcribing = false;
       try { fs.unlinkSync(tempPath); } catch {}
     }
+  }
+
+  async stop() {
+    this._running = false;
+    if (this._chunkInterval) {
+      clearInterval(this._chunkInterval);
+      this._chunkInterval = null;
+    }
+    // 남은 오디오 처리
+    await this._flushChunk();
+    const finalText = this._fullText;
+    this._audioChunks = [];
+    if (this._mainWindow && !this._mainWindow.isDestroyed()) {
+      this._mainWindow.webContents.send('stt:transcript-final', finalText);
+    }
+    console.log('[STT] VAD session stopped, total text length:', finalText.length);
+    return { text: finalText };
   }
 }
 

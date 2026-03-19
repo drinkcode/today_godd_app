@@ -377,7 +377,20 @@ function setupImageUpload(): void {
     if (!uploadBtn || !fileInput || !container) return;
 
     initImageUpload(
-        () => createEditorLikeAdapter(),
+        async () => {
+            if (!currentTaskId) {
+                // 런치패드 상태: 새 노트를 자동 생성한 뒤 에디터 반환
+                if (!canCreateTask()) return createEditorLikeAdapter();
+                const { addTaskFromAPI } = await import('./data');
+                const result = await addTaskFromAPI({ name: '새 노트' });
+                if (result.success && result.taskId) {
+                    state.selectedTaskIds.clear();
+                    state.selectedTaskIds.add(result.taskId);
+                    loadTaskInEditor(result.taskId);
+                }
+            }
+            return createEditorLikeAdapter();
+        },
         uploadBtn,
         fileInput,
         container

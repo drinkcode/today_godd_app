@@ -1547,6 +1547,7 @@ body.intro-layout {
 .download-platform-btn.disabled {
     opacity: 0.5;
     cursor: default;
+    pointer-events: none;
 }
 
 .coming-soon-badge {

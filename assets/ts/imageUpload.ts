@@ -253,7 +253,7 @@ export async function handleImageUpload(file: File, editor: EditorLike, containe
  * @param {HTMLElement} [pasteTarget] - 붙여넣기 이벤트를 수신할 추가 DOM 노드 (Monaco DOM)
  * @description 파일 선택, 클립보드 붙여넣기, 드래그 앤 드롭 이벤트 핸들러 설정
  */
-export function initImageUpload(getEditor: () => EditorLike, uploadBtn: HTMLButtonElement, fileInput: HTMLInputElement, container: HTMLElement): void {
+export function initImageUpload(getEditor: () => EditorLike | Promise<EditorLike>, uploadBtn: HTMLButtonElement, fileInput: HTMLInputElement, container: HTMLElement): void {
     // 클립보드 이미지 붙여넣기 처리 함수
     const handlePaste = async (e: ClipboardEvent) => {
         const items = e.clipboardData?.items;
@@ -275,7 +275,7 @@ export function initImageUpload(getEditor: () => EditorLike, uploadBtn: HTMLButt
                         lastModified: Date.now()
                     });
 
-                    await handleImageUpload(file, getEditor(), container);
+                    await handleImageUpload(file, await getEditor(), container);
                 }
                 break;
             }
@@ -291,9 +291,10 @@ export function initImageUpload(getEditor: () => EditorLike, uploadBtn: HTMLButt
     fileInput.addEventListener('change', async (e) => {
         const files = (e.target as HTMLInputElement).files;
         if (files && files.length > 0) {
+            const editor = await getEditor();
             for (let i = 0; i < files.length; i++) {
                 if (files[i].type.startsWith('image/') || files[i].type.startsWith('video/')) {
-                    await handleImageUpload(files[i], getEditor(), container);
+                    await handleImageUpload(files[i], editor, container);
                 }
             }
             fileInput.value = ''; // 입력 초기화
@@ -333,10 +334,11 @@ export function initImageUpload(getEditor: () => EditorLike, uploadBtn: HTMLButt
 
         const files = e.dataTransfer?.files;
         if (files && files.length > 0) {
+            const editor = await getEditor();
             // 여러 파일 처리
             for (let i = 0; i < files.length; i++) {
                 if (files[i].type.startsWith('image/') || files[i].type.startsWith('video/')) {
-                    await handleImageUpload(files[i], getEditor(), container);
+                    await handleImageUpload(files[i], editor, container);
                 }
             }
         }

@@ -117,7 +117,7 @@ const youtubeProvider: ContentProvider = {
         const videoId = parseYouTubeUrl(input as string);
         if (!videoId) throw new Error('유효한 YouTube URL이 아닙니다');
         const result = await fetchTranscript(videoId);
-        if (!result) throw new Error('스크립트 추출에 실패했습니다');
+        if (!result) throw new Error('스크립트 분석에 실패했습니다');
         return {
             title: result.title || `YouTube: ${videoId}`,
             description: formatTranscriptDescription(result, input as string),
@@ -141,13 +141,13 @@ function makePlaceholder(id: string, label: string, icon: string, category: Cont
 
 // ── 프로바이더 설명 (런치패드 UI용) ──────────────────────
 export const PROVIDER_DESCRIPTIONS: Record<string, string> = {
-    youtube: '자막 추출',
-    webpage: '본문 추출',
-    pdf: '텍스트 추출',
-    docx: '텍스트 추출',
-    excel: '데이터 추출',
-    ppt: '텍스트 추출',
-    hwp: '텍스트 추출',
+    youtube: '자막 분석',
+    webpage: '본문 분석',
+    pdf: '텍스트 분석',
+    docx: '텍스트 분석',
+    excel: '데이터 분석',
+    ppt: '텍스트 분석',
+    hwp: '텍스트 분석',
     'video-audio': '음성 인식',
     recording: '녹음 및 인식',
 };
@@ -255,10 +255,15 @@ export function toggleImportPopover(anchorBtn: HTMLElement): void {
 
     // 위치 계산: 버튼 아래
     const toolbar = anchorBtn.closest('.editor-toolbar') as HTMLElement;
-    if (toolbar) {
+    if (toolbar && toolbar.style.display !== 'none') {
         toolbar.style.position = 'relative';
         toolbar.appendChild(popover);
     } else {
+        // 런치패드 상태: toolbar가 숨겨져 있으므로 화면 중앙에 모달로 표시
+        popover.style.position = 'fixed';
+        popover.style.top = '50%';
+        popover.style.left = '50%';
+        popover.style.transform = 'translate(-50%, -50%)';
         document.body.appendChild(popover);
     }
 
@@ -303,14 +308,19 @@ export function openProviderById(providerId: string, anchorBtn: HTMLElement, pre
     currentPopover = popover;
 
     const toolbar = anchorBtn.closest('.editor-toolbar') as HTMLElement;
-    if (toolbar) {
+    if (toolbar && toolbar.style.display !== 'none') {
         toolbar.style.position = 'relative';
         toolbar.appendChild(popover);
     } else {
+        // 런치패드 상태: toolbar가 숨겨져 있으므로 화면 중앙에 모달로 표시
+        popover.style.position = 'fixed';
+        popover.style.top = '50%';
+        popover.style.left = '50%';
+        popover.style.transform = 'translate(-50%, -50%)';
         document.body.appendChild(popover);
     }
 
-    renderProviderView(popover, provider, prefilledUrl);
+    renderProviderView(popover, provider, prefilledUrl, true);
 
     setTimeout(() => document.addEventListener('click', handleOutsideClick), 0);
     document.addEventListener('keydown', handleEscKey);
@@ -420,7 +430,7 @@ function showTemporaryTooltip(el: HTMLElement, msg: string): void {
 
 // ── 프로바이더 상세 뷰 ────────────────────────────────────
 
-function renderProviderView(popover: HTMLElement, provider: ContentProvider, prefilledUrl?: string): void {
+function renderProviderView(popover: HTMLElement, provider: ContentProvider, prefilledUrl?: string, directOpen?: boolean): void {
     // Electron 전용 기능: 웹에서는 다운로드 유도
     if ((provider.id === 'video-audio' || provider.id === 'recording') && !isElectron()) {
         showDownloadPrompt();
@@ -428,37 +438,42 @@ function renderProviderView(popover: HTMLElement, provider: ContentProvider, pre
     }
 
     if (provider.category === 'media') {
-        renderMediaProviderView(popover, provider);
+        renderMediaProviderView(popover, provider, directOpen);
         return;
     }
     if (provider.category === 'live') {
-        renderLiveProviderView(popover, provider);
+        renderLiveProviderView(popover, provider, directOpen);
         return;
     }
+
+    const backBtnHtml = directOpen
+        ? '<button class="import-detail-back">&times;</button>'
+        : '<button class="import-detail-back">&larr;</button>';
 
     let inputHtml = '';
     if (provider.category === 'link') {
         inputHtml = `
             <div class="import-detail-input-row">
                 <input type="text" class="import-detail-input" placeholder="${provider.label} URL 입력..." value="${prefilledUrl || ''}" autocomplete="off">
-                <button class="import-detail-extract-btn">추출</button>
+                <button class="import-detail-extract-btn">분석</button>
             </div>
         `;
     }
 
     popover.innerHTML = `
         <div class="import-detail-header">
-            <button class="import-detail-back">&larr;</button>
+            ${backBtnHtml}
             <span class="import-detail-title">${provider.icon} ${provider.label}</span>
         </div>
         ${inputHtml}
         <div class="import-detail-status"></div>
     `;
 
-    // 뒤로가기
+    // 뒤로가기 / 닫기
     popover.querySelector('.import-detail-back')?.addEventListener('click', (e) => {
         e.stopPropagation();
-        renderMainView(popover);
+        if (directOpen) closePopover();
+        else renderMainView(popover);
     });
 
     const input = popover.querySelector('.import-detail-input') as HTMLInputElement;
@@ -491,10 +506,14 @@ function renderProviderView(popover: HTMLElement, provider: ContentProvider, pre
 
 // ── 미디어 프로바이더 뷰 (파일 업로드) ─────────────────
 
-function renderMediaProviderView(popover: HTMLElement, provider: ContentProvider): void {
+function renderMediaProviderView(popover: HTMLElement, provider: ContentProvider, directOpen?: boolean): void {
+    const backBtnHtml = directOpen
+        ? '<button class="import-detail-back">&times;</button>'
+        : '<button class="import-detail-back">&larr;</button>';
+
     popover.innerHTML = `
         <div class="import-detail-header">
-            <button class="import-detail-back">&larr;</button>
+            ${backBtnHtml}
             <span class="import-detail-title">${provider.icon} ${provider.label}</span>
         </div>
         <div class="import-file-dropzone" id="importDropzone">
@@ -519,7 +538,8 @@ function renderMediaProviderView(popover: HTMLElement, provider: ContentProvider
 
     backBtn?.addEventListener('click', (e) => {
         e.stopPropagation();
-        renderMainView(popover);
+        if (directOpen) closePopover();
+        else renderMainView(popover);
     });
 
     // 클릭으로 파일 선택
@@ -733,10 +753,14 @@ async function handleMediaFile(provider: ContentProvider, file: File, statusArea
 
 // ── 실시간 녹음 프로바이더 뷰 ──────────────────────────
 
-function renderLiveProviderView(popover: HTMLElement, provider: ContentProvider): void {
+function renderLiveProviderView(popover: HTMLElement, provider: ContentProvider, directOpen?: boolean): void {
+    const backBtnHtml = directOpen
+        ? '<button class="import-detail-back">&times;</button>'
+        : '<button class="import-detail-back">&larr;</button>';
+
     popover.innerHTML = `
         <div class="import-detail-header">
-            <button class="import-detail-back">&larr;</button>
+            ${backBtnHtml}
             <span class="import-detail-title">${provider.icon} ${provider.label}</span>
         </div>
         <div class="import-recording-ui">
@@ -761,8 +785,8 @@ function renderLiveProviderView(popover: HTMLElement, provider: ContentProvider)
                     <p class="import-recording-placeholder">녹음 버튼을 눌러 시작하세요</p>
                 </div>
                 <div class="import-recording-actions" id="recordingActions" style="display:none">
-                    <button class="import-detail-extract-btn" id="recordInsertBtn">에디터에 삽입</button>
-                    <button class="import-detail-extract-btn secondary" id="recordNewTaskBtn">새 작업 생성</button>
+                    ${!directOpen ? '<button class="import-detail-extract-btn" id="recordInsertBtn">에디터에 삽입</button>' : ''}
+                    <button class="import-detail-extract-btn${directOpen ? '' : ' secondary'}" id="recordNewTaskBtn">${directOpen ? '새 노트로 저장' : '새 작업 생성'}</button>
                 </div>
             </div>
         </div>
@@ -791,7 +815,8 @@ function renderLiveProviderView(popover: HTMLElement, provider: ContentProvider)
             activeRecordingHandle = null;
         }
         if (timerInterval) clearInterval(timerInterval);
-        renderMainView(popover);
+        if (directOpen) closePopover();
+        else renderMainView(popover);
     });
 
     // 모델 확인
@@ -801,7 +826,13 @@ function renderLiveProviderView(popover: HTMLElement, provider: ContentProvider)
         e.stopPropagation();
         startBtn.style.display = 'none';
         stopBtn.style.display = '';
-        transcriptArea.innerHTML = '<p class="import-recording-live-text"></p>';
+        transcriptArea.innerHTML = `
+            <div class="import-recording-waiting">
+                <div class="import-loading-spinner"></div>
+                <span>음성을 듣고 있습니다... 30초 후 첫 인식 결과가 표시됩니다</span>
+            </div>
+            <p class="import-recording-live-text"></p>
+        `;
         fullTranscript = '';
         actionsArea.style.display = 'none';
 
@@ -817,8 +848,10 @@ function renderLiveProviderView(popover: HTMLElement, provider: ContentProvider)
             const { startLiveTranscription } = await import('./sttClient');
             activeRecordingHandle = await startLiveTranscription(
                 (partial) => {
+                    const waiting = transcriptArea.querySelector('.import-recording-waiting');
+                    if (waiting) waiting.remove();
                     const liveText = transcriptArea.querySelector('.import-recording-live-text');
-                    if (liveText) liveText.textContent = fullTranscript + partial;
+                    if (liveText) liveText.textContent = partial;
                 },
                 (final) => {
                     fullTranscript += final + ' ';
@@ -845,11 +878,24 @@ function renderLiveProviderView(popover: HTMLElement, provider: ContentProvider)
         startBtn.style.display = '';
         levelBar.style.width = '0%';
 
+        // 대기 메시지를 "분석 중..."으로 변경
+        const waiting = transcriptArea.querySelector('.import-recording-waiting');
+        if (waiting) {
+            const span = waiting.querySelector('span');
+            if (span) span.textContent = '마지막 음성 분석 중...';
+        }
+
         if (activeRecordingHandle) {
             const finalText = await activeRecordingHandle.stop();
             activeRecordingHandle = null;
             if (finalText) fullTranscript = finalText;
         }
+
+        // 대기 메시지 제거
+        const waitingAfter = transcriptArea.querySelector('.import-recording-waiting');
+        if (waitingAfter) waitingAfter.remove();
+        const liveText = transcriptArea.querySelector('.import-recording-live-text');
+        if (liveText) liveText.textContent = fullTranscript;
 
         if (fullTranscript.trim()) {
             actionsArea.style.display = '';
@@ -911,7 +957,7 @@ async function initRecordingModel(modelStatus: HTMLElement, controls: HTMLElemen
 
 async function handleExtraction(provider: ContentProvider, input: string, statusArea: HTMLElement): Promise<void> {
     // 로딩 상태
-    let loadingHtml = '<div class="import-detail-loading"><div class="import-loading-spinner"></div><span>추출 중...</span></div>';
+    let loadingHtml = '<div class="import-detail-loading"><div class="import-loading-spinner"></div><span>분석 중...</span></div>';
 
     // YouTube일 때 썸네일 표시
     if (provider.id === 'youtube') {
@@ -922,7 +968,7 @@ async function handleExtraction(provider: ContentProvider, input: string, status
                     <img class="import-detail-thumb" src="https://img.youtube.com/vi/${videoId}/default.jpg" alt="">
                     <div class="import-detail-loading-info">
                         <div class="import-loading-spinner"></div>
-                        <span>스크립트 추출 중...</span>
+                        <span>스크립트 분석 중...</span>
                     </div>
                 </div>
             `;
@@ -959,7 +1005,7 @@ async function handleExtraction(provider: ContentProvider, input: string, status
             statusArea.innerHTML = `<div class="import-detail-error">작업 생성 실패: ${taskResult.message}</div>`;
         }
     } catch (err: any) {
-        statusArea.innerHTML = `<div class="import-detail-error">${err.message || '추출에 실패했습니다'}</div>`;
+        statusArea.innerHTML = `<div class="import-detail-error">${err.message || '분석에 실패했습니다'}</div>`;
     }
 }
 
@@ -995,7 +1041,7 @@ function showInlineDetectionBar(provider: ContentProvider, input: string): void 
     bar.innerHTML = `
         <span class="content-detect-bar-icon">${provider.icon}</span>
         <span class="content-detect-bar-text">${provider.label} 감지</span>
-        <button class="content-detect-bar-btn content-detect-bar-extract">추출하기</button>
+        <button class="content-detect-bar-btn content-detect-bar-extract">분석하기</button>
         <button class="content-detect-bar-btn content-detect-bar-dismiss">무시</button>
     `;
 
