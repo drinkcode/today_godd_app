@@ -240,6 +240,8 @@ let activeRecordingHandle: any = null;
 // ── 팝오버 UI ──────────────────────────────────────────────
 
 let currentPopover: HTMLElement | null = null;
+let currentOverlay: HTMLElement | null = null;
+let isProcessingContent = false;
 
 export function toggleImportPopover(anchorBtn: HTMLElement): void {
     if (currentPopover) {
@@ -254,6 +256,12 @@ export function toggleImportPopover(anchorBtn: HTMLElement): void {
     renderMainView(popover);
 
     // 위치 계산: 버튼 아래
+    // 반투명 오버레이 (클릭 흡수 + 딤 처리)
+    const overlay = document.createElement('div');
+    overlay.className = 'import-popover-overlay';
+    document.body.appendChild(overlay);
+    currentOverlay = overlay;
+
     const toolbar = anchorBtn.closest('.editor-toolbar') as HTMLElement;
     if (toolbar && toolbar.style.display !== 'none') {
         toolbar.style.position = 'relative';
@@ -267,33 +275,41 @@ export function toggleImportPopover(anchorBtn: HTMLElement): void {
         document.body.appendChild(popover);
     }
 
-    // 외부 클릭 닫기
-    setTimeout(() => {
-        document.addEventListener('click', handleOutsideClick);
-    }, 0);
+    // 오버레이 클릭 → 녹음/분석 중이 아니면 닫기
+    overlay.addEventListener('click', handleOverlayClick);
 
     // ESC 닫기
     document.addEventListener('keydown', handleEscKey);
 }
 
 function closePopover(): void {
+    if (currentOverlay) {
+        currentOverlay.remove();
+        currentOverlay = null;
+    }
     if (currentPopover) {
         currentPopover.remove();
         currentPopover = null;
     }
-    document.removeEventListener('click', handleOutsideClick);
+    isProcessingContent = false;
     document.removeEventListener('keydown', handleEscKey);
 }
 
-function handleOutsideClick(e: MouseEvent): void {
-    const importBtn = document.getElementById('editorImportBtn');
-    if (currentPopover && !currentPopover.contains(e.target as Node) && e.target !== importBtn && !importBtn?.contains(e.target as Node)) {
-        closePopover();
-    }
+/** 녹음/분석 중인지 확인 */
+function isActiveSession(): boolean {
+    return !!(activeRecordingHandle || isProcessingContent);
+}
+
+function handleOverlayClick(): void {
+    if (isActiveSession()) return; // 녹음/분석 중에는 닫지 않음
+    closePopover();
 }
 
 function handleEscKey(e: KeyboardEvent): void {
-    if (e.key === 'Escape') closePopover();
+    if (e.key === 'Escape') {
+        if (isActiveSession()) return; // 녹음/분석 중에는 ESC 무시
+        closePopover();
+    }
 }
 
 /** 런치패드에서 특정 프로바이더의 상세 뷰를 팝오버로 바로 여는 헬퍼 */
@@ -307,12 +323,17 @@ export function openProviderById(providerId: string, anchorBtn: HTMLElement, pre
     popover.className = 'import-popover';
     currentPopover = popover;
 
+    // 반투명 오버레이
+    const overlay = document.createElement('div');
+    overlay.className = 'import-popover-overlay';
+    document.body.appendChild(overlay);
+    currentOverlay = overlay;
+
     const toolbar = anchorBtn.closest('.editor-toolbar') as HTMLElement;
     if (toolbar && toolbar.style.display !== 'none') {
         toolbar.style.position = 'relative';
         toolbar.appendChild(popover);
     } else {
-        // 런치패드 상태: toolbar가 숨겨져 있으므로 화면 중앙에 모달로 표시
         popover.style.position = 'fixed';
         popover.style.top = '50%';
         popover.style.left = '50%';
@@ -322,7 +343,7 @@ export function openProviderById(providerId: string, anchorBtn: HTMLElement, pre
 
     renderProviderView(popover, provider, prefilledUrl, true);
 
-    setTimeout(() => document.addEventListener('click', handleOutsideClick), 0);
+    overlay.addEventListener('click', handleOverlayClick);
     document.addEventListener('keydown', handleEscKey);
 }
 
@@ -629,6 +650,7 @@ function buildGpuSettingHTML(info: { provider: string; availableProviders?: stri
 
 async function handleMediaFile(provider: ContentProvider, file: File, statusArea: HTMLElement, dropzone: HTMLElement): Promise<void> {
     dropzone.style.display = 'none';
+    isProcessingContent = true;
 
     // 모델 확인 + 다운로드
     statusArea.innerHTML = `
@@ -748,6 +770,8 @@ async function handleMediaFile(provider: ContentProvider, file: File, statusArea
         console.error('[STT-Import] handleMediaFile error:', err);
         statusArea.innerHTML = `<div class="import-detail-error">${err.message || '음성 인식에 실패했습니다'}</div>`;
         dropzone.style.display = '';
+    } finally {
+        isProcessingContent = false;
     }
 }
 
@@ -811,6 +835,7 @@ function renderLiveProviderView(popover: HTMLElement, provider: ContentProvider,
     backBtn?.addEventListener('click', (e) => {
         e.stopPropagation();
         if (activeRecordingHandle) {
+            if (!confirm('녹음을 중단하시겠습니까?')) return;
             activeRecordingHandle.stop();
             activeRecordingHandle = null;
         }
@@ -976,6 +1001,7 @@ async function handleExtraction(provider: ContentProvider, input: string, status
     }
 
     statusArea.innerHTML = loadingHtml;
+    isProcessingContent = true;
 
     try {
         const result = await provider.extract(input);
@@ -1006,6 +1032,8 @@ async function handleExtraction(provider: ContentProvider, input: string, status
         }
     } catch (err: any) {
         statusArea.innerHTML = `<div class="import-detail-error">${err.message || '분석에 실패했습니다'}</div>`;
+    } finally {
+        isProcessingContent = false;
     }
 }
 

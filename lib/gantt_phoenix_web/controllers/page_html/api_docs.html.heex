@@ -37,7 +37,7 @@
         <section style="margin-bottom: 48px;">
             <h2 style="font-size: 22px; margin-bottom: 16px; padding-bottom: 8px; border-bottom: 2px solid #eee;">인증 (Authentication)</h2>
             <p>모든 API 요청에는 <strong>Bearer 토큰</strong> 형태의 API 키가 필요합니다.</p>
-            <p>API 키는 <strong>프로젝트 설정</strong> 모달에서 생성할 수 있습니다. (Premium 전용)</p>
+            <p>API 키는 <strong>프로젝트 설정</strong> 모달에서 생성할 수 있습니다. (Pro 전용)</p>
 
             <div style="background: #1e1e1e; color: #d4d4d4; border-radius: 8px; padding: 16px; margin: 16px 0; font-family: monospace; font-size: 13px; overflow-x: auto;">
                 <pre style="margin: 0;">Authorization: Bearer gnt_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</pre>
@@ -377,7 +377,7 @@ id="task_$(date +%s%3N)_$(cat /dev/urandom | tr -dc 'a-z0-9' | head -c 9)"</pre>
         <section style="margin-bottom: 48px;">
             <h2 style="font-size: 22px; margin-bottom: 16px; padding-bottom: 8px; border-bottom: 2px solid #eee;">참고사항</h2>
             <ul style="padding-left: 20px;">
-                <li>API 키는 <strong>Premium</strong> 프로젝트에서만 사용 가능합니다.</li>
+                <li>API 키는 <strong>Pro</strong> 프로젝트에서만 사용 가능합니다.</li>
                 <li>완전 암호화(E2E)가 활성화된 프로젝트에서는 API 키를 사용할 수 없습니다.</li>
                 <li>API를 통한 변경사항은 WebSocket으로 실시간 브로드캐스트됩니다.</li>
                 <li>태스크 생성 시 <code>id</code> 필드는 필수이며, 클라이언트가 직접 생성해야 합니다. 권장 형식: <code>task_{타임스탬프}_{랜덤문자열}</code></li>

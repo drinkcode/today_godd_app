@@ -33,7 +33,7 @@ defmodule GanttPhoenixWeb.ProjectController do
       name: name,
       description: Map.get(params, "description"),
       is_public: Map.get(params, "is_public", true),
-      is_premium: Map.get(params, "is_premium", false),
+      is_pro: Map.get(params, "is_pro", false),
       require_password_for_access: Map.get(params, "require_password_for_access", false),
       password: password
     }
@@ -49,7 +49,7 @@ defmodule GanttPhoenixWeb.ProjectController do
 
       # 파일 업로드 토큰 생성
       file_upload_token =
-        case FileUploadService.create_token("project-#{project.id}", FileUploadService.default_quota(project.is_premium)) do
+        case FileUploadService.create_token("project-#{project.id}", FileUploadService.default_quota(project.is_pro)) do
           {:ok, %{token: token, id: token_id}} ->
             Projects.set_file_upload_token(project.id, token, token_id)
             token

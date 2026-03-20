@@ -14,11 +14,11 @@ defmodule GanttPhoenix.Projects.Project do
     field :password, :string, virtual: true
     field :password_hash, :string
     field :is_public, :boolean, default: false
-    field :is_premium, :boolean, default: false
+    field :is_pro, :boolean, default: false
     field :require_password_for_access, :boolean, default: false
     field :require_password_every_access, :boolean, default: false
-    field :premium_plan, :string
-    field :premium_until, :utc_datetime
+    field :pro_plan, :string
+    field :pro_until, :utc_datetime
     field :thumbnail_url, :string
 
     # E2E encryption metadata
@@ -47,7 +47,7 @@ defmodule GanttPhoenix.Projects.Project do
   @doc false
   def changeset(project, attrs) do
     project
-    |> cast(attrs, [:id, :name, :description, :password_hash, :is_public, :is_premium, :require_password_for_access, :require_password_every_access, :premium_plan, :premium_until])
+    |> cast(attrs, [:id, :name, :description, :password_hash, :is_public, :is_pro, :require_password_for_access, :require_password_every_access, :pro_plan, :pro_until])
     |> validate_required([:name])
     |> unique_constraint(:id, name: :projects_pkey)
   end
@@ -56,7 +56,7 @@ defmodule GanttPhoenix.Projects.Project do
     project
     |> changeset(attrs)
     |> cast(attrs, [:password])
-    |> validate_premium_features()
+    |> validate_pro_features()
     |> then(fn cs ->
       if get_change(cs, :password),
         do: validate_length(cs, :password, min: 1, max: 72),
@@ -73,17 +73,17 @@ defmodule GanttPhoenix.Projects.Project do
     project
     |> cast(attrs, [:name, :description, :is_public, :require_password_for_access, :require_password_every_access])
     |> validate_required([:name])
-    |> auto_set_premium()
+    |> auto_set_pro()
   end
 
-  defp auto_set_premium(changeset) do
+  defp auto_set_pro(changeset) do
     cond do
-      get_field(changeset, :premium_plan) in ["pro", "lifetime", "three_month"] -> changeset
-      get_field(changeset, :is_premium) -> changeset
+      get_field(changeset, :pro_plan) in ["pro", "lifetime", "three_month"] -> changeset
+      get_field(changeset, :is_pro) -> changeset
       true ->
         is_public = get_field(changeset, :is_public) || false
         require_password = get_field(changeset, :require_password_for_access) || false
-        put_change(changeset, :is_premium, !is_public || require_password)
+        put_change(changeset, :is_pro, !is_public || require_password)
     end
   end
 
@@ -119,19 +119,19 @@ defmodule GanttPhoenix.Projects.Project do
   end
 
   defp validate_e2e_eligibility(changeset) do
-    is_premium = get_field(changeset, :is_premium) || false
+    is_pro = get_field(changeset, :is_pro) || false
     is_public = get_field(changeset, :is_public) || false
     require_password = get_field(changeset, :require_password_for_access) || false
 
-    if is_premium && (require_password || !is_public) do
+    if is_pro && (require_password || !is_public) do
       changeset
     else
-      add_error(changeset, :e2e_enabled, "E2E 암호화는 프리미엄 비공개 프로젝트 또는 비밀번호 필수 프로젝트에서만 사용 가능합니다.")
+      add_error(changeset, :e2e_enabled, "E2E 암호화는 Pro 비공개 프로젝트 또는 비밀번호 필수 프로젝트에서만 사용 가능합니다.")
     end
   end
 
-  defp validate_premium_features(changeset) do
-    is_premium = get_field(changeset, :is_premium) || false
+  defp validate_pro_features(changeset) do
+    is_pro = get_field(changeset, :is_pro) || false
     is_public = get_field(changeset, :is_public) || false
     require_password_for_access = get_field(changeset, :require_password_for_access) || false
     password = get_change(changeset, :password)
@@ -142,8 +142,8 @@ defmodule GanttPhoenix.Projects.Project do
         add_error(changeset, :password, "비밀번호는 빈 문자열일 수 없습니다.")
 
       # 무료 프로젝트: 공개 + 외부인 비밀번호 불필요만 가능
-      !is_premium && (!is_public || require_password_for_access) ->
-        add_error(changeset, :is_premium, "이 기능은 Premium 전용입니다. (비공개 프로젝트 또는 외부인 비밀번호 보호)")
+      !is_pro && (!is_public || require_password_for_access) ->
+        add_error(changeset, :is_pro, "이 기능은 Pro 전용입니다. (비공개 프로젝트 또는 외부인 비밀번호 보호)")
 
       true ->
         changeset

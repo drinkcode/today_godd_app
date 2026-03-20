@@ -29,7 +29,7 @@ defmodule GanttPhoenix.Projects do
         description: p.description,
         is_public: p.is_public,
         require_password_for_access: p.require_password_for_access,
-        is_premium: p.is_premium,
+        is_pro: p.is_pro,
         e2e_enabled: p.e2e_enabled,
         created_at: p.created_at,
         thumbnail_url: p.thumbnail_url
@@ -52,8 +52,8 @@ defmodule GanttPhoenix.Projects do
         description: p.description,
         is_public: p.is_public,
         require_password_for_access: p.require_password_for_access,
-        is_premium: p.is_premium,
-        premium_plan: p.premium_plan,
+        is_pro: p.is_pro,
+        pro_plan: p.pro_plan,
         e2e_enabled: p.e2e_enabled,
         created_at: p.created_at,
         thumbnail_url: p.thumbnail_url
@@ -194,7 +194,7 @@ defmodule GanttPhoenix.Projects do
     Repo.one!(
       from p in Project,
       where: p.id == ^id,
-      select: %{id: p.id, name: p.name, is_public: p.is_public, require_password_for_access: p.require_password_for_access, require_password_every_access: p.require_password_every_access, is_premium: p.is_premium, e2e_enabled: p.e2e_enabled}
+      select: %{id: p.id, name: p.name, is_public: p.is_public, require_password_for_access: p.require_password_for_access, require_password_every_access: p.require_password_every_access, is_pro: p.is_pro, e2e_enabled: p.e2e_enabled}
     )
   end
 
@@ -307,7 +307,7 @@ defmodule GanttPhoenix.Projects do
   end
 
   def ensure_file_upload_token(%Project{} = project) do
-    quota = FileUploadService.default_quota(project.is_premium)
+    quota = FileUploadService.default_quota(project.is_pro)
 
     case FileUploadService.create_token("project-#{project.id}", quota) do
       {:ok, %{token: token, id: token_id}} ->
@@ -431,11 +431,11 @@ defmodule GanttPhoenix.Projects do
   end
 
   # ===========================================================================
-  # Premium Management
+  # Pro Management
   # ===========================================================================
 
-  @doc "Activate premium with plan and optional expiration."
-  def activate_premium(project_id, plan, premium_until \\ nil) do
+  @doc "Activate pro with plan and optional expiration."
+  def activate_pro(project_id, plan, pro_until \\ nil) do
     case Repo.get(Project, project_id) do
       nil ->
         {:error, :not_found}
@@ -443,7 +443,7 @@ defmodule GanttPhoenix.Projects do
       project ->
         result =
           project
-          |> Project.changeset(%{is_premium: true, premium_plan: plan, premium_until: premium_until})
+          |> Project.changeset(%{is_pro: true, pro_plan: plan, pro_until: pro_until})
           |> Repo.update()
 
         case result do
@@ -455,8 +455,8 @@ defmodule GanttPhoenix.Projects do
     end
   end
 
-  @doc "Deactivate premium (when subscription expires)."
-  def deactivate_premium(project_id) do
+  @doc "Deactivate pro (when subscription expires)."
+  def deactivate_pro(project_id) do
     case Repo.get(Project, project_id) do
       nil ->
         {:error, :not_found}
@@ -464,7 +464,7 @@ defmodule GanttPhoenix.Projects do
       project ->
         result =
           project
-          |> Project.changeset(%{is_premium: false, premium_plan: nil, premium_until: nil})
+          |> Project.changeset(%{is_pro: false, pro_plan: nil, pro_until: nil})
           |> Repo.update()
 
         case result do
@@ -482,10 +482,10 @@ defmodule GanttPhoenix.Projects do
 
     from(p in Project,
       where:
-        p.is_premium == true and
-        p.premium_plan == "pro" and
-        not is_nil(p.premium_until) and
-        p.premium_until < ^now,
+        p.is_pro == true and
+        p.pro_plan == "pro" and
+        not is_nil(p.pro_until) and
+        p.pro_until < ^now,
       left_join: s in GanttPhoenix.Subscriptions.Subscription,
         on: s.project_id == p.id and s.status == "active",
       where: is_nil(s.id)
@@ -493,7 +493,7 @@ defmodule GanttPhoenix.Projects do
     |> Repo.all()
     |> Enum.each(fn project ->
       project
-      |> Project.changeset(%{is_premium: false, premium_plan: nil, premium_until: nil})
+      |> Project.changeset(%{is_pro: false, pro_plan: nil, pro_until: nil})
       |> Repo.update()
 
       GanttPhoenix.Cache.invalidate_project(project.id)

@@ -7597,6 +7597,13 @@ body.gantt-layout {
 
 /* ── 콘텐츠 가져오기 팝오버 ──────────────────────────────── */
 
+.import-popover-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.15);
+    z-index: 999;
+}
+
 .import-popover {
     position: absolute;
     top: 100%;

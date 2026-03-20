@@ -34,7 +34,7 @@ defmodule GanttPhoenixWeb.MemberController do
 
   def create(conn, %{"id" => project_id} = params) do
     with :ok <- check_owner_access(conn, project_id),
-         {:ok, _project} <- fetch_premium_project(project_id) do
+         {:ok, _project} <- fetch_pro_project(project_id) do
       attrs = %{
         name: Map.get(params, "name", "멤버"),
         color: Map.get(params, "color", "#4A90D9"),
@@ -247,14 +247,14 @@ defmodule GanttPhoenixWeb.MemberController do
     end
   end
 
-  defp fetch_premium_project(project_id) do
+  defp fetch_pro_project(project_id) do
     try do
       project = Projects.get_project!(project_id)
 
-      if project.is_premium do
+      if project.is_pro do
         {:ok, project}
       else
-        {:error, :not_premium}
+        {:error, :not_pro}
       end
     rescue
       Ecto.NoResultsError -> {:error, :not_found}
@@ -264,8 +264,8 @@ defmodule GanttPhoenixWeb.MemberController do
   defp handle_error(conn, :unauthorized),
     do: conn |> put_status(:forbidden) |> json(%{error: "권한이 없습니다."})
 
-  defp handle_error(conn, :not_premium),
-    do: conn |> put_status(:forbidden) |> json(%{error: "멤버 관리는 Premium 전용 기능입니다."})
+  defp handle_error(conn, :not_pro),
+    do: conn |> put_status(:forbidden) |> json(%{error: "멤버 관리는 Pro 전용 기능입니다."})
 
   defp handle_error(conn, :not_found),
     do: conn |> put_status(:not_found) |> json(%{error: "프로젝트를 찾을 수 없습니다."})

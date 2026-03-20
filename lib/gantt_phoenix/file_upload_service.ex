@@ -2,9 +2,9 @@ defmodule GanttPhoenix.FileUploadService do
   @base_url "https://fileupload.godd.app/api/admin/tokens"
 
   @free_quota 104_857_600        # 100MB
-  @premium_quota 10_737_418_240  # 10GB
+  @pro_quota 10_737_418_240  # 10GB
 
-  def default_quota(true), do: @premium_quota
+  def default_quota(true), do: @pro_quota
   def default_quota(_), do: @free_quota
 
   def create_token(label, quota_bytes) do

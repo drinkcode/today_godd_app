@@ -34,7 +34,7 @@ defmodule GanttPhoenixWeb.ApiKeyController do
 
   def create(conn, %{"id" => project_id, "password" => password}) do
     with :ok <- check_session_auth(conn, project_id),
-         {:ok, project} <- fetch_premium_project(project_id),
+         {:ok, project} <- fetch_pro_project(project_id),
          :ok <- check_e2e_conflict(project),
          {:ok, _project} <- Projects.authenticate_project(project_id, password),
          nil <- ApiKeys.get_key_for_project(project_id) do
@@ -60,8 +60,8 @@ defmodule GanttPhoenixWeb.ApiKeyController do
       {:error, :unauthorized} ->
         conn |> put_status(:forbidden) |> json(%{error: "Access denied"})
 
-      {:error, :not_premium} ->
-        conn |> put_status(:forbidden) |> json(%{error: "API 키는 Premium 전용 기능입니다."})
+      {:error, :not_pro} ->
+        conn |> put_status(:forbidden) |> json(%{error: "API 키는 Pro 전용 기능입니다."})
 
       {:error, :e2e_conflict} ->
         conn |> put_status(:conflict) |> json(%{error: "완전 암호화(E2E)가 활성화된 프로젝트에서는 API 키를 사용할 수 없습니다."})
@@ -122,7 +122,7 @@ defmodule GanttPhoenixWeb.ApiKeyController do
 
   def regenerate(conn, %{"id" => project_id, "password" => password}) do
     with :ok <- check_session_auth(conn, project_id),
-         {:ok, project} <- fetch_premium_project(project_id),
+         {:ok, project} <- fetch_pro_project(project_id),
          :ok <- check_e2e_conflict(project),
          {:ok, _project} <- Projects.authenticate_project(project_id, password) do
       case ApiKeys.regenerate_key(project_id) do
@@ -144,8 +144,8 @@ defmodule GanttPhoenixWeb.ApiKeyController do
       {:error, :unauthorized} ->
         conn |> put_status(:forbidden) |> json(%{error: "Access denied"})
 
-      {:error, :not_premium} ->
-        conn |> put_status(:forbidden) |> json(%{error: "API 키는 Premium 전용 기능입니다."})
+      {:error, :not_pro} ->
+        conn |> put_status(:forbidden) |> json(%{error: "API 키는 Pro 전용 기능입니다."})
 
       {:error, :e2e_conflict} ->
         conn |> put_status(:conflict) |> json(%{error: "완전 암호화(E2E)가 활성화된 프로젝트에서는 API 키를 사용할 수 없습니다."})
@@ -172,14 +172,14 @@ defmodule GanttPhoenixWeb.ApiKeyController do
     end
   end
 
-  defp fetch_premium_project(project_id) do
+  defp fetch_pro_project(project_id) do
     try do
       project = Projects.get_project!(project_id)
 
-      if project.is_premium do
+      if project.is_pro do
         {:ok, project}
       else
-        {:error, :not_premium}
+        {:error, :not_pro}
       end
     rescue
       Ecto.NoResultsError -> {:error, :not_found}

@@ -220,9 +220,6 @@ async function flushDirtyTasks(): Promise<void> {
     });
 
     await Promise.all(promises);
-    if (shouldCreateBackup()) {
-        createBackup();
-    }
 }
 
 /** 리오더 diff를 PUT으로 전송 — 이전 스냅샷과 비교하여 변경된 항목만 전송 */
@@ -375,11 +372,6 @@ export async function saveBulk(): Promise<void> {
                 localStorage.setItem(lsKeyTimelineStart(projectId), state.timelineStartDate.toISOString().split('T')[0]);
                 localStorage.setItem(lsKeyTimelineEnd(projectId), state.timelineEndDate.toISOString().split('T')[0]);
             }
-        }
-
-        // 자동 백업 확인
-        if (shouldCreateBackup()) {
-            createBackup();
         }
 
     } catch (error) {
@@ -777,16 +769,6 @@ window.addEventListener('beforeunload', (e) => {
     // Dirty 작업 flush (데이터 유실 방지)
     flushDirtyOnUnload();
 
-    if (shouldCreateBackup()) {
-        const projectId = postgresApi?.getCurrentProject();
-        if (projectId && navigator.sendBeacon) {
-            navigator.sendBeacon(
-                `/api/projects/${projectId}/backups`,
-                new Blob([JSON.stringify(state.tasks)], { type: 'application/json' })
-            );
-        }
-    }
-
     // 퀵스타트 프로젝트 이탈: 삭제 예약 + (태스크 있으면) Stay/Leave 경고
     // Electron에서는 X = 트레이 숨기기이므로 경고 불필요
     const qsProjectId = postgresApi?.getCurrentProject();
@@ -1118,12 +1100,4 @@ export async function saveTagGroupReorder(tagPath: string, orderedTaskIds: strin
 // 초기화
 // ============================================================================
 
-// 페이지 로드 시 자동 백업 시스템 시작
-if (typeof window !== 'undefined') {
-    // DOM이 로드된 후 백업 시작
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', startAutoBackup);
-    } else {
-        startAutoBackup();
-    }
-}
+// 자동 백업 비활성화 (개발 전용 기능)

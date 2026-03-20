@@ -444,7 +444,7 @@
 
             <details class="pricing-faq-item">
                 <summary>3개월/연간 구독은 자동 갱신되나요?</summary>
-                <p>네, 자동 갱신됩니다. 3개월 구독은 90일마다, 연간 구독은 365일마다 등록된 카드로 자동 결제됩니다. 언제든 구독을 취소할 수 있으며, 취소 후에도 남은 기간 동안 프리미엄을 사용할 수 있습니다.</p>
+                <p>네, 자동 갱신됩니다. 3개월 구독은 90일마다, 연간 구독은 365일마다 등록된 카드로 자동 결제됩니다. 언제든 구독을 취소할 수 있으며, 취소 후에도 남은 기간 동안 Pro를 사용할 수 있습니다.</p>
             </details>
 
             <details class="pricing-faq-item">
@@ -780,18 +780,18 @@
             item.dataset.projectId = p.id;
             item.style.animationDelay = (i * 0.05) + 's';
 
-            var samePlan = p.premium_plan && p.premium_plan === state.plan;
-            var hasPlan = !!p.premium_plan;
+            var samePlan = p.pro_plan && p.pro_plan === state.plan;
+            var hasPlan = !!p.pro_plan;
 
             var badge = '';
             if (hasPlan) {
-                var badgeLabel = p.premium_plan === 'pro' ? 'Pro' : (p.premium_plan === 'three_month' ? '3개월' : (p.premium_plan === 'annual' ? '연간' : p.premium_plan));
-                badge = '<span class="checkout-premium-badge checkout-premium-badge-' + p.premium_plan + '">' + badgeLabel + '</span>';
+                var badgeLabel = p.pro_plan === 'pro' ? 'Pro' : (p.pro_plan === 'three_month' ? '3개월' : (p.pro_plan === 'annual' ? '연간' : p.pro_plan));
+                badge = '<span class="checkout-pro-badge checkout-pro-badge-' + p.pro_plan + '">' + badgeLabel + '</span>';
             }
 
             var desc = '';
             if (samePlan) {
-                var alreadyMsg = p.premium_plan === 'pro' ? '이미 Pro 구독 중' : (p.premium_plan === 'annual' ? '이미 연간 구독 중' : '이미 3개월 구독 중');
+                var alreadyMsg = p.pro_plan === 'pro' ? '이미 Pro 구독 중' : (p.pro_plan === 'annual' ? '이미 연간 구독 중' : '이미 3개월 구독 중');
                 desc = '<span class="checkout-project-desc">' + alreadyMsg + '</span>';
                 item.classList.add('disabled');
             } else if (p.description) {
@@ -873,7 +873,7 @@
                 password: password,
                 description: desc || null,
                 is_public: false,
-                is_premium: true,
+                is_pro: true,
                 require_password_for_access: true
             })
         })

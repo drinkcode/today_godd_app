@@ -122,7 +122,7 @@ defmodule GanttPhoenixWeb.PaymentController do
                 pg_response: nice_response
               })
 
-            Projects.activate_premium(payment.project_id, "three_month")
+            Projects.activate_pro(payment.project_id, "three_month")
 
             conn
             |> put_root_layout(html: {GanttPhoenixWeb.Layouts, :introduce})
@@ -276,7 +276,7 @@ defmodule GanttPhoenixWeb.PaymentController do
     conn |> put_status(400) |> json(%{error: "카드 정보가 필요합니다."})
   end
 
-  # 빌링키로 첫 결제 실행 + 구독 생성 + 프리미엄 활성화
+  # 빌링키로 첫 결제 실행 + 구독 생성 + Pro 활성화
   defp do_billing(bid, project_id, regist_response, plan) do
     order_id = Payments.generate_billing_order_id(project_id)
     amount = Payments.plan_amount(plan)
@@ -335,8 +335,8 @@ defmodule GanttPhoenixWeb.PaymentController do
     payment_key = charge_response["tid"]
     Payments.create_billing_payment(project_id, plan, order_id, amount, payment_key, charge_response)
 
-    Logger.info("[billing] activate_premium project_id=#{project_id} plan=#{plan} until=#{period_end}")
-    Projects.activate_premium(project_id, plan, period_end)
+    Logger.info("[billing] activate_pro project_id=#{project_id} plan=#{plan} until=#{period_end}")
+    Projects.activate_pro(project_id, plan, period_end)
 
     {:ok, %{
       project_id: project_id,
@@ -366,7 +366,7 @@ defmodule GanttPhoenixWeb.PaymentController do
 
           json(conn, %{
             status: "cancelled",
-            premium_until: updated.current_period_end && DateTime.to_iso8601(updated.current_period_end)
+            pro_until: updated.current_period_end && DateTime.to_iso8601(updated.current_period_end)
           })
       end
     end

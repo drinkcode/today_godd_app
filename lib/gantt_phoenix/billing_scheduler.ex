@@ -57,7 +57,7 @@ defmodule GanttPhoenix.BillingScheduler do
           payment_key = charge_response["tid"]
           Payments.create_billing_payment(subscription.project_id, plan, order_id, amount, payment_key, charge_response)
           Subscriptions.record_charge_success(subscription, now, period_end)
-          Projects.activate_premium(subscription.project_id, plan, period_end)
+          Projects.activate_pro(subscription.project_id, plan, period_end)
 
           Logger.info("Billing success: project=#{subscription.project_id} plan=#{plan} order=#{order_id}")
 

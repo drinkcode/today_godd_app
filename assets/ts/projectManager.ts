@@ -33,7 +33,7 @@ interface Project {
     name: string;
     description?: string;
     is_public: boolean;
-    is_premium?: boolean;
+    is_pro?: boolean;
     require_password_for_access?: boolean;
     require_password_every_access?: boolean;
     e2e_enabled?: boolean;
@@ -399,7 +399,7 @@ const createProjectManager = () => {
                                 <div class="card-icon">🔒</div>
                                 <div class="card-title">
                                     비공개
-                                    <span class="premium-badge-inline">Premium</span>
+                                    <span class="pro-badge-inline">Pro</span>
                                 </div>
                                 <div class="card-description">링크를 아는 사람만 접근할 수 있습니다</div>
                             </div>
@@ -422,7 +422,7 @@ const createProjectManager = () => {
                                     <div class="card-icon">🔑</div>
                                     <div class="card-title">
                                         비밀번호 필요
-                                        <span class="premium-badge-inline">Premium</span>
+                                        <span class="pro-badge-inline">Pro</span>
                                     </div>
                                     <div class="card-description">비밀번호를 입력해야 프로젝트를 볼 수 있습니다</div>
                                 </div>
@@ -588,7 +588,7 @@ const createProjectManager = () => {
                                     <div class="card-icon">🔒</div>
                                     <div class="card-title">
                                         비공개
-                                        <span class="premium-badge-inline">Premium</span>
+                                        <span class="pro-badge-inline">Pro</span>
                                     </div>
                                     <div class="card-description">링크를 아는 사람만 접근할 수 있습니다</div>
                                 </div>
@@ -628,7 +628,7 @@ const createProjectManager = () => {
                                 <div class="card-icon">🔑</div>
                                 <div class="card-title">
                                     비밀번호 필요
-                                    <span class="premium-badge-inline">Premium</span>
+                                    <span class="pro-badge-inline">Pro</span>
                                 </div>
                                 <div class="card-description">비밀번호를 입력해야 프로젝트를 볼 수 있습니다</div>
                             </div>
@@ -673,7 +673,7 @@ const createProjectManager = () => {
 
                 <!-- 완전 암호화 설정 -->
                 <div class="settings-section" id="e2e-section">
-                    <h4>완전 암호화 <span class="premium-badge-inline">Premium</span></h4>
+                    <h4>완전 암호화 <span class="pro-badge-inline">Pro</span></h4>
                     <p style="color: #666; font-size: 13px; margin-bottom: 15px;">
                         활성화하면 태스크 이름과 설명이 암호화되어 서버에서도 읽을 수 없습니다.<br>
                         비밀번호를 분실하면 데이터를 복구할 수 없으므로 복구키를 반드시 보관하세요.
@@ -687,7 +687,7 @@ const createProjectManager = () => {
             <!-- 협업 탭 -->
             <div class="settings-tab-content" data-tab-content="collaboration">
                 <div class="settings-section" id="member-section">
-                    <h4>멤버 관리 <span class="premium-badge-inline">Premium</span></h4>
+                    <h4>멤버 관리 <span class="pro-badge-inline">Pro</span></h4>
                     <p style="color: #666; font-size: 13px; margin-bottom: 15px;">
                         멤버를 추가하고 고유 링크를 공유하면, 로그인 없이 각자의 신원으로 프로젝트에 참여할 수 있습니다.
                     </p>
@@ -709,7 +709,7 @@ const createProjectManager = () => {
             <div class="settings-tab-content" data-tab-content="advanced">
                 <!-- API 키 설정 -->
                 <div class="settings-section" id="api-key-section">
-                    <h4>API 키 <span class="premium-badge-inline">Premium</span></h4>
+                    <h4>API 키 <span class="pro-badge-inline">Pro</span></h4>
                     <p style="color: #666; font-size: 13px; margin-bottom: 15px;">
                         외부 앱이나 스크립트에서 이 프로젝트의 태스크 데이터에 접근할 수 있습니다.
                         <a href="/docs/api" target="_blank" style="color: #FF4081; text-decoration: none;">API 문서 보기 ↗</a>
@@ -1529,14 +1529,14 @@ const createProjectManager = () => {
         if (!currentProjectId) return;
 
         const project = projectInfo || currentProjects.find(p => p.id === currentProjectId);
-        const isPremium = project?.is_premium || false;
+        const isPro = project?.is_pro || false;
         const e2eEnabled = project?.e2e_enabled || false;
 
-        // State: Not Premium
-        if (!isPremium) {
+        // State: Not Pro
+        if (!isPro) {
             container.innerHTML = `
                 <p style="color: #999; font-size: 13px;">
-                    API 키는 Premium 전용 기능입니다. <a href="/pricing" style="color: #FF4081; text-decoration: none;">업그레이드하기</a>
+                    API 키는 Pro 전용 기능입니다. <a href="/pricing" style="color: #FF4081; text-decoration: none;">업그레이드하기</a>
                 </p>
             `;
             return;
@@ -2183,7 +2183,7 @@ const createProjectManager = () => {
                 if (existingIdx >= 0 && result.project) {
                     Object.assign(currentProjects[existingIdx], {
                         name: projectName,
-                        is_premium: result.project.is_premium || false,
+                        is_pro: result.project.is_pro || false,
                         require_password_for_access: result.project.require_password_for_access || false,
                         e2e_enabled: result.project.e2e_enabled || false,
                     });
@@ -2193,7 +2193,7 @@ const createProjectManager = () => {
                         name: projectName,
                         description: result.project?.description || '',
                         is_public: result.project?.is_public || false,
-                        is_premium: result.project?.is_premium || false,
+                        is_pro: result.project?.is_pro || false,
                         require_password_for_access: result.project?.require_password_for_access || false,
                         e2e_enabled: result.project?.e2e_enabled || false,
                         created_at: result.project?.created_at || new Date().toISOString()
@@ -2288,7 +2288,7 @@ const createProjectManager = () => {
                         if (existingIdx2 >= 0 && result.project) {
                             Object.assign(currentProjects[existingIdx2], {
                                 name: projectName,
-                                is_premium: result.project.is_premium || false,
+                                is_pro: result.project.is_pro || false,
                                 require_password_for_access: result.project.require_password_for_access || false,
                                 e2e_enabled: result.project.e2e_enabled || false,
                             });
@@ -2298,7 +2298,7 @@ const createProjectManager = () => {
                                 name: projectName,
                                 description: result.project?.description || '',
                                 is_public: result.project?.is_public || false,
-                                is_premium: result.project?.is_premium || false,
+                                is_pro: result.project?.is_pro || false,
                                 require_password_for_access: result.project?.require_password_for_access || false,
                                 e2e_enabled: result.project?.e2e_enabled || false,
                                 created_at: result.project?.created_at || new Date().toISOString()
@@ -2373,8 +2373,8 @@ const createProjectManager = () => {
         // require_password_for_access 계산
         const requirePasswordForAccess = securityLevel === 'password' || securityLevel === 'link-password';
 
-        // is_premium 자동 계산: 비공개이거나 외부인 비밀번호 필요하면 Premium
-        const isPremium = !isPublic || requirePasswordForAccess;
+        // is_pro 자동 계산: 비공개이거나 외부인 비밀번호 필요하면 Pro
+        const isPro = !isPublic || requirePasswordForAccess;
 
         try {
             const result = await postgresApi.createProject(
@@ -2382,7 +2382,7 @@ const createProjectManager = () => {
                 descInput.value.trim() || undefined,
                 passwordInput.value.trim(),
                 isPublic,
-                isPremium,
+                isPro,
                 requirePasswordForAccess
             );
 
@@ -2880,8 +2880,8 @@ const createProjectManager = () => {
                 line-height: 1.5;
             }
 
-            /* Premium 뱃지 (인라인) */
-            .premium-badge-inline {
+            /* Pro 뱃지 (인라인) */
+            .pro-badge-inline {
                 display: inline-block;
                 margin-left: 6px;
                 padding: 2px 8px;

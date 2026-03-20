@@ -909,7 +909,7 @@ var init_postgresApi = __esm({
         /**
          * 프로젝트 생성
          */
-        createProject: async (name, description, password, isPublic = true, isPremium = false, requirePasswordForAccess = false) => {
+        createProject: async (name, description, password, isPublic = true, isPro = false, requirePasswordForAccess = false) => {
           try {
             const response = await fetch(`${window.location.origin}/api/projects`, {
               method: "POST",
@@ -922,7 +922,7 @@ var init_postgresApi = __esm({
                 description,
                 password,
                 is_public: isPublic,
-                is_premium: isPremium,
+                is_pro: isPro,
                 require_password_for_access: requirePasswordForAccess
               })
             });
