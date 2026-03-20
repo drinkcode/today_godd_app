@@ -41,6 +41,7 @@ npm-debug.log
 /electron/dist_old/
 /electron/build/
 /electron/stt/gpu/
+/electron/stt-engine/
 /electron/package-lock.json
 /electron/stderr.log
 /electron/test.wav

@@ -1,14 +1,14 @@
 /**
- * 음성 인식 엔진 — faster-whisper (CTranslate2 + GPU) 전용
+ * 음성 인식 엔진 — whisper.cpp 기반
  *
- * faster-whisper exe를 subprocess로 실행하여 고품질 음성 인식을 수행합니다.
+ * whisper-cli / whisper-server를 통해 고품질 음성 인식을 수행합니다.
  * API는 기존과 동일하게 유지합니다.
  */
 
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
-const fasterWhisper = require('./fasterWhisper');
+const whisperCpp = require('./whisperCpp');
 
 // ── mainWindow 참조 (실시간 세션용) ──────────────────
 let _mainWindow = null;
@@ -17,29 +17,94 @@ function setMainWindow(win) {
   _mainWindow = win;
 }
 
+// ── ffmpeg 경로 ──────────────────────────────────────
+
+function _getFfmpegPath() {
+  try {
+    const ffmpegStatic = require('ffmpeg-static');
+    if (ffmpegStatic && fs.existsSync(ffmpegStatic)) return ffmpegStatic;
+  } catch {}
+  return null;
+}
+
+/**
+ * 오디오 파일을 whisper.cpp가 요구하는 16kHz mono WAV로 변환
+ */
+function _convertToWav(inputPath) {
+  const ffmpeg = _getFfmpegPath();
+  if (!ffmpeg) {
+    // ffmpeg 없으면 원본 파일 그대로 사용 (WAV이면 동작)
+    console.log('[STT] ffmpeg not found, using input file directly');
+    return inputPath;
+  }
+
+  const wavPath = inputPath + '.wav';
+  const { execFileSync } = require('child_process');
+
+  try {
+    execFileSync(ffmpeg, [
+      '-y', '-i', inputPath,
+      '-ar', '16000', '-ac', '1', '-c:a', 'pcm_s16le',
+      wavPath,
+    ], { timeout: 30000, stdio: 'pipe' });
+    console.log('[STT] Converted to WAV: %s', wavPath);
+    return wavPath;
+  } catch (err) {
+    console.warn('[STT] ffmpeg conversion failed:', err.message, '— using original file');
+    return inputPath;
+  }
+}
+
 // ── 파일 음성 인식 ───────────────────────────────────
 
 async function transcribeFile(filePath, onSegment) {
-  if (!(await fasterWhisper.isAvailable())) {
-    throw new Error('faster-whisper exe not found');
+  if (!(await whisperCpp.isAvailable())) {
+    throw new Error('whisper.cpp engine not found');
   }
-  console.log('[STT] Using faster-whisper for file:', filePath);
-  return await fasterWhisper.transcribe(filePath, { language: 'ko' }, onSegment);
+
+  // WAV 변환 (필요시)
+  let audioPath = filePath;
+  let converted = false;
+  if (!filePath.toLowerCase().endsWith('.wav')) {
+    audioPath = _convertToWav(filePath);
+    converted = audioPath !== filePath;
+  }
+
+  try {
+    console.log('[STT] Using whisper.cpp for file:', audioPath);
+    return await whisperCpp.transcribe(audioPath, { language: 'ko' }, onSegment);
+  } finally {
+    if (converted) {
+      try { fs.unlinkSync(audioPath); } catch {}
+    }
+  }
 }
 
 // ── Blob 음성 인식 ───────────────────────────────────
 
 async function transcribeBlob(buffer, onSegment) {
-  if (!(await fasterWhisper.isAvailable())) {
-    throw new Error('faster-whisper exe not found');
+  if (!(await whisperCpp.isAvailable())) {
+    throw new Error('whisper.cpp engine not found');
   }
+
   const tempPath = path.join(os.tmpdir(), `stt_blob_${Date.now()}`);
+  let audioPath = tempPath;
+  let converted = false;
+
   try {
     fs.writeFileSync(tempPath, Buffer.from(buffer));
-    console.log('[STT] Using faster-whisper for blob (%d bytes)', buffer.byteLength || buffer.length);
-    return await fasterWhisper.transcribe(tempPath, { language: 'ko' }, onSegment);
+
+    // WAV 변환 (브라우저에서 오는 데이터는 보통 WebM/Opus)
+    audioPath = _convertToWav(tempPath);
+    converted = audioPath !== tempPath;
+
+    console.log('[STT] Using whisper.cpp for blob (%d bytes)', buffer.byteLength || buffer.length);
+    return await whisperCpp.transcribe(audioPath, { language: 'ko' }, onSegment);
   } finally {
     try { fs.unlinkSync(tempPath); } catch {}
+    if (converted) {
+      try { fs.unlinkSync(audioPath); } catch {}
+    }
   }
 }
 
@@ -86,10 +151,15 @@ class VadRecognitionSession {
   }
 
   async init() {
-    if (!(await fasterWhisper.isAvailable())) {
-      throw new Error('faster-whisper exe not found');
+    if (!(await whisperCpp.isAvailable())) {
+      throw new Error('whisper.cpp engine not found');
     }
-    await fasterWhisper.startServer();
+    // 서버 모드 시작 (모델 프리로드)
+    try {
+      await whisperCpp.startServer();
+    } catch (err) {
+      console.warn('[STT] Server start failed, will use CLI mode:', err.message);
+    }
   }
 
   start() {
@@ -117,7 +187,7 @@ class VadRecognitionSession {
     try {
       fs.writeFileSync(tempPath, wavBuffer);
       console.log('[STT] Transcribing chunk (%d bytes, WAV)...', wavBuffer.length);
-      const result = await fasterWhisper.transcribe(tempPath, { language: 'ko' });
+      const result = await whisperCpp.transcribe(tempPath, { language: 'ko' });
       if (result.text) {
         this._fullText += (this._fullText ? ' ' : '') + result.text;
         if (this._mainWindow && !this._mainWindow.isDestroyed()) {
@@ -154,17 +224,21 @@ class VadRecognitionSession {
 // ── 모델 프리로드 ────────────────────────────────────
 
 async function preloadModel() {
-  if (await fasterWhisper.isAvailable()) {
-    console.log('[STT] Preloading faster-whisper server...');
-    await fasterWhisper.startServer();
-    console.log('[STT] faster-whisper server ready');
+  if (await whisperCpp.isAvailable()) {
+    if (whisperCpp.getServerPath()) {
+      console.log('[STT] Preloading whisper-server...');
+      await whisperCpp.startServer();
+      console.log('[STT] whisper-server ready');
+    } else {
+      console.log('[STT] whisper-server not found, will use CLI mode');
+    }
   } else {
-    console.warn('[STT] faster-whisper exe not found, skipping preload');
+    console.warn('[STT] whisper.cpp engine not found, skipping preload');
   }
 }
 
 async function shutdown() {
-  await fasterWhisper.stopServer();
+  await whisperCpp.stopServer();
 }
 
 // ── Provider 정보 (호환 API) ────────────────────────
@@ -174,22 +248,23 @@ function getProviderInfo() {
     provider: 'auto',
     setting: { provider: 'auto', gpuDeviceId: 0 },
     availableProviders: ['cpu', 'cuda'],
+    engine: 'whisper.cpp',
   };
 }
 
 async function setProvider() {
-  // faster-whisper는 자동으로 GPU/CPU를 감지
   return getProviderInfo();
 }
 
 // ── 엔진 정보 ────────────────────────────────────────
 
 async function getEngineInfo() {
-  const available = await fasterWhisper.isAvailable();
+  const available = await whisperCpp.isAvailable();
   return {
-    engine: 'auto',
-    fasterWhisperAvailable: available,
-    exePath: fasterWhisper.getExePath(),
+    engine: 'whisper.cpp',
+    whisperCppAvailable: available,
+    exePath: whisperCpp.getExePath(),
+    serverPath: whisperCpp.getServerPath(),
   };
 }
 

@@ -1,7 +1,7 @@
 /**
  * STT 클라이언트 (Electron IPC 브릿지)
  *
- * Electron 메인 프로세스의 sherpa-onnx 기반 음성 인식과
+ * Electron 메인 프로세스의 whisper.cpp 기반 음성 인식과
  * 렌더러 프로세스를 연결합니다.
  */
 
@@ -17,7 +17,7 @@ export async function checkSTTModel(): Promise<boolean> {
         return false;
     }
     try {
-        const result = await stt.checkModel('whisper-large-v3');
+        const result = await stt.checkModel();
         console.log('[STT-Client] checkModel result:', JSON.stringify(result));
         return result.downloaded;
     } catch (err) {
@@ -35,14 +35,14 @@ export async function downloadSTTModel(
         return false;
     }
 
-    console.log('[STT-Client] Starting model download: whisper-large-v3');
+    console.log('[STT-Client] Starting model + engine download...');
 
     if (onProgress) {
         stt.onDownloadProgress(onProgress);
     }
 
     try {
-        const result = await stt.downloadModel('whisper-large-v3');
+        const result = await stt.downloadModel();
         console.log('[STT-Client] Download result:', JSON.stringify(result));
         return result.success;
     } catch (err) {
@@ -58,6 +58,11 @@ let _preloaded = false;
 export async function ensureSTTModel(
     onProgress?: (data: { percent: number; transferred: number; total: number; speed: number }) => void
 ): Promise<boolean> {
+    // 이미 preload 완료된 경우 재확인 불필요
+    if (_preloaded) {
+        console.log('[STT-Client] Model already preloaded, skipping check');
+        return true;
+    }
     console.log('[STT-Client] ensureSTTModel called');
     try {
         const ready = await checkSTTModel();
@@ -65,7 +70,6 @@ export async function ensureSTTModel(
             console.log('[STT-Client] Model not found, starting download...');
             const downloaded = await downloadSTTModel(onProgress);
             if (!downloaded) return false;
-            _preloaded = false; // 새 다운로드 후 preload 필요
         } else {
             console.log('[STT-Client] Model already downloaded');
         }
@@ -153,6 +157,62 @@ export async function setSTTProvider(provider: string, gpuDeviceId?: number): Pr
         return await stt.setProvider({ provider, gpuDeviceId });
     } catch {
         return defaultProviderInfo;
+    }
+}
+
+// ── 시스템 사양 확인 ────────────────────────────────
+
+export interface SystemCheckResult {
+    gpuSupported: boolean;
+    gpuName: string | null;
+    vramMB: number;
+    totalRamMB: number;
+    cpuCores: number;
+    driverVersion: string | null;
+    driverSufficient: boolean;
+    warning: string | null;
+}
+
+export async function checkSystemRequirements(): Promise<SystemCheckResult> {
+    const stt = getElectronSTT();
+    if (!stt) {
+        return {
+            gpuSupported: false, gpuName: null, vramMB: 0,
+            totalRamMB: 0, cpuCores: 0, driverVersion: null, driverSufficient: false,
+            warning: null,
+        };
+    }
+    try {
+        const info = await stt.getSystemCheck();
+        let warning: string | null = null;
+
+        if (info.gpuSupported) {
+            // GPU 지원됨 — 경고 없음
+        } else if (info.hasNvidiaGpu && !info.driverSufficient) {
+            warning = `NVIDIA 드라이버를 업데이트하면 GPU 가속이 가능합니다. (현재: ${info.driverVersion || '알 수 없음'})`;
+        } else if (info.hasNvidiaGpu && info.vramMB < 4000) {
+            warning = `GPU VRAM이 부족하여 CPU 모드로 작동합니다. (${info.gpuName}, ${(info.vramMB / 1024).toFixed(1)}GB VRAM)`;
+        } else {
+            warning = 'GPU가 감지되지 않아 CPU 모드로 작동합니다. 인식 속도가 느릴 수 있습니다.';
+        }
+
+        return {
+            gpuSupported: info.gpuSupported,
+            gpuName: info.gpuName,
+            vramMB: info.vramMB,
+            totalRamMB: info.totalRamMB,
+            cpuCores: info.cpuCores,
+            driverVersion: info.driverVersion,
+            driverSufficient: info.driverSufficient,
+            warning,
+        };
+    } catch (err) {
+        console.error('[STT-Client] checkSystemRequirements error:', err);
+        return {
+            gpuSupported: false, gpuName: null, vramMB: 0,
+            totalRamMB: 0, cpuCores: 0, driverVersion: null, driverSufficient: false,
+            warning: null,
+        };
     }
 }
 

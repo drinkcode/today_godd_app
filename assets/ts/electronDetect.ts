@@ -21,6 +21,17 @@ interface ElectronSTT {
     removeTranscriptListeners(): void;
     onTranscribeProgress(cb: (data: { index: number; total: number; text: string }) => void): void;
     removeTranscribeProgressListener(): void;
+    getSystemCheck(): Promise<{
+        hasNvidiaGpu: boolean;
+        vramMB: number;
+        driverVersion: string | null;
+        driverSufficient: boolean;
+        gpuName: string | null;
+        totalRamMB: number;
+        cpuCores: number;
+        gpuSupported: boolean;
+        cpuFallback: boolean;
+    }>;
     getProviderInfo(): Promise<{
         provider: string;
         availableProviders: string[];

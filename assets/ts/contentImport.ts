@@ -668,7 +668,17 @@ async function handleMediaFile(provider: ContentProvider, file: File, statusArea
     const statusText = statusArea.querySelector('.import-stt-status-text') as HTMLElement;
 
     try {
-        const { ensureSTTModel, transcribeAudioFile, getSTTProviderInfo, setSTTProvider } = await import('./sttClient');
+        const { ensureSTTModel, transcribeAudioFile, getSTTProviderInfo, setSTTProvider, checkSystemRequirements } = await import('./sttClient');
+
+        // 시스템 사양 경고 표시
+        const sysCheck = await checkSystemRequirements();
+        if (sysCheck.warning) {
+            const warningEl = document.createElement('div');
+            warningEl.className = 'import-stt-warning';
+            warningEl.textContent = sysCheck.warning;
+            statusArea.querySelector('.import-stt-progress')?.prepend(warningEl);
+        }
+
         const ready = await ensureSTTModel((data) => {
             statusText.textContent = `모델 다운로드 중... ${data.percent.toFixed(0)}%`;
             progressBar.style.width = `${data.percent}%`;
@@ -963,7 +973,17 @@ async function initRecordingModel(modelStatus: HTMLElement, controls: HTMLElemen
     const statusText = modelStatus.querySelector('.import-stt-status-text') as HTMLElement;
 
     try {
-        const { ensureSTTModel } = await import('./sttClient');
+        const { ensureSTTModel, checkSystemRequirements } = await import('./sttClient');
+
+        // 시스템 사양 경고 표시
+        const sysCheck = await checkSystemRequirements();
+        if (sysCheck.warning) {
+            const warningEl = document.createElement('div');
+            warningEl.className = 'import-stt-warning';
+            warningEl.textContent = sysCheck.warning;
+            modelStatus.prepend(warningEl);
+        }
+
         const ready = await ensureSTTModel((data) => {
             statusText.textContent = `모델 다운로드 중... ${data.percent.toFixed(0)}%`;
             progressBar.style.width = `${data.percent}%`;

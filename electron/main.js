@@ -8,6 +8,7 @@ process.on('unhandledRejection', (reason) => {
 
 const { app, BrowserWindow, shell, Menu, Tray, session, screen, ipcMain } = require('electron');
 const path = require('path');
+const os = require('os');
 
 const APP_URL = 'https://today.godd.app';
 
@@ -96,15 +97,12 @@ function createTray() {
 function setupSTTHandlers() {
   console.log('[STT] Setting up IPC handlers...');
 
-  let checkModel, downloadModel, transcribeFile, transcribeBlob, VadRecognitionSession, preloadModel, getProviderInfo, setProvider;
-  let listGPUs, detectNvidiaDriver, detectSystemCuda, validateCudaCompatibility;
-  let fwGetDiagnostics;
+  let checkModel, downloadModel, transcribeFile, transcribeBlob, VadRecognitionSession, preloadModel, getProviderInfo, setProvider, getEngineInfo;
+  let listGPUs, detectNvidiaDriver;
   try {
     ({ checkModel, downloadModel } = require('./stt/modelManager'));
     ({ transcribeFile, transcribeBlob, VadRecognitionSession, preloadModel, getProviderInfo, setProvider, getEngineInfo } = require('./stt/transcriber'));
     ({ listGPUs, detectNvidiaDriver } = require('./stt/gpuDetect'));
-    ({ detectSystemCuda, validateCudaCompatibility } = require('./stt/cudaDetect'));
-    fwGetDiagnostics = require('./stt/fasterWhisper').getDiagnostics;
     console.log('[STT] Modules loaded successfully');
   } catch (err) {
     console.error('[STT] Failed to load STT modules:', err.message);
@@ -115,29 +113,26 @@ function setupSTTHandlers() {
   // 모델 상태 확인
   ipcMain.handle('stt:check-model', async (_event, modelName) => {
     try {
-      const result = checkModel(modelName || 'whisper-large-v3');
+      const result = checkModel(modelName);
       console.log('[STT] check-model:', JSON.stringify(result));
       return result;
     } catch (err) {
       console.error('[STT] check-model error:', err.message);
-      console.error('[STT] Stack:', err.stack);
       throw err;
     }
   });
 
   // 모델 다운로드
   ipcMain.handle('stt:download-model', async (_event, modelName) => {
-    const name = modelName || 'whisper-large-v3';
-    console.log('[STT] download-model:', name);
+    console.log('[STT] download-model:', modelName);
     try {
-      return await downloadModel(name, (progress) => {
+      return await downloadModel(modelName, (progress) => {
         if (mainWindow && !mainWindow.isDestroyed()) {
           mainWindow.webContents.send('stt:download-progress', progress);
         }
       });
     } catch (err) {
       console.error('[STT] download-model error:', err.message);
-      console.error('[STT] Stack:', err.stack);
       throw err;
     }
   });
@@ -155,7 +150,6 @@ function setupSTTHandlers() {
       return result;
     } catch (err) {
       console.error('[STT] transcribe-file error:', err.message);
-      console.error('[STT] Stack:', err.stack);
       throw err;
     }
   });
@@ -173,7 +167,6 @@ function setupSTTHandlers() {
       return result;
     } catch (err) {
       console.error('[STT] transcribe-blob error:', err.message);
-      console.error('[STT] Stack:', err.stack);
       throw err;
     }
   });
@@ -186,7 +179,6 @@ function setupSTTHandlers() {
       return { success: true };
     } catch (err) {
       console.error('[STT] preload-model error:', err.message);
-      console.error('[STT] Stack:', err.stack);
       throw err;
     }
   });
@@ -205,7 +197,6 @@ function setupSTTHandlers() {
       return { success: true };
     } catch (err) {
       console.error('[STT] start-vad error:', err.message);
-      console.error('[STT] Stack:', err.stack);
       throw err;
     }
   });
@@ -221,7 +212,6 @@ function setupSTTHandlers() {
       return result;
     } catch (err) {
       console.error('[STT] stop-vad error:', err.message);
-      console.error('[STT] Stack:', err.stack);
       throw err;
     }
   });
@@ -237,19 +227,16 @@ function setupSTTHandlers() {
     }
   });
 
-  // Provider 정보 (GPU/CPU) + GPU 목록 + 드라이버 진단
+  // Provider 정보 (GPU/CPU) + GPU 목록
   ipcMain.handle('stt:get-provider-info', async () => {
     try {
       const info = getProviderInfo();
       const gpus = await listGPUs();
-      const cuda = detectSystemCuda();
       const driverInfo = await detectNvidiaDriver();
-      const compatibility = validateCudaCompatibility(driverInfo);
-      const fwDiag = fwGetDiagnostics ? fwGetDiagnostics() : null;
-      return { ...info, gpus, cuda, driverInfo, compatibility, fasterWhisperDiagnostics: fwDiag };
+      return { ...info, gpus, driverInfo };
     } catch (err) {
       console.error('[STT] get-provider-info error:', err.message);
-      return { provider: 'cpu', setting: { provider: 'auto', gpuDeviceId: 0 }, gpus: [] };
+      return { provider: 'auto', setting: { provider: 'auto', gpuDeviceId: 0 }, gpus: [] };
     }
   });
 
@@ -266,13 +253,46 @@ function setupSTTHandlers() {
     }
   });
 
+  // 시스템 사양 확인
+  ipcMain.handle('stt:get-system-check', async () => {
+    try {
+      const driverInfo = await detectNvidiaDriver();
+      const gpus = await listGPUs();
+      const totalRamMB = Math.round(os.totalmem() / 1024 / 1024);
+      const cpuCores = os.cpus().length;
+      const hasNvidiaGpu = driverInfo.gpus && driverInfo.gpus.length > 0;
+      const vramMB = driverInfo.gpus?.[0]?.vramMB || 0;
+      const gpuSupported = hasNvidiaGpu && driverInfo.driverSufficient && vramMB >= 4000;
+      return {
+        hasNvidiaGpu,
+        vramMB,
+        driverVersion: driverInfo.driverVersion || null,
+        driverSufficient: driverInfo.driverSufficient || false,
+        gpuName: driverInfo.gpus?.[0]?.name || null,
+        totalRamMB,
+        cpuCores,
+        gpuSupported,
+        cpuFallback: true,
+      };
+    } catch (err) {
+      console.error('[STT] get-system-check error:', err.message);
+      return {
+        hasNvidiaGpu: false, vramMB: 0, driverVersion: null,
+        driverSufficient: false, gpuName: null,
+        totalRamMB: Math.round(os.totalmem() / 1024 / 1024),
+        cpuCores: os.cpus().length,
+        gpuSupported: false, cpuFallback: true,
+      };
+    }
+  });
+
   // 엔진 정보
   ipcMain.handle('stt:get-engine-info', async () => {
     try {
       return await getEngineInfo();
     } catch (err) {
       console.error('[STT] get-engine-info error:', err.message);
-      return { engine: 'auto', fasterWhisperAvailable: false, exePath: null };
+      return { engine: 'whisper.cpp', whisperCppAvailable: false, exePath: null };
     }
   });
 }
@@ -287,12 +307,12 @@ app.whenReady().then(async () => {
   createWindow();
   createTray();
 
-  // 모델이 이미 다운로드된 상태면 백그라운드에서 사전 로드
+  // 엔진이 이미 다운로드된 상태면 백그라운드에서 사전 로드
   try {
     const { checkModel } = require('./stt/modelManager');
-    const status = checkModel('whisper-large-v3');
+    const status = checkModel();
     if (status.downloaded) {
-      console.log('[STT] Model found, auto-preloading...');
+      console.log('[STT] Engine found, auto-preloading...');
       const { preloadModel: autoPreload } = require('./stt/transcriber');
       autoPreload().catch(err => console.warn('[STT] auto-preload failed:', err.message));
     }

@@ -35,6 +35,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.removeAllListeners('stt:transcribe-progress');
     },
     getProviderInfo: () => ipcRenderer.invoke('stt:get-provider-info'),
+    getSystemCheck: () => ipcRenderer.invoke('stt:get-system-check'),
     setProvider: (setting) => ipcRenderer.invoke('stt:set-provider', setting),
     getEngineInfo: () => ipcRenderer.invoke('stt:get-engine-info'),
   },

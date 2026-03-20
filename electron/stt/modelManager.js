@@ -1,7 +1,7 @@
 /**
- * STT 모델 다운로드 및 관리
+ * STT 모델 및 엔진 다운로드 관리
  *
- * sherpa-onnx Whisper 모델을 다운로드하고
+ * whisper.cpp GGML 모델과 엔진 바이너리를 다운로드하고
  * 로컬 캐시에서 관리합니다.
  */
 
@@ -10,124 +10,146 @@ const path = require('path');
 const fs = require('fs');
 const https = require('https');
 const http = require('http');
+const { execSync } = require('child_process');
 
 // ── 모델 설정 ────────────────────────────────────────
 
 const MODELS = {
+  'whisper-large-v3-turbo': {
+    name: 'ggml-large-v3-turbo.bin',
+    url: 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo.bin',
+    size: 1_624_592_538,
+  },
   'whisper-large-v3': {
-    name: 'sherpa-onnx-whisper-large-v3',
-    files: [
-      {
-        name: 'large-v3-encoder.int8.onnx',
-        url: 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-large-v3/resolve/main/large-v3-encoder.int8.onnx',
-        size: 766_671_985,
-      },
-      {
-        name: 'large-v3-decoder.int8.onnx',
-        url: 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-large-v3/resolve/main/large-v3-decoder.int8.onnx',
-        size: 1_008_265_203,
-      },
-      {
-        name: 'large-v3-tokens.txt',
-        url: 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-large-v3/resolve/main/large-v3-tokens.txt',
-        size: 816_730,
-      },
-    ],
+    name: 'ggml-large-v3-q5_0.bin',
+    url: 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-q5_0.bin',
+    size: 1_133_609_280,
   },
   'whisper-medium': {
-    name: 'sherpa-onnx-whisper-medium',
-    files: [
-      {
-        name: 'medium-encoder.int8.onnx',
-        url: 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-medium/resolve/main/medium-encoder.int8.onnx',
-        size: 200_000_000,
-      },
-      {
-        name: 'medium-decoder.int8.onnx',
-        url: 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-medium/resolve/main/medium-decoder.int8.onnx',
-        size: 500_000_000,
-      },
-      {
-        name: 'medium-tokens.txt',
-        url: 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-medium/resolve/main/medium-tokens.txt',
-        size: 800_000,
-      },
-    ],
+    name: 'ggml-medium-q5_0.bin',
+    url: 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-medium-q5_0.bin',
+    size: 539_212_608,
   },
 };
 
-// Silero VAD 모델
-const VAD_MODEL = {
-  name: 'silero_vad.onnx',
-  url: 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx',
-  size: 2_000_000,
+const DEFAULT_MODEL = 'whisper-large-v3-turbo';
+
+// ── 엔진 바이너리 설정 ──────────────────────────────
+
+const ENGINE_VERSION = 'v1.8.4';
+const ENGINE_VARIANTS = {
+  cuda: {
+    url: `https://github.com/ggml-org/whisper.cpp/releases/download/${ENGINE_VERSION}/whisper-cublas-12.4.0-bin-x64.zip`,
+    name: 'whisper-cublas-12.4.0-bin-x64.zip',
+  },
+  cpu: {
+    url: `https://github.com/ggml-org/whisper.cpp/releases/download/${ENGINE_VERSION}/whisper-blas-bin-x64.zip`,
+    name: 'whisper-blas-bin-x64.zip',
+  },
 };
+
+// ── 경로 ──────────────────────────────────────────
 
 function getModelsDir() {
   return path.join(app.getPath('userData'), 'models');
 }
 
-function getModelDir(modelName) {
-  const model = MODELS[modelName];
+function getEngineDir() {
+  return path.join(app.getPath('userData'), 'stt-engine');
+}
+
+function getModelPath(modelName) {
+  const model = MODELS[modelName || DEFAULT_MODEL];
   if (!model) throw new Error(`Unknown model: ${modelName}`);
-  return path.join(getModelsDir(), model.name);
+
+  // 1. 개발 환경: stt-engine/ 디렉토리
+  const devPath = path.join(__dirname, '..', 'stt-engine', model.name);
+  if (fs.existsSync(devPath)) return devPath;
+
+  // 2. extraResources (패키지 빌드)
+  if (process.resourcesPath) {
+    const resPath = path.join(process.resourcesPath, 'whisper-cpp', model.name);
+    if (fs.existsSync(resPath)) return resPath;
+  }
+
+  // 3. userData/models/ (프로덕션 다운로드 위치)
+  try {
+    const userPath = path.join(getModelsDir(), model.name);
+    if (fs.existsSync(userPath)) return userPath;
+    return userPath; // 기본값 (아직 다운로드 안 됨)
+  } catch {
+    return devPath; // Electron 없는 환경 fallback
+  }
 }
 
 // ── 모델 상태 확인 ───────────────────────────────────
 
 function checkModel(modelName) {
-  console.log('[STT] checkModel:', modelName);
-  const model = MODELS[modelName];
+  const name = modelName || DEFAULT_MODEL;
+  console.log('[STT] checkModel:', name);
+
+  const model = MODELS[name];
   if (!model) {
-    console.log('[STT] Unknown model:', modelName);
+    console.log('[STT] Unknown model:', name);
     return { downloaded: false };
   }
 
-  const modelDir = getModelDir(modelName);
-  console.log('[STT] Model dir:', modelDir);
+  // getModelPath()와 동일한 경로에서 모델 탐색
+  const modelPath = getModelPath(name);
+  const exists = fs.existsSync(modelPath);
 
-  for (const f of model.files) {
-    const filePath = path.join(modelDir, f.name);
-    const exists = fs.existsSync(filePath);
-    if (exists) {
-      const actualSize = fs.statSync(filePath).size;
-      const sizeOk = !f.size || actualSize === f.size;
-      console.log('[STT]   %s: EXISTS (%s MB)%s', f.name,
-        (actualSize / 1024 / 1024).toFixed(1),
-        sizeOk ? '' : ` *** SIZE MISMATCH (expected ${f.size}, got ${actualSize})`);
-    } else {
-      console.log('[STT]   %s: MISSING', f.name);
+  if (exists) {
+    const actualSize = fs.statSync(modelPath).size;
+    // 100MB 이상이면 유효한 모델로 간주 (양자화/비양자화 모두 허용)
+    const sizeOk = actualSize > 100_000_000;
+    console.log('[STT]   %s: EXISTS (%s MB)%s', model.name,
+      (actualSize / 1024 / 1024).toFixed(1),
+      sizeOk ? '' : ' *** TOO SMALL');
+
+    if (!sizeOk) {
+      return { downloaded: false };
     }
+  } else {
+    console.log('[STT]   %s: MISSING (checked: %s)', model.name, modelPath);
+    return { downloaded: false };
   }
 
-  const allValid = model.files.every(f => {
-    const filePath = path.join(modelDir, f.name);
-    if (!fs.existsSync(filePath)) return false;
-    if (f.size && fs.statSync(filePath).size !== f.size) return false;
-    return true;
-  });
+  // 엔진 바이너리 확인 (whisperCpp.js와 동일한 경로 탐색)
+  const cliName = process.platform === 'win32' ? 'whisper-cli.exe' : 'whisper-cli';
+  const engineCandidates = [];
+  try {
+    const engineDir = getEngineDir();
+    engineCandidates.push(path.join(engineDir, cliName));
+    engineCandidates.push(path.join(engineDir, 'Release', cliName));
+  } catch {}
+  if (process.resourcesPath) {
+    engineCandidates.push(path.join(process.resourcesPath, 'whisper-cpp', cliName));
+    engineCandidates.push(path.join(process.resourcesPath, 'whisper-cpp', 'Release', cliName));
+  }
+  const devEngine = path.join(__dirname, '..', 'stt-engine');
+  engineCandidates.push(path.join(devEngine, cliName));
+  engineCandidates.push(path.join(devEngine, 'Release', cliName));
 
-  // VAD 모델도 확인
-  const vadPath = path.join(getModelsDir(), VAD_MODEL.name);
-  const vadExists = fs.existsSync(vadPath);
-  console.log('[STT]   VAD model: %s', vadExists ? 'EXISTS' : 'MISSING');
+  const engineExists = engineCandidates.some(p => fs.existsSync(p));
+  console.log('[STT]   Engine (%s): %s', cliName, engineExists ? 'EXISTS' : 'MISSING');
 
   const result = {
-    downloaded: allValid && vadExists,
-    path: allValid ? modelDir : undefined,
+    downloaded: exists && engineExists,
+    modelDownloaded: exists,
+    engineDownloaded: engineExists,
+    path: modelPath,
   };
   console.log('[STT] checkModel result:', JSON.stringify(result));
   return result;
 }
 
-// ── 다운로드 ─────────────────────────────────────────
+// ── 다운로드 유틸 ───────────────────────────────────
 
 function downloadFile(url, destPath, onProgress) {
   return new Promise((resolve, reject) => {
     const dir = path.dirname(destPath);
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
 
-    // 이어받기 지원
     let startByte = 0;
     const partialPath = destPath + '.partial';
     if (fs.existsSync(partialPath)) {
@@ -138,11 +160,10 @@ function downloadFile(url, destPath, onProgress) {
 
     const doRequest = (requestUrl) => {
       const proto = requestUrl.startsWith('https') ? https : http;
-      const headers = {};
+      const headers = { 'User-Agent': 'whisper-cpp-electron/1.0' };
       if (startByte > 0) headers['Range'] = `bytes=${startByte}-`;
 
       const req = proto.get(requestUrl, { headers }, (res) => {
-        // 리다이렉트 처리
         if (res.statusCode === 301 || res.statusCode === 302 || res.statusCode === 307) {
           const redirectUrl = new URL(res.headers.location, requestUrl).href;
           console.log('[STT] Redirect %d → %s', res.statusCode, redirectUrl);
@@ -161,7 +182,6 @@ function downloadFile(url, destPath, onProgress) {
         let lastTransferred = startByte;
 
         const flags = res.statusCode === 206 ? 'a' : 'w';
-        if (flags === 'w') startByte === 0; // reset
         const fileStream = fs.createWriteStream(partialPath, { flags });
 
         res.on('data', (chunk) => {
@@ -208,77 +228,154 @@ function downloadFile(url, destPath, onProgress) {
   });
 }
 
+// ── 엔진 다운로드 + ZIP 추출 ────────────────────────
+
+async function downloadEngine(variant, sendProgress) {
+  const engineVariant = ENGINE_VARIANTS[variant || 'cpu'];
+  if (!engineVariant) throw new Error(`Unknown engine variant: ${variant}`);
+
+  const engineDir = getEngineDir();
+  if (!fs.existsSync(engineDir)) fs.mkdirSync(engineDir, { recursive: true });
+
+  const zipPath = path.join(engineDir, engineVariant.name);
+
+  // 이미 추출된 경우 스킵
+  const cliName = process.platform === 'win32' ? 'whisper-cli.exe' : 'whisper-cli';
+  if (fs.existsSync(path.join(engineDir, cliName)) ||
+      fs.existsSync(path.join(engineDir, 'Release', cliName))) {
+    console.log('[STT] Engine already exists, skipping download');
+    return { success: true, path: engineDir };
+  }
+
+  // ZIP 다운로드
+  await downloadFile(engineVariant.url, zipPath, (progress) => {
+    if (sendProgress) {
+      sendProgress({
+        percent: progress.percent * 0.9, // 90%까지는 다운로드, 나머지 10%는 추출
+        transferred: progress.transferred,
+        total: progress.total,
+        speed: progress.speed,
+        stage: 'downloading_engine',
+      });
+    }
+  });
+
+  // ZIP 추출
+  console.log('[STT] Extracting engine ZIP: %s', zipPath);
+  if (sendProgress) {
+    sendProgress({ percent: 90, stage: 'extracting_engine' });
+  }
+
+  try {
+    if (process.platform === 'win32') {
+      execSync(
+        `powershell -Command "Expand-Archive -Path '${zipPath}' -DestinationPath '${engineDir}' -Force"`,
+        { timeout: 60000, stdio: 'pipe' }
+      );
+    } else {
+      execSync(`unzip -o "${zipPath}" -d "${engineDir}"`, { timeout: 60000, stdio: 'pipe' });
+    }
+  } catch (err) {
+    throw new Error(`Failed to extract engine ZIP: ${err.message}`);
+  }
+
+  // ZIP 파일 삭제
+  try { fs.unlinkSync(zipPath); } catch {}
+
+  if (sendProgress) {
+    sendProgress({ percent: 100, stage: 'done' });
+  }
+
+  console.log('[STT] Engine extracted to: %s', engineDir);
+  return { success: true, path: engineDir };
+}
+
+// ── 모델 + 엔진 다운로드 ────────────────────────────
+
 async function downloadModel(modelName, sendProgress) {
-  console.log('[STT] downloadModel:', modelName);
-  const model = MODELS[modelName];
-  if (!model) throw new Error(`Unknown model: ${modelName}`);
+  const name = modelName || DEFAULT_MODEL;
+  console.log('[STT] downloadModel:', name);
 
-  const modelDir = getModelDir(modelName);
-  const totalFiles = model.files.length + 1; // +1 for VAD
-  let completedFiles = 0;
+  const model = MODELS[name];
+  if (!model) throw new Error(`Unknown model: ${name}`);
 
-  // 각 파일 다운로드
-  for (const file of model.files) {
-    const destPath = path.join(modelDir, file.name);
-    if (fs.existsSync(destPath)) {
-      const actualSize = fs.statSync(destPath).size;
-      if (!file.size || actualSize === file.size) {
-        completedFiles++;
-        continue;
+  const modelsDir = getModelsDir();
+  if (!fs.existsSync(modelsDir)) fs.mkdirSync(modelsDir, { recursive: true });
+
+  const modelPath = path.join(modelsDir, model.name);
+  const cliName = process.platform === 'win32' ? 'whisper-cli.exe' : 'whisper-cli';
+  const engineDir2 = getEngineDir();
+  const engineExists = fs.existsSync(path.join(engineDir2, cliName)) ||
+                       fs.existsSync(path.join(engineDir2, 'Release', cliName));
+  const modelExists = fs.existsSync(modelPath) && (!model.size || fs.statSync(modelPath).size === model.size);
+
+  // 총 단계: 모델 + 엔진
+  const steps = [];
+  if (!modelExists) steps.push('model');
+  if (!engineExists) steps.push('engine');
+
+  if (steps.length === 0) {
+    console.log('[STT] Everything already downloaded');
+    return { success: true, path: modelPath };
+  }
+
+  const totalSteps = steps.length;
+  let completedSteps = 0;
+
+  // 1. 모델 다운로드
+  if (!modelExists) {
+    if (fs.existsSync(modelPath)) {
+      console.log('[STT] Deleting corrupted model file');
+      fs.unlinkSync(modelPath);
+    }
+    await downloadFile(model.url, modelPath, (progress) => {
+      const stepProgress = progress.percent / 100;
+      const overallPercent = ((completedSteps + stepProgress) / totalSteps) * 100;
+      if (sendProgress) {
+        sendProgress({
+          percent: overallPercent,
+          transferred: progress.transferred,
+          total: progress.total,
+          speed: progress.speed,
+          stage: 'downloading_model',
+        });
       }
-      // 크기 불일치 — 손상된 파일 삭제 후 재다운로드
-      console.log('[STT] Deleting corrupted file: %s (expected %d, got %d)', file.name, file.size, actualSize);
-      fs.unlinkSync(destPath);
+    });
+    completedSteps++;
+  }
+
+  // 2. 엔진 다운로드
+  if (!engineExists) {
+    // GPU 감지하여 CUDA/CPU 선택
+    let variant = 'cpu';
+    try {
+      const { detectNvidiaDriver } = require('./gpuDetect');
+      const driverInfo = await detectNvidiaDriver();
+      if (driverInfo.driverVersion && driverInfo.driverSufficient) {
+        variant = 'cuda';
+        console.log('[STT] NVIDIA GPU detected (driver %s), downloading CUDA variant', driverInfo.driverVersion);
+      }
+    } catch {
+      console.log('[STT] GPU detection failed, using CPU variant');
     }
 
-    await downloadFile(file.url, destPath, (progress) => {
-      const fileProgress = progress.percent / 100;
-      const overallPercent = ((completedFiles + fileProgress) / totalFiles) * 100;
+    await downloadEngine(variant, (progress) => {
+      const stepFraction = (progress.percent || 0) / 100;
+      const overallPercent = ((completedSteps + stepFraction) / totalSteps) * 100;
       if (sendProgress) {
         sendProgress({
           percent: overallPercent,
           transferred: progress.transferred,
           total: progress.total,
           speed: progress.speed,
+          stage: progress.stage || 'downloading_engine',
         });
       }
     });
-    completedFiles++;
+    completedSteps++;
   }
 
-  // VAD 모델 다운로드
-  const vadPath = path.join(getModelsDir(), VAD_MODEL.name);
-  if (!fs.existsSync(vadPath)) {
-    await downloadFile(VAD_MODEL.url, vadPath, (progress) => {
-      const overallPercent = ((completedFiles + progress.percent / 100) / totalFiles) * 100;
-      if (sendProgress) {
-        sendProgress({
-          percent: overallPercent,
-          transferred: progress.transferred,
-          total: progress.total,
-          speed: progress.speed,
-        });
-      }
-    });
-  }
-
-  return { success: true, path: modelDir };
+  return { success: true, path: modelPath };
 }
 
-function getModelPaths(modelName) {
-  const model = MODELS[modelName];
-  if (!model) throw new Error(`Unknown model: ${modelName}`);
-  const modelDir = getModelDir(modelName);
-
-  // 모델 파일명 패턴에서 prefix 추출
-  const prefix = model.files[0].name.replace('-encoder.int8.onnx', '');
-
-  return {
-    encoder: path.join(modelDir, `${prefix}-encoder.int8.onnx`),
-    decoder: path.join(modelDir, `${prefix}-decoder.int8.onnx`),
-    tokens: path.join(modelDir, `${prefix}-tokens.txt`),
-    vadModel: path.join(getModelsDir(), VAD_MODEL.name),
-  };
-}
-
-module.exports = { checkModel, downloadModel, getModelPaths, MODELS };
+module.exports = { checkModel, downloadModel, getModelPath, MODELS, DEFAULT_MODEL, downloadEngine };

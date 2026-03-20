@@ -8,7 +8,7 @@
     "build:win": "electron-builder --win",
     "build:mac": "electron-builder --mac",
     "build:linux": "electron-builder --linux",
-    "build:stt": "python scripts/build-stt-exe.py"
+    "download:engine": "node scripts/download-engine.js"
   },
   "dependencies": {
     "electron-store": "^8.1.0",
@@ -34,9 +34,13 @@
         "to": "tray-icon.ico"
       },
       {
-        "from": "dist/faster-whisper-stt",
-        "to": "faster-whisper-stt",
+        "from": "stt-engine/Release",
+        "to": "whisper-cpp",
         "filter": ["**/*"]
+      },
+      {
+        "from": "stt-engine/ggml-*.bin",
+        "to": "whisper-cpp"
       }
     ],
     "asarUnpack": [
