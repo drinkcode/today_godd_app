@@ -686,7 +686,7 @@ async function handleMediaFile(provider: ContentProvider, file: File, statusArea
                 : `음성 인식 중...${gpuName}`;
         };
         updateStatusText();
-        progressBar.style.width = '100%';
+        progressBar.style.width = '0%';
 
         // GPU 설정 드롭다운
         const sttProgress = statusArea.querySelector('.import-stt-progress');

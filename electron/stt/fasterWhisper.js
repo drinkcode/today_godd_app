@@ -5,7 +5,6 @@
  * CTranslate2 + FP16 기반 고속 음성 인식을 수행합니다.
  *
  * 상주 서버 모드: 모델을 한 번 로드하고 stdin 명령으로 재사용.
- * exe가 없으면 sherpa-onnx로 자동 fallback됩니다.
  */
 
 const { spawn } = require('child_process');
@@ -25,6 +24,7 @@ let _serverReady = false;
 let _startingPromise = null;
 let _serverRl = null;        // readline interface on stdout
 let _currentRequest = null;  // { resolve, reject, onSegment }
+let _diagnostics = null;     // GPU 진단 정보 (ready 메시지에서 수신)
 
 /**
  * faster-whisper exe 경로를 찾습니다.
@@ -153,7 +153,14 @@ async function startServer() {
         clearTimeout(startTimeout);
         _serverReady = true;
         _startingPromise = null;
-        console.log('[faster-whisper] Server ready (cuda=%s)', msg.cuda);
+        _diagnostics = msg.diagnostics || null;
+        console.log('[faster-whisper] Server ready (cuda=%s, driver=%s, compute_cap=%s)',
+          msg.cuda,
+          msg.diagnostics?.driver_version || 'unknown',
+          msg.diagnostics?.compute_capability || 'unknown');
+        if (msg.diagnostics?.fallback_reason) {
+          console.log('[faster-whisper] GPU fallback reason: %s', msg.diagnostics.fallback_reason);
+        }
         resolve();
       }
     }
@@ -448,4 +455,12 @@ function resetCache() {
   _exePath = undefined;
 }
 
-module.exports = { isAvailable, transcribe, getExePath, resetCache, startServer, stopServer, isServerRunning };
+/**
+ * 마지막 서버 시작 시 수신한 GPU 진단 정보
+ * @returns {Object|null}
+ */
+function getDiagnostics() {
+  return _diagnostics;
+}
+
+module.exports = { isAvailable, transcribe, getExePath, resetCache, startServer, stopServer, isServerRunning, getDiagnostics };

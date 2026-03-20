@@ -97,12 +97,14 @@ function setupSTTHandlers() {
   console.log('[STT] Setting up IPC handlers...');
 
   let checkModel, downloadModel, transcribeFile, transcribeBlob, VadRecognitionSession, preloadModel, getProviderInfo, setProvider;
-  let listGPUs, detectSystemCuda;
+  let listGPUs, detectNvidiaDriver, detectSystemCuda, validateCudaCompatibility;
+  let fwGetDiagnostics;
   try {
     ({ checkModel, downloadModel } = require('./stt/modelManager'));
     ({ transcribeFile, transcribeBlob, VadRecognitionSession, preloadModel, getProviderInfo, setProvider, getEngineInfo } = require('./stt/transcriber'));
-    ({ listGPUs } = require('./stt/gpuDetect'));
-    ({ detectSystemCuda } = require('./stt/cudaDetect'));
+    ({ listGPUs, detectNvidiaDriver } = require('./stt/gpuDetect'));
+    ({ detectSystemCuda, validateCudaCompatibility } = require('./stt/cudaDetect'));
+    fwGetDiagnostics = require('./stt/fasterWhisper').getDiagnostics;
     console.log('[STT] Modules loaded successfully');
   } catch (err) {
     console.error('[STT] Failed to load STT modules:', err.message);
@@ -235,13 +237,16 @@ function setupSTTHandlers() {
     }
   });
 
-  // Provider 정보 (GPU/CPU) + GPU 목록
+  // Provider 정보 (GPU/CPU) + GPU 목록 + 드라이버 진단
   ipcMain.handle('stt:get-provider-info', async () => {
     try {
       const info = getProviderInfo();
       const gpus = await listGPUs();
       const cuda = detectSystemCuda();
-      return { ...info, gpus, cuda };
+      const driverInfo = await detectNvidiaDriver();
+      const compatibility = validateCudaCompatibility(driverInfo);
+      const fwDiag = fwGetDiagnostics ? fwGetDiagnostics() : null;
+      return { ...info, gpus, cuda, driverInfo, compatibility, fasterWhisperDiagnostics: fwDiag };
     } catch (err) {
       console.error('[STT] get-provider-info error:', err.message);
       return { provider: 'cpu', setting: { provider: 'auto', gpuDeviceId: 0 }, gpus: [] };

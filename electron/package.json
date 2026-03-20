@@ -8,9 +8,7 @@
     "build:win": "electron-builder --win",
     "build:mac": "electron-builder --mac",
     "build:linux": "electron-builder --linux",
-    "postinstall": "node scripts/strip-cuda-dlls.js",
-    "download:gpu": "node scripts/download-directml.js",
-    "setup:gpu": "node scripts/setup-gpu.js"
+    "build:stt": "python scripts/build-stt-exe.py"
   },
   "dependencies": {
     "electron-store": "^8.1.0",

@@ -1,8 +1,8 @@
 /**
  * CUDA 자동 감지
  *
- * 1. 시스템에 설치된 CUDA Toolkit 11.x를 감지
- * 2. sherpa-onnx-win-x64 패키지 내 번들 CUDA DLL 감지
+ * 시스템에 설치된 CUDA Toolkit 12.x/11.x를 감지합니다.
+ * faster-whisper exe에 번들된 CUDA DLL과 별개로, 시스템 CUDA를 추가로 활용합니다.
  */
 
 const fs = require('fs');
@@ -11,54 +11,35 @@ const { execFileSync } = require('child_process');
 
 let _cached = null;
 
+// CUDA 12.6 번들 기준 최소 드라이버 버전
+const MIN_DRIVER_VERSION = 560;
+
 /**
  * CUDA 런타임 DLL을 찾습니다.
  *
- * @returns {{ found: boolean, cudaBinPath: string|null, source: 'system'|'bundled'|null, version: string|null, hasCudnn: boolean }}
+ * @returns {{ found: boolean, cudaBinPath: string|null, source: 'system'|null, version: string|null }}
  */
 function detectSystemCuda() {
   if (_cached) return _cached;
 
   if (process.platform !== 'win32') {
-    _cached = { found: false, cudaBinPath: null, source: null, version: null, hasCudnn: false };
+    _cached = { found: false, cudaBinPath: null, source: null, version: null };
     return _cached;
   }
 
-  console.log('[CUDA] Detecting CUDA runtime...');
+  console.log('[CUDA] Detecting system CUDA runtime...');
 
-  // 1. 시스템 CUDA 확인 (우선순위 높음 — 최신 버전일 가능성)
-  // CUDA 12 우선 탐색, CUDA 11 호환 유지
   let cudaBinPath = findCudaFromEnv() || findCudaFromRegistry() || findCudaFromDefaultPaths();
 
   if (cudaBinPath) {
     const version = extractVersion(cudaBinPath);
-    const hasCudnn = fs.existsSync(path.join(cudaBinPath, 'cudnn64_9.dll'))
-                  || fs.existsSync(path.join(cudaBinPath, 'cudnn64_8.dll'));
-    console.log('[CUDA] Found system CUDA %s at: %s (cuDNN: %s)', version || 'unknown', cudaBinPath, hasCudnn ? 'yes' : 'no');
-    _cached = { found: true, cudaBinPath, source: 'system', version, hasCudnn };
+    console.log('[CUDA] Found system CUDA %s at: %s', version || 'unknown', cudaBinPath);
+    _cached = { found: true, cudaBinPath, source: 'system', version };
     return _cached;
   }
 
-  // 2. 번들 CUDA 확인 (sherpa-onnx-win-x64 패키지 내)
-  const bundledPath = findBundledCuda();
-  if (bundledPath) {
-    const hasCudnn = fs.existsSync(path.join(bundledPath, 'cudnn64_9.dll'))
-                  || fs.existsSync(path.join(bundledPath, 'cudnn64_8.dll'));
-    console.log('[CUDA] Found bundled CUDA in sherpa-onnx-win-x64 (cuDNN 9: %s)',
-      fs.existsSync(path.join(bundledPath, 'cudnn64_9.dll')) ? 'yes' : 'no');
-    // GPU 빌드가 설치되었지만 cuDNN 9가 없으면 경고
-    if (fs.existsSync(path.join(bundledPath, 'onnxruntime_providers_cuda.dll'))
-        && !fs.existsSync(path.join(bundledPath, 'cudnn64_9.dll'))) {
-      console.warn('[CUDA] GPU build detected but cuDNN 9 missing! Run: cd electron && node scripts/setup-gpu.js');
-    }
-    // cuDNN 9 서브 DLL을 application directory에 하드링크 (DLL 검색 경로 확보)
-    ensureCudaDllsAccessible(bundledPath);
-    _cached = { found: true, cudaBinPath: bundledPath, source: 'bundled', version: null, hasCudnn };
-    return _cached;
-  }
-
-  console.log('[CUDA] No CUDA runtime found (system or bundled)');
-  _cached = { found: false, cudaBinPath: null, source: null, version: null, hasCudnn: false };
+  console.log('[CUDA] No system CUDA runtime found');
+  _cached = { found: false, cudaBinPath: null, source: null, version: null };
   return _cached;
 }
 
@@ -149,65 +130,40 @@ function findCudaFromDefaultPaths() {
   return null;
 }
 
-// ── 번들 CUDA 감지 ────────────────────────────────────
-
-function findBundledCuda() {
-  // sherpa-onnx-win-x64 패키지 내 CUDA DLL 확인
-  const candidates = [
-    path.join(__dirname, '..', 'node_modules', 'sherpa-onnx-win-x64'),
-  ];
-
-  for (const dir of candidates) {
-    // asar 경로를 unpacked 경로로 변환 (OS DLL 로더는 asar 가상 경로를 인식 못함)
-    const realDir = dir.replace(/app\.asar([\/\\])/, 'app.asar.unpacked$1');
-    if (hasCudaRuntime(realDir)) return realDir;
-    // 원본 경로도 시도 (개발 환경에서는 asar 경로가 아님)
-    if (realDir !== dir && hasCudaRuntime(dir)) return dir;
-  }
-  return null;
-}
-
-// ── DLL 검색 경로 확보 ───────────────────────────────
+// ── 드라이버 호환성 검증 ──────────────────────────────
 
 /**
- * cuDNN 9 서브 DLL을 electron.exe 디렉토리에 하드링크.
+ * NVIDIA 드라이버가 번들 CUDA 12.6과 호환되는지 검증합니다.
  *
- * cudnn64_9.dll은 264KB 스텁으로, 런타임에 cudnn_ops64_9.dll 등을
- * LoadLibrary()로 동적 로딩함. 이때 LOAD_WITH_ALTERED_SEARCH_PATH 없이
- * 호출되므로 application directory(electron.exe 위치)에 있어야 찾을 수 있음.
- * 하드링크는 디스크 추가 사용 0, NTFS에서 관리자 불필요.
+ * @param {{ driverVersion: string|null, gpus: Array, driverSufficient: boolean, error: string|null }} driverInfo
+ * @returns {{ compatible: boolean, reason: string|null, recommendation: string|null }}
  */
-function ensureCudaDllsAccessible(cudaBinPath) {
-  if (process.platform !== 'win32') return;
-
-  const appDir = path.dirname(process.execPath);
-
-  // cudnn64_9.dll이 런타임에 동적 로딩하는 서브 DLL 목록
-  const dllsToLink = [
-    'cudnn_graph64_9.dll',
-    'cudnn_ops64_9.dll',
-    'cudnn_cnn64_9.dll',
-    'cudnn_adv64_9.dll',
-    'cudnn_heuristic64_9.dll',
-    'cudnn_engines_precompiled64_9.dll',
-    'cudnn_engines_runtime_compiled64_9.dll',
-  ];
-
-  let linked = 0;
-  for (const dll of dllsToLink) {
-    const src = path.join(cudaBinPath, dll);
-    const dst = path.join(appDir, dll);
-    if (!fs.existsSync(src) || fs.existsSync(dst)) continue;
-    try {
-      fs.linkSync(src, dst);
-      linked++;
-    } catch (e) {
-      console.warn('[CUDA] Hard link failed for %s: %s', dll, e.message);
-    }
+function validateCudaCompatibility(driverInfo) {
+  if (!driverInfo || driverInfo.error) {
+    return {
+      compatible: false,
+      reason: driverInfo?.error || 'NVIDIA 드라이버 정보를 가져올 수 없습니다',
+      recommendation: 'NVIDIA 드라이버를 설치하거나 업데이트하세요: https://www.nvidia.com/drivers',
+    };
   }
-  if (linked > 0) {
-    console.log('[CUDA] Created %d hard links in %s', linked, appDir);
+
+  if (!driverInfo.driverVersion) {
+    return {
+      compatible: false,
+      reason: 'NVIDIA 드라이버가 설치되지 않았습니다',
+      recommendation: 'NVIDIA 드라이버를 설치하세요: https://www.nvidia.com/drivers',
+    };
   }
+
+  if (!driverInfo.driverSufficient) {
+    return {
+      compatible: false,
+      reason: `드라이버 ${driverInfo.driverVersion}이(가) 너무 낡습니다 (최소 ${MIN_DRIVER_VERSION} 필요)`,
+      recommendation: `NVIDIA 드라이버를 ${MIN_DRIVER_VERSION} 이상으로 업데이트하세요: https://www.nvidia.com/drivers`,
+    };
+  }
+
+  return { compatible: true, reason: null, recommendation: null };
 }
 
 // ── 유틸 ──────────────────────────────────────────────
@@ -222,4 +178,4 @@ function extractVersion(binPath) {
   return match ? match[1] : null;
 }
 
-module.exports = { detectSystemCuda };
+module.exports = { detectSystemCuda, validateCudaCompatibility };

@@ -147,7 +147,7 @@ def nice_return(conn, %{
   # NICE 서버에 승인 요청
   case NicePayments.confirm_payment(tid, amount) do
     {:ok, response} ->
-      # DB 업데이트, 프리미엄 활성화 등
+      # DB 업데이트, Pro 활성화 등
     {:error, _} ->
       # 실패 처리
   end
@@ -471,7 +471,7 @@ defmodule BillingScheduler do
   def handle_info(:check_billing, state) do
     process_due_charges()       # next_charge_at <= now인 구독 결제
     process_expired_subscriptions()  # retry_count 초과 구독 만료
-    deactivate_expired_pro()    # premium_until 지난 프로젝트 비활성화
+    deactivate_expired_pro()    # pro_until 지난 프로젝트 비활성화
     schedule_check()
     {:noreply, state}
   end
@@ -482,10 +482,10 @@ defmodule BillingScheduler do
     Enum.each(subscriptions, fn sub ->
       case NicePayments.charge_billing(sub.billing_key, order_id, amount, goods_name) do
         {:ok, response} ->
-          # 결제 성공: payments 기록, 구독 갱신, 프리미엄 연장
+          # 결제 성공: payments 기록, 구독 갱신, Pro 연장
           period_end = DateTime.add(now, 30, :day)
           record_charge_success(sub, now, period_end)
-          activate_premium(sub.project_id, "pro", period_end)
+          activate_pro(sub.project_id, "pro", period_end)
 
         {:error, _} ->
           # 실패: retry_count 증가

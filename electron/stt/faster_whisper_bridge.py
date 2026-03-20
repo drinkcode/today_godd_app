@@ -94,6 +94,18 @@ if sys.platform == "win32":
     if _dll_dirs:
         os.environ["PATH"] = ";".join(_dll_dirs) + ";" + os.environ.get("PATH", "")
 
+    # 핵심 CUDA DLL 존재 사전 검증
+    _critical_dlls = ["cublas64_12.dll", "cublasLt64_12.dll", "cudart64_12.dll",
+                      "cufft64_11.dll", "cudnn64_9.dll"]
+    for _dll_name in _critical_dlls:
+        _found = any(
+            os.path.isfile(os.path.join(_d, _dll_name))
+            for _d in _dll_dirs if os.path.isdir(_d)
+        )
+        if not _found:
+            print(f"[faster-whisper] WARNING: {_dll_name} not found in DLL search paths",
+                  file=sys.stderr, flush=True)
+
 
 def emit(obj):
     """JSON 한 줄 출력 (flush 즉시)."""
@@ -104,21 +116,128 @@ def emit_error(message):
     emit({"type": "error", "message": str(message)})
 
 
+def _get_compute_capability():
+    """nvidia-smi로 첫 번째 GPU의 compute capability를 조회."""
+    try:
+        import subprocess
+        result = subprocess.run(
+            ["nvidia-smi", "--query-gpu=compute_cap", "--format=csv,noheader,nounits"],
+            capture_output=True, text=True, timeout=10,
+        )
+        if result.returncode == 0 and result.stdout.strip():
+            # 여러 GPU가 있을 수 있으므로 첫 번째만 사용
+            cap = result.stdout.strip().split("\n")[0].strip()
+            return cap
+    except Exception:
+        pass
+    return None
+
+
+def _get_driver_version():
+    """nvidia-smi로 드라이버 버전을 조회."""
+    try:
+        import subprocess
+        result = subprocess.run(
+            ["nvidia-smi", "--query-gpu=driver_version", "--format=csv,noheader,nounits"],
+            capture_output=True, text=True, timeout=10,
+        )
+        if result.returncode == 0 and result.stdout.strip():
+            return result.stdout.strip().split("\n")[0].strip()
+    except Exception:
+        pass
+    return None
+
+
+def _select_compute_type(compute_cap_str):
+    """Compute capability에 따른 최적 compute_type 선택.
+
+    >= 7.0 (Volta/Turing/Ampere/Ada/Blackwell): float16
+    >= 6.0 (Pascal, GTX 10xx): int8_float16
+    < 6.0 또는 불명: int8
+    """
+    if not compute_cap_str:
+        return "int8"
+    try:
+        cap = float(compute_cap_str)
+        if cap >= 7.0:
+            return "float16"
+        elif cap >= 6.0:
+            return "int8_float16"
+        else:
+            return "int8"
+    except (ValueError, TypeError):
+        return "int8"
+
+
 def detect_device(device, compute_type):
-    """디바이스 사전 감지 — WhisperModel 내부 CUDA 초기화 시 네이티브 크래시 방지."""
-    if device == "auto":
+    """디바이스 사전 감지 — WhisperModel 내부 CUDA 초기화 시 네이티브 크래시 방지.
+
+    Returns: (device, compute_type, diagnostics)
+    """
+    diagnostics = {
+        "requested_device": device,
+        "requested_compute_type": compute_type,
+        "cuda_device_count": 0,
+        "cuda_available": False,
+        "fallback_reason": None,
+        "compute_capability": None,
+        "driver_version": None,
+        "selected_compute_type": None,
+    }
+
+    # 드라이버 정보 수집
+    diagnostics["driver_version"] = _get_driver_version()
+    diagnostics["compute_capability"] = _get_compute_capability()
+
+    if device == "auto" or device == "cuda":
         try:
             import ctranslate2
+            count = ctranslate2.get_cuda_device_count()
+            diagnostics["cuda_device_count"] = count
 
-            if ctranslate2.get_cuda_device_count() > 0:
+            if count > 0:
                 device = "cuda"
+                diagnostics["cuda_available"] = True
+
+                # compute_type이 기본값(float16)이면 GPU에 맞게 자동 선택
+                if compute_type == "float16":
+                    auto_ct = _select_compute_type(diagnostics["compute_capability"])
+                    if auto_ct != "float16":
+                        print(
+                            f"[faster-whisper] Compute capability {diagnostics['compute_capability']}"
+                            f" → auto-selecting compute_type={auto_ct} (instead of float16)",
+                            file=sys.stderr, flush=True,
+                        )
+                        compute_type = auto_ct
             else:
+                reason = "ctranslate2.get_cuda_device_count() returned 0"
+                if diagnostics["driver_version"]:
+                    driver_major = float(diagnostics["driver_version"].split(".")[0])
+                    if driver_major < 560:
+                        reason += f" (driver {diagnostics['driver_version']} < 560, CUDA 12.6 requires 560+)"
+                diagnostics["fallback_reason"] = reason
                 device = "cpu"
                 compute_type = "int8"
-        except Exception:
+        except Exception as e:
+            diagnostics["fallback_reason"] = f"CUDA detection error: {e}"
             device = "cpu"
             compute_type = "int8"
-    return device, compute_type
+
+    if device == "cpu":
+        compute_type = "int8"
+
+    diagnostics["selected_compute_type"] = compute_type
+    print(
+        f"[faster-whisper] Device: {device}, compute_type: {compute_type}, "
+        f"driver: {diagnostics['driver_version']}, compute_cap: {diagnostics['compute_capability']}, "
+        f"cuda_devices: {diagnostics['cuda_device_count']}",
+        file=sys.stderr, flush=True,
+    )
+    if diagnostics["fallback_reason"]:
+        print(f"[faster-whisper] Fallback reason: {diagnostics['fallback_reason']}",
+              file=sys.stderr, flush=True)
+
+    return device, compute_type, diagnostics
 
 
 def load_model(model_name, device, compute_type):
@@ -164,11 +283,17 @@ def load_model(model_name, device, compute_type):
     return model, use_vad
 
 
-def transcribe_file(model, input_path, language, use_vad):
-    """파일 하나를 인식하고 segment/result를 emit."""
+def transcribe_file(model, input_path, language, use_vad, device="cpu", model_name="large-v3"):
+    """파일 하나를 인식하고 segment/result를 emit.
+
+    CUDA 실패 시 CPU로 자동 fallback하며, fallback된 모델을 반환합니다.
+    Returns: fallback된 (model, device) 튜플. fallback이 없으면 None.
+    """
+    from faster_whisper import WhisperModel
+
     if not os.path.isfile(input_path):
         emit_error(f"Input file not found: {input_path}")
-        return
+        return None
 
     t1 = time.time()
     transcribe_kwargs = {
@@ -179,16 +304,39 @@ def transcribe_file(model, input_path, language, use_vad):
         transcribe_kwargs["vad_filter"] = True
         transcribe_kwargs["vad_parameters"] = {"min_silence_duration_ms": 500}
 
-    segments_iter, info = model.transcribe(input_path, **transcribe_kwargs)
-
+    fallback = None
     results = []
-    for i, seg in enumerate(segments_iter):
-        text = seg.text.strip()
-        if not text:
-            continue
-        entry = {"start": round(seg.start, 2), "end": round(seg.end, 2), "text": text}
-        results.append(entry)
-        emit({"type": "segment", "index": i, "data": entry, "duration": round(info.duration, 1)})
+    try:
+        segments_iter, info = model.transcribe(input_path, **transcribe_kwargs)
+        # lazy iterator를 하나씩 순회하며 실시간 emit (진행률 표시용)
+        for i, seg in enumerate(segments_iter):
+            text = seg.text.strip()
+            if not text:
+                continue
+            entry = {"start": round(seg.start, 2), "end": round(seg.end, 2), "text": text}
+            results.append(entry)
+            emit({"type": "segment", "index": i, "data": entry, "duration": round(info.duration, 1)})
+    except Exception as e:
+        if device != "cpu" and not results:
+            # 첫 세그먼트 이전 CUDA 에러 → CPU 폴백 후 재시도
+            print(
+                f"[faster-whisper] CUDA transcribe failed ({e}), reloading model as CPU...",
+                file=sys.stderr,
+                flush=True,
+            )
+            model = WhisperModel(model_name, device="cpu", compute_type="int8")
+            fallback = (model, "cpu")
+            results = []
+            segments_iter, info = model.transcribe(input_path, **transcribe_kwargs)
+            for i, seg in enumerate(segments_iter):
+                text = seg.text.strip()
+                if not text:
+                    continue
+                entry = {"start": round(seg.start, 2), "end": round(seg.end, 2), "text": text}
+                results.append(entry)
+                emit({"type": "segment", "index": i, "data": entry, "duration": round(info.duration, 1)})
+        else:
+            raise
 
     elapsed = time.time() - t1
     full_text = " ".join(r["text"] for r in results)
@@ -209,6 +357,8 @@ def transcribe_file(model, input_path, language, use_vad):
         }
     )
 
+    return fallback
+
 
 def run_server(args):
     """상주 서버 모드: 모델을 한 번 로드하고 stdin에서 명령을 대기."""
@@ -218,7 +368,7 @@ def run_server(args):
         emit_error(f"faster-whisper not installed: {e}")
         sys.exit(1)
 
-    device, compute_type = detect_device(args.device, args.compute_type)
+    device, compute_type, diagnostics = detect_device(args.device, args.compute_type)
 
     try:
         model, use_vad = load_model(args.model, device, compute_type)
@@ -226,7 +376,7 @@ def run_server(args):
         emit_error(f"Failed to load model: {e}")
         sys.exit(1)
 
-    emit({"type": "ready", "cuda": device == "cuda"})
+    emit({"type": "ready", "cuda": device == "cuda", "diagnostics": diagnostics})
 
     # stdin 명령 루프
     for raw_line in sys.stdin:
@@ -251,7 +401,10 @@ def run_server(args):
                 emit_error("transcribe: missing 'input' field")
                 continue
             try:
-                transcribe_file(model, input_path, language, use_vad)
+                fallback = transcribe_file(model, input_path, language, use_vad, device, args.model)
+                if fallback:
+                    model, device = fallback
+                    print("[faster-whisper] Server switched to CPU mode", file=sys.stderr, flush=True)
             except Exception as e:
                 emit_error(str(e))
         else:
@@ -268,13 +421,8 @@ def run_oneshot(args):
 
     # --check: 가용성 확인만
     if args.check:
-        try:
-            import ctranslate2
-
-            cuda_available = ctranslate2.get_cuda_device_count() > 0
-        except Exception:
-            cuda_available = False
-        emit({"type": "ready", "cuda": cuda_available})
+        _dev, _ct, check_diag = detect_device("auto", "float16")
+        emit({"type": "ready", "cuda": _dev == "cuda", "diagnostics": check_diag})
         return
 
     if not args.input:
@@ -285,7 +433,7 @@ def run_oneshot(args):
         emit_error(f"Input file not found: {args.input}")
         sys.exit(1)
 
-    device, compute_type = detect_device(args.device, args.compute_type)
+    device, compute_type, _diag = detect_device(args.device, args.compute_type)
 
     try:
         model, use_vad = load_model(args.model, device, compute_type)
@@ -293,7 +441,7 @@ def run_oneshot(args):
         emit_error(f"Failed to load model: {e}")
         sys.exit(1)
 
-    transcribe_file(model, args.input, args.language, use_vad)
+    transcribe_file(model, args.input, args.language, use_vad, device, args.model)
 
 
 def main():
